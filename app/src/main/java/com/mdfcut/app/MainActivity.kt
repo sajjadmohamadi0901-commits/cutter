@@ -109,19 +109,30 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         result = null; error = ""
     }
 
-    fun save(partsToSave: List<Part> = parts) {
+    fun save(
+        partsToSave: List<Part> = parts,
+        kerfValue: String = kerf,
+        materialValue: String = selectedMaterial,
+        considerMaterialsValue: Boolean = considerMaterials,
+        showPanelLabelsValue: Boolean = showPanelLabels,
+        onlyOneStockSheetValue: Boolean = onlyOneStockSheet,
+        bandingEnabledValue: Boolean = bandingEnabled,
+        bandingDirectionValue: String = bandingDirection,
+        considerGrainDirectionValue: Boolean = considerGrainDirection,
+        grainOrientationValue: String = grainOrientation
+    ) {
         val updated = active.copy(
-            kerfMm = kerf.toIntOrNull() ?: active.kerfMm,
+            kerfMm = kerfValue.toIntOrNull() ?: active.kerfMm,
             parts = partsToSave,
             updatedAtEpochMs = System.currentTimeMillis(),
-            material = selectedMaterial,
-            considerMaterials = considerMaterials,
-            showPanelLabels = showPanelLabels,
-            onlyOneStockSheet = onlyOneStockSheet,
-            bandingEnabled = bandingEnabled,
-            bandingDirection = bandingDirection,
-            considerGrainDirection = considerGrainDirection,
-            grainOrientation = grainOrientation
+            material = materialValue,
+            considerMaterials = considerMaterialsValue,
+            showPanelLabels = showPanelLabelsValue,
+            onlyOneStockSheet = onlyOneStockSheetValue,
+            bandingEnabled = bandingEnabledValue,
+            bandingDirection = bandingDirectionValue,
+            considerGrainDirection = considerGrainDirectionValue,
+            grainOrientation = grainOrientationValue
         )
         store.saveProject(updated)
         projects = projects.map { if (it.id == updated.id) updated else it }
@@ -283,11 +294,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("ضخامت برش", Modifier.weight(1f), fontSize = 14.sp)
-                            SimpleNumber("میلی‌متر", kerf, { kerf = it; save() }, Modifier.width(92.dp))
+                            SimpleNumber("میلی‌متر", kerf, { kerf = it; save(kerfValue = it) }, Modifier.width(92.dp))
                         }
-                        SettingsToggle("برچسب‌ها در پانل‌ها", showPanelLabels) { showPanelLabels = it; save() }
-                        SettingsToggle("تنها یک ورق از موجودی استفاده شود", onlyOneStockSheet) { onlyOneStockSheet = it; save() }
-                        SettingsToggle("مواد را در نظر بگیرد", considerMaterials) { considerMaterials = it; save() }
+                        SettingsToggle("برچسب‌ها در پانل‌ها", showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
+                        SettingsToggle("تنها یک ورق از موجودی استفاده شود", onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
+                        SettingsToggle("مواد را در نظر بگیرد", considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
                         if (considerMaterials) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("جنس موردنظر", Modifier.weight(1f), fontSize = 13.sp)
@@ -296,29 +307,29 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     DropdownMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
                                         listOf("MDF", "HDF", "نئوپان", "پلای‌وود").forEach { material ->
                                             DropdownMenuItem(text = { Text(material) }, onClick = {
-                                                selectedMaterial = material; showMaterialMenu = false; save()
+                                                selectedMaterial = material; showMaterialMenu = false; save(materialValue = material)
                                             })
                                         }
                                     }
                                 }
                             }
                         }
-                        SettingsToggle("بانداژ", bandingEnabled) { bandingEnabled = it; save() }
+                        SettingsToggle("بانداژ", bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
                             Text("جهت بانداژ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save() }, label = { Text("چهار لبه") })
-                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save() }, label = { Text("لبه‌های طولی") })
-                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save() }, label = { Text("لبه‌های عرضی") })
+                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save(bandingDirectionValue = "ALL_EDGES") }, label = { Text("چهار لبه") })
+                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save(bandingDirectionValue = "LONG_EDGES") }, label = { Text("لبه‌های طولی") })
+                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save(bandingDirectionValue = "SHORT_EDGES") }, label = { Text("لبه‌های عرضی") })
                             }
                         }
-                        SettingsToggle("جهت رگه را در نظر بگیرد", considerGrainDirection) { considerGrainDirection = it; save() }
+                        SettingsToggle("جهت رگه را در نظر بگیرد", considerGrainDirection) { considerGrainDirection = it; save(considerGrainDirectionValue = it) }
                         if (considerGrainDirection) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("جهت رگه ورق", Modifier.weight(1f), fontSize = 13.sp)
-                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save() }, label = { Text("افقی ↔") })
+                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save(grainOrientationValue = "HORIZONTAL") }, label = { Text("افقی ↔") })
                                 Spacer(Modifier.width(5.dp))
-                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save() }, label = { Text("عمودی ↕") })
+                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save(grainOrientationValue = "VERTICAL") }, label = { Text("عمودی ↕") })
                             }
                             Text("با فعال‌بودن این گزینه، چرخش ۹۰ درجه قطعات غیرفعال می‌شود.", fontSize = 11.sp, color = Color.Gray)
                         }
@@ -397,7 +408,7 @@ private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Bo
     }
 }
 
-private fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
+internal fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
     val totalMm = parts.sumOf { part ->
         val longSide = maxOf(part.width, part.height).toLong()
         val shortSide = minOf(part.width, part.height).toLong()
@@ -411,7 +422,7 @@ private fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
     return totalMm / 1000.0
 }
 
-private fun optimizeFromInventory(
+internal fun optimizeFromInventory(
     inventory: List<StoredOffcut>,
     parts: List<Part>,
     kerfMm: Int,
@@ -480,9 +491,9 @@ private fun SectionBar(title: String, expanded: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SimpleNumber(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(value, { next -> if (next.all { it.isDigit() || it == '.' }) onChange(next) },
+    OutlinedTextField(value, { next -> if (next.all { it.isDigit() }) onChange(next) },
         label = { Text(label, fontSize = 11.sp) }, modifier = modifier, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
 
 @Composable
