@@ -41,6 +41,8 @@ private val LineGray = Color(0xFFBDBDBD)
 private val Green = Color(0xFF27833B)
 private val Red = Color(0xFFC62828)
 
+private data class TableRowDraft(val id: Long, val length: String = "", val width: String = "", val quantity: String = "1")
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,11 +66,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var stockW by remember { mutableStateOf(active.stockWidthMm.toString()) }
     var stockH by remember { mutableStateOf(active.stockHeightMm.toString()) }
     var kerf by remember { mutableStateOf(active.kerfMm.toString()) }
-    var partName by remember { mutableStateOf("") }
-    var partW by remember { mutableStateOf("") }
-    var partH by remember { mutableStateOf("") }
-    var qty by remember { mutableStateOf("1") }
-    var rotate by remember { mutableStateOf(true) }
+    var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1) }) }
+    var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
     var error by remember { mutableStateOf("") }
 
@@ -87,7 +86,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
     LaunchedEffect(activeId) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
-        parts = p.parts; stockW = p.stockWidthMm.toString(); stockH = p.stockHeightMm.toString()
+        parts = p.parts
+        partRows = p.parts.map { TableRowDraft(it.id, it.height.toString(), it.width.toString(), it.quantity.toString()) } +
+            (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
+        stockW = p.stockWidthMm.toString(); stockH = p.stockHeightMm.toString()
         kerf = p.kerfMm.toString(); result = null; error = ""
     }
 
@@ -154,71 +156,72 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold)
                         Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        Text("تعداد", Modifier.weight(.8f), fontWeight = FontWeight.Bold)
-                        Text(" ", Modifier.width(76.dp))
+                        Text("تعداد", Modifier.weight(.75f), fontWeight = FontWeight.Bold)
+                        Text(" ", Modifier.width(62.dp))
                     }
-                    parts.forEach { part ->
-                        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(part.height.toString(), Modifier.weight(1f), fontSize = 16.sp)
-                            Text(part.width.toString(), Modifier.weight(1f), fontSize = 16.sp)
-                            Text(part.quantity.toString(), Modifier.weight(.8f), fontSize = 16.sp)
-                            Row(Modifier.width(76.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("✓", color = Green, fontSize = 21.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    partRows.forEachIndexed { index, row ->
+                        Row(Modifier.fillMaxWidth().background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)).padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                            TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
+                            Row(Modifier.width(62.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
-                                    val next = parts.filterNot { it.id == part.id }; parts = next; save(next); result = null
-                                }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
-                                    Text("✖", color = Red, fontSize = 19.sp)
-                                }
+                                    val w = row.length.toIntOrNull(); val h = row.width.toIntOrNull(); val q = row.quantity.toIntOrNull()
+                                    if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
+                                    else {
+                                        val updated = parts.filterNot { it.id == row.id } + Part(if (row.id > 0) row.id else System.currentTimeMillis(), "قطعه ${parts.size+1}", w, h, q, true)
+                                        parts = updated; save(updated); partRows = partRows.toMutableList().also { it[index] = row.copy(id = updated.last().id) }; result = null; error = ""
+                                    }
+                                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✓", color = Green, fontSize = 20.sp) }
+                                TextButton(onClick = {
+                                    if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
+                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; result = null
+                                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
                             }
                         }
                         HorizontalDivider(color = LineGray)
                     }
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SimpleNumber("طول", partW, { partW = it }, Modifier.weight(1f))
-                        Spacer(Modifier.width(4.dp))
-                        SimpleNumber("عرض", partH, { partH = it }, Modifier.weight(1f))
-                        Spacer(Modifier.width(4.dp))
-                        SimpleNumber("تعداد", qty, { qty = it }, Modifier.weight(.8f))
-                        Spacer(Modifier.width(4.dp))
-                        TextButton(onClick = {
-                            val w = partW.toIntOrNull(); val h = partH.toIntOrNull(); val q = qty.toIntOrNull()
-                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "طول، عرض و تعداد را درست وارد کنید."
-                            else {
-                                val next = parts + Part(System.currentTimeMillis(), "قطعه ${parts.size + 1}", w, h, q, true)
-                                parts = next; save(next); partW = ""; partH = ""; qty = "1"; result = null; error = ""
-                            }
-                        }, modifier = Modifier.width(40.dp), contentPadding = PaddingValues(0.dp)) {
-                            Text("✓", color = Green, fontSize = 23.sp)
-                        }
-                    }
-                    Text("برای هر قطعه یک ردیف وارد کنید؛ تیک سبز یعنی ثبت و ضربدر قرمز یعنی حذف.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    TextButton(onClick = { partRows = partRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف") }
+                    Text("اطلاعات هر قطعه را مستقیماً در خانه‌های جدول بنویسید و تیک سبز همان ردیف را بزنید.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar("موجودی", inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
                 if (inventoryExpanded) {
-                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 6.dp, vertical = 8.dp)) {
                         Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold)
                         Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        Text("تعداد", Modifier.weight(.7f), fontWeight = FontWeight.Bold)
-                        Text(" ", Modifier.width(52.dp))
+                        Text("تعداد", Modifier.weight(.75f), fontWeight = FontWeight.Bold)
+                        Text(" ", Modifier.width(62.dp))
                     }
                     offcuts.forEach { item ->
-                        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.widthMm.toString(), Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 5.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.heightMm.toString(), Modifier.weight(1f))
-                            Text("1", Modifier.weight(.7f))
-                            TextButton(onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts() }, modifier = Modifier.width(52.dp), contentPadding = PaddingValues(0.dp)) {
-                                Text("✖", color = Red, fontSize = 19.sp)
-                            }
+                            Text(item.widthMm.toString(), Modifier.weight(1f))
+                            Text("1", Modifier.weight(.75f))
+                            TextButton(onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts() }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✖", color = Red) }
                         }
                         HorizontalDivider(color = LineGray)
                     }
-                    TextButton(onClick = { offcuts = store.loadOffcuts(); showInventory = true }, modifier = Modifier.align(Alignment.End)) {
-                        Text("مدیریت تکه‌های باقی‌مانده")
+                    stockRows.forEachIndexed { index, row ->
+                        Row(Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                            TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
+                            TextButton(onClick = {
+                                val w = row.length.toIntOrNull(); val h = row.width.toIntOrNull(); val q = row.quantity.toIntOrNull()
+                                if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "ابعاد و تعداد تکه موجودی را کامل وارد کنید."
+                                else {
+                                    repeat(q) { store.saveOffcut(StoredOffcut(widthMm = h, heightMm = w, material = "MDF", thicknessMm = 16, sourceProjectId = activeId)) }
+                                    offcuts = store.loadOffcuts(); stockRows = stockRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; error = ""
+                                }
+                            }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✓", color = Green, fontSize = 21.sp) }
+                        }
                     }
+                    TextButton(onClick = { stockRows = stockRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف موجودی") }
+                    Text("تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar("گزینه‌ها", optionsExpanded) { optionsExpanded = !optionsExpanded }
@@ -275,31 +278,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             dismissButton = { TextButton(onClick = { showNewProject = false }) { Text("انصراف") } })
     }
 
-    if (showInventory) {
-        AlertDialog(onDismissRequest = { showInventory = false }, title = { Text("ثبت تکه باقی‌مانده") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("اندازه تکه را اندازه‌گیری و ثبت کنید.", fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SimpleNumber("طول", offW, { offW = it }, Modifier.weight(1f))
-                        SimpleNumber("عرض", offH, { offH = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(offMaterial, { offMaterial = it }, label = { Text("جنس/رنگ") }, modifier = Modifier.weight(1f), singleLine = true)
-                        SimpleNumber("ضخامت", offT, { offT = it }, Modifier.weight(1f))
-                    }
-                    Text("تکه‌های ثبت‌شده: ${offcuts.size}", fontSize = 12.sp)
-                }
-            },
-            confirmButton = { TextButton(onClick = {
-                val w = offW.toIntOrNull(); val h = offH.toIntOrNull(); val t = offT.toIntOrNull()
-                if (w != null && h != null && t != null && w > 0 && h > 0 && t > 0 && offMaterial.isNotBlank()) {
-                    store.saveOffcut(StoredOffcut(widthMm = w, heightMm = h, material = offMaterial.trim(), thicknessMm = t, sourceProjectId = activeId))
-                    offcuts = store.loadOffcuts(); offW = ""; offH = ""
-                }
-            }) { Text("ثبت تکه") } },
-            dismissButton = { TextButton(onClick = { showInventory = false }) { Text("بستن") } })
-    }
+}
+
+@Composable
+private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { next -> if (next.all { it.isDigit() }) onValueChange(next) },
+        modifier = modifier.padding(horizontal = 2.dp),
+        placeholder = { Text(hint, fontSize = 11.sp, color = Color.Gray) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
+        contentPadding = PaddingValues(0.dp)
+    )
 }
 
 @Composable
