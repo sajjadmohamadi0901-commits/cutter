@@ -344,8 +344,9 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier) {
             drawRect(Color(0xFF455A64), Offset(x, y), Size(w, h), style = Stroke(1f))
         }
         sheet.cutSteps.forEach { cut ->
-            drawLine(Color(0xFFD34B4B), Offset(ox + cut.x1Mm * scale, oy + cut.y1Mm * scale),
-                Offset(ox + cut.x2Mm * scale, oy + cut.y2Mm * scale), 1.2f,
+            drawLine(Color(0xFFD34B4B),
+                Offset((ox + cut.x1Mm * scale).toFloat(), (oy + cut.y1Mm * scale).toFloat()),
+                Offset((ox + cut.x2Mm * scale).toFloat(), (oy + cut.y2Mm * scale).toFloat()), 1.2f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f)))
         }
         drawRect(Color(0xFF263238), Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale), style = Stroke(2f))
