@@ -150,24 +150,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Row(
-                    Modifier.fillMaxWidth().background(SectionGray).clickable { pagesExpanded = !pagesExpanded }.padding(horizontal = 16.dp, vertical = 13.dp),
+                    Modifier.fillMaxWidth().background(SectionGray).clickable { pagesExpanded = !pagesExpanded }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("▥  صفحه‌ها  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    Row(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
+                        Text("طول", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("عرض", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("تعداد", Modifier.weight(.75f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("تعداد", Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Box(Modifier.width(62.dp))
                     }
                     partRows.forEachIndexed { index, row ->
-                        Row(Modifier.fillMaxWidth().height(48.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
                             TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
@@ -197,7 +197,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                 SectionBar("موجودی", inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
                 if (inventoryExpanded) {
-                    Row(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                         Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -207,7 +207,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Box(Modifier.width(62.dp))
                     }
                     offcuts.forEach { item ->
-                        Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFE0E5E8)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFE0E5E8)), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.heightMm.toString(), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(item.widthMm.toString(), Modifier.weight(1f), fontSize = 14.sp)
@@ -219,7 +219,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         HorizontalDivider(color = LineGray)
                     }
                     stockRows.forEachIndexed { index, row ->
-                        Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
@@ -298,16 +298,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
 @Composable
 private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
-    Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
         BasicTextField(
             value = value,
             onValueChange = { next -> if (next.all { it.isDigit() }) onValueChange(next) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = Color(0xFF222222)),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Start, color = Color(0xFF222222)),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.Center) {
-                    if (value.isEmpty()) Text(hint, fontSize = 12.sp, color = Color.Gray)
+                    if (value.isEmpty()) Text(hint, fontSize = 11.sp, color = Color.Gray)
                     inner()
                 }
             }
