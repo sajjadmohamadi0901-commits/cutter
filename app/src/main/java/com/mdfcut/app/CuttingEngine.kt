@@ -48,7 +48,7 @@ object CuttingEngine {
     val normal = part.width <= stockW && part.height <= stockH && (stockW-part.width == 0 || stockW-part.width >= kerf) && (stockH-part.height == 0 || stockH-part.height >= kerf)
     val rotated = part.canRotate && part.height <= stockW && part.width <= stockH && (stockW-part.height == 0 || stockW-part.height >= kerf) && (stockH-part.width == 0 || stockH-part.width >= kerf)
     if (!normal && !rotated) { unplaced += part; continue }
-    placements += mutableListOf(); free += mutableListOf(FreeRect(0,0,stockW,stockH)); cuts += mutableListOf()
+    placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,stockW,stockH))); cuts.add(mutableListOf())
     best = Candidate(placements.lastIndex,0,!normal && rotated,0)
    }
    val c = best!!; val r = free[c.s].removeAt(c.r)
