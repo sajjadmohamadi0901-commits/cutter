@@ -64,9 +64,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var activeId by remember { mutableStateOf(initial.first().id) }
     val active = projects.firstOrNull { it.id == activeId } ?: projects.first()
     var parts by remember { mutableStateOf(active.parts) }
-    var stockW by remember { mutableStateOf(active.stockWidthMm.toString()) }
-    var stockH by remember { mutableStateOf(active.stockHeightMm.toString()) }
     var kerf by remember { mutableStateOf(active.kerfMm.toString()) }
+    var selectedMaterial by remember { mutableStateOf(active.material) }
+    var considerMaterials by remember { mutableStateOf(active.considerMaterials) }
+    var showPanelLabels by remember { mutableStateOf(active.showPanelLabels) }
+    var onlyOneStockSheet by remember { mutableStateOf(active.onlyOneStockSheet) }
+    var bandingEnabled by remember { mutableStateOf(active.bandingEnabled) }
+    var bandingDirection by remember { mutableStateOf(active.bandingDirection) }
+    var considerGrainDirection by remember { mutableStateOf(active.considerGrainDirection) }
+    var grainOrientation by remember { mutableStateOf(active.grainOrientation) }
+    var showMaterialMenu by remember { mutableStateOf(false) }
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1) }) }
     var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
@@ -88,19 +95,33 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     LaunchedEffect(activeId) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         parts = p.parts
-        partRows = p.parts.map { TableRowDraft(it.id, it.height.toString(), it.width.toString(), it.quantity.toString()) } +
+        partRows = p.parts.map { TableRowDraft(it.id, it.width.toString(), it.height.toString(), it.quantity.toString()) } +
             (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
-        stockW = p.stockWidthMm.toString(); stockH = p.stockHeightMm.toString()
-        kerf = p.kerfMm.toString(); result = null; error = ""
+        kerf = p.kerfMm.toString()
+        selectedMaterial = p.material
+        considerMaterials = p.considerMaterials
+        showPanelLabels = p.showPanelLabels
+        onlyOneStockSheet = p.onlyOneStockSheet
+        bandingEnabled = p.bandingEnabled
+        bandingDirection = p.bandingDirection
+        considerGrainDirection = p.considerGrainDirection
+        grainOrientation = p.grainOrientation
+        result = null; error = ""
     }
 
     fun save(partsToSave: List<Part> = parts) {
         val updated = active.copy(
-            stockWidthMm = stockW.toIntOrNull() ?: active.stockWidthMm,
-            stockHeightMm = stockH.toIntOrNull() ?: active.stockHeightMm,
             kerfMm = kerf.toIntOrNull() ?: active.kerfMm,
             parts = partsToSave,
-            updatedAtEpochMs = System.currentTimeMillis()
+            updatedAtEpochMs = System.currentTimeMillis(),
+            material = selectedMaterial,
+            considerMaterials = considerMaterials,
+            showPanelLabels = showPanelLabels,
+            onlyOneStockSheet = onlyOneStockSheet,
+            bandingEnabled = bandingEnabled,
+            bandingDirection = bandingDirection,
+            considerGrainDirection = considerGrainDirection,
+            grainOrientation = grainOrientation
         )
         store.saveProject(updated)
         projects = projects.map { if (it.id == updated.id) updated else it }
@@ -130,14 +151,31 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
-                        val sw = stockW.toIntOrNull(); val sh = stockH.toIntOrNull(); val blade = kerf.toDoubleOrNull()
-                        if (parts.isEmpty()) error = "ابتدا قطعات را وارد کنید."
-                        else if (sw == null || sh == null || blade == null || sw <= 0 || sh <= 0 || blade < 0) error = "ابعاد ورق و ضخامت برش را بررسی کنید."
-                        else {
+                        val blade = kerf.toIntOrNull()
+                        if (parts.isEmpty()) {
+                            error = "ابتدا قطعات را در جدول صفحه‌ها وارد کنید."
+                        } else if (blade == null || blade < 0) {
+                            error = "ضخامت برش را به میلی‌متر وارد کنید."
+                        } else {
                             save()
-                            result = runCatching { CuttingEngine.optimize(sw, sh, blade.toInt(), parts) }
-                                .onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
-                            if (result != null) error = ""
+                            val available = store.loadOffcuts().let { inventory ->
+                                var filtered = inventory
+                                if (considerMaterials) filtered = filtered.filter { it.material.equals(selectedMaterial, ignoreCase = true) }
+                                if (considerGrainDirection) filtered = filtered.filter {
+                                    it.grainDirection == "UNKNOWN" || it.grainDirection == grainOrientation
+                                }
+                                filtered
+                            }
+                            if (available.isEmpty()) {
+                                error = if (considerMaterials) "در موجودی، ورقی با جنس انتخاب‌شده پیدا نشد." else "ابتدا ابعاد ورق خام را در جدول موجودی وارد کنید."
+                                result = null
+                            } else {
+                                val engineParts = if (considerGrainDirection) parts.map { it.copy(canRotate = false) } else parts
+                                result = runCatching {
+                                    optimizeFromInventory(available, engineParts, blade, onlyOneStockSheet)
+                                }.onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
+                                if (result != null) error = ""
+                            }
                         }
                     },
                     containerColor = Green,
@@ -230,7 +268,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 val w = row.length.toIntOrNull(); val h = row.width.toIntOrNull(); val q = row.quantity.toIntOrNull()
                                 if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "ابعاد و تعداد تکه موجودی را کامل وارد کنید."
                                 else {
-                                    repeat(q) { store.saveOffcut(StoredOffcut(widthMm = h, heightMm = w, material = "MDF", thicknessMm = 16, sourceProjectId = activeId)) }
+                                    repeat(q) { store.saveOffcut(StoredOffcut(widthMm = h, heightMm = w, material = selectedMaterial, thicknessMm = 16, grainDirection = grainOrientation, sourceProjectId = activeId)) }
                                     offcuts = store.loadOffcuts(); stockRows = stockRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; error = ""
                                 }
                             }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✓", color = Green, fontSize = 21.sp) }
@@ -242,18 +280,49 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                 SectionBar("گزینه‌ها", optionsExpanded) { optionsExpanded = !optionsExpanded }
                 if (optionsExpanded) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("ابعاد ورق خام (میلی‌متر)", Modifier.weight(1f), fontSize = 14.sp)
-                            SimpleNumber("طول", stockW, { stockW = it }, Modifier.width(88.dp))
-                            Spacer(Modifier.width(6.dp))
-                            SimpleNumber("عرض", stockH, { stockH = it }, Modifier.width(88.dp))
-                        }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("ضخامت برش", Modifier.weight(1f), fontSize = 14.sp)
-                            SimpleNumber("میلی‌متر", kerf, { kerf = it }, Modifier.width(100.dp))
+                            SimpleNumber("میلی‌متر", kerf, { kerf = it; save() }, Modifier.width(92.dp))
                         }
-                        Text("واحد تمام اندازه‌ها میلی‌متر است.", fontSize = 11.sp, color = Color.Gray)
+                        SettingsToggle("برچسب‌ها در پانل‌ها", showPanelLabels) { showPanelLabels = it; save() }
+                        SettingsToggle("تنها یک ورق از موجودی استفاده شود", onlyOneStockSheet) { onlyOneStockSheet = it; save() }
+                        SettingsToggle("مواد را در نظر بگیرد", considerMaterials) { considerMaterials = it; save() }
+                        if (considerMaterials) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("جنس موردنظر", Modifier.weight(1f), fontSize = 13.sp)
+                                Box {
+                                    TextButton(onClick = { showMaterialMenu = true }) { Text(selectedMaterial) }
+                                    DropdownMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
+                                        listOf("MDF", "HDF", "نئوپان", "پلای‌وود").forEach { material ->
+                                            DropdownMenuItem(text = { Text(material) }, onClick = {
+                                                selectedMaterial = material; showMaterialMenu = false; save()
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        SettingsToggle("بانداژ", bandingEnabled) { bandingEnabled = it; save() }
+                        if (bandingEnabled) {
+                            Text("جهت بانداژ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save() }, label = { Text("چهار لبه") })
+                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save() }, label = { Text("لبه‌های طولی") })
+                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save() }, label = { Text("لبه‌های عرضی") })
+                            }
+                        }
+                        SettingsToggle("جهت رگه را در نظر بگیرد", considerGrainDirection) { considerGrainDirection = it; save() }
+                        if (considerGrainDirection) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("جهت رگه ورق", Modifier.weight(1f), fontSize = 13.sp)
+                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save() }, label = { Text("افقی ↔") })
+                                Spacer(Modifier.width(5.dp))
+                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save() }, label = { Text("عمودی ↕") })
+                            }
+                            Text("با فعال‌بودن این گزینه، چرخش ۹۰ درجه قطعات غیرفعال می‌شود.", fontSize = 11.sp, color = Color.Gray)
+                        }
+                        Text("ابعاد ورق‌ها از جدول موجودی خوانده می‌شود. واحد اندازه‌ها میلی‌متر است.", fontSize = 11.sp, color = Color.Gray)
                     }
                 }
 
@@ -263,13 +332,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SummaryBox("تعداد ورق", output.sheets.size.toString(), Modifier.weight(1f))
                         SummaryBox("دورریز", "${"%.1f".format(output.wastePercent)}٪", Modifier.weight(1f))
-                        SummaryBox("جا نشده", output.unplaced.size.toString(), Modifier.weight(1f))
+                        SummaryBox("جا نشده", output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
+                        if (bandingEnabled) SummaryBox("نوار PVC", String.format("%.2f m", bandingLengthMeters(parts, bandingDirection)), Modifier.weight(1f))
                     }
                     output.sheets.forEach { sheet ->
                         Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ورق ${sheet.index} · ${sheet.sheetWidth} × ${sheet.sheetHeight} mm", fontWeight = FontWeight.Bold)
-                                SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp))
+                                SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp), showPanelLabels)
                                 Text("ترتیب برش", fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
                                     Text("${cut.number}. ${if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"} · X=${cut.x1Mm} · Y=${cut.y1Mm} تا ${cut.y2Mm}", fontSize = 11.sp)
@@ -315,6 +385,88 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
     }
 }
 
+
+@Composable
+private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+private fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
+    val totalMm = parts.sumOf { part ->
+        val longSide = maxOf(part.width, part.height).toLong()
+        val shortSide = minOf(part.width, part.height).toLong()
+        val perPart = when (mode) {
+            "LONG_EDGES" -> 2L * longSide
+            "SHORT_EDGES" -> 2L * shortSide
+            else -> 2L * (longSide + shortSide)
+        }
+        perPart * part.quantity
+    }
+    return totalMm / 1000.0
+}
+
+private fun optimizeFromInventory(
+    inventory: List<StoredOffcut>,
+    parts: List<Part>,
+    kerfMm: Int,
+    onlyOneSheet: Boolean
+): CuttingResult {
+    require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
+    val grouped = inventory.groupBy { Triple(it.heightMm, it.widthMm, it.material) }
+        .entries.sortedBy { it.key.first.toLong() * it.key.second }
+
+    if (onlyOneSheet) {
+        val candidates = grouped.mapNotNull { entry ->
+            val stockLength = entry.key.first
+            val stockWidth = entry.key.second
+            val packed = CuttingEngine.optimize(stockLength, stockWidth, kerfMm, parts)
+            val sheet = packed.sheets.firstOrNull() ?: return@mapNotNull null
+            val remaining = subtractPlacedParts(parts, listOf(sheet))
+            Triple(sheet, remaining, sheet.sheetArea - sheet.usedArea)
+        }
+        val best = candidates.minWithOrNull(
+            compareBy<Triple<SheetResult, List<Part>, Long>> { it.second.sumOf { p -> p.quantity } }
+                .thenBy { it.third }
+        )
+        return if (best == null) CuttingResult(emptyList(), parts, kerfMm)
+        else CuttingResult(listOf(best.first.copy(index = 1)), best.second, kerfMm)
+    }
+
+    var remaining = parts
+    val chosenSheets = mutableListOf<SheetResult>()
+    for (entry in grouped) {
+        if (remaining.isEmpty()) break
+        val stockLength = entry.key.first
+        val stockWidth = entry.key.second
+        val packed = CuttingEngine.optimize(stockLength, stockWidth, kerfMm, remaining)
+        val selected = packed.sheets.take(entry.value.size)
+        for (sheet in selected) {
+            if (remaining.isEmpty()) break
+            chosenSheets += sheet.copy(index = chosenSheets.size + 1)
+            remaining = subtractPlacedParts(remaining, listOf(sheet))
+        }
+    }
+    return CuttingResult(chosenSheets, remaining, kerfMm)
+}
+
+private fun subtractPlacedParts(parts: List<Part>, sheets: List<SheetResult>): List<Part> {
+    val placed = sheets.flatMap { it.placements }.groupingBy {
+        "${it.part.name}| ${it.part.width}|${it.part.height}"
+    }.eachCount()
+    return parts.mapNotNull { part ->
+        val key = "${part.name}| ${part.width}|${part.height}"
+        val left = (part.quantity - (placed[key] ?: 0)).coerceAtLeast(0)
+        if (left == 0) null else part.copy(quantity = left)
+    }
+}
+
+
 @Composable
 private fun SectionBar(title: String, expanded: Boolean, onClick: () -> Unit) {
     Row(
@@ -342,7 +494,7 @@ private fun SummaryBox(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier) {
+private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, showLabels: Boolean = true) {
     Canvas(modifier.background(Color(0xFFF1F3F4)).padding(5.dp)) {
         val scale = min(size.width / sheet.sheetWidth, size.height / sheet.sheetHeight)
         val ox = (size.width - sheet.sheetWidth * scale) / 2f
@@ -365,11 +517,13 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier) {
         }
         drawRect(Color(0xFF263238), Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale), style = Stroke(2f))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.DKGRAY; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-        sheet.placements.forEachIndexed { index, p ->
-            val w = p.width * scale; val h = p.height * scale
-            if (w > 24 && h > 18) {
-                paint.textSize = min(13f, min(w, h) * .25f).coerceAtLeast(7f)
-                drawContext.canvas.nativeCanvas.drawText("P${index + 1}", ox + (p.x + p.width / 2f) * scale, oy + (p.y + p.height / 2f) * scale, paint)
+        if (showLabels) {
+            sheet.placements.forEachIndexed { index, p ->
+                val w = p.width * scale; val h = p.height * scale
+                if (w > 24 && h > 18) {
+                    paint.textSize = min(13f, min(w, h) * .25f).coerceAtLeast(7f)
+                    drawContext.canvas.nativeCanvas.drawText("P${index + 1}", ox + (p.x + p.width / 2f) * scale, oy + (p.y + p.height / 2f) * scale, paint)
+                }
             }
         }
     }
