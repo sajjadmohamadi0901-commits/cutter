@@ -13,7 +13,15 @@ data class MdfProject(
     val stockHeightMm: Int = 2070,
     val kerfMm: Int = 3,
     val parts: List<Part> = emptyList(),
-    val updatedAtEpochMs: Long = System.currentTimeMillis()
+    val updatedAtEpochMs: Long = System.currentTimeMillis(),
+    val material: String = "MDF",
+    val considerMaterials: Boolean = false,
+    val showPanelLabels: Boolean = true,
+    val onlyOneStockSheet: Boolean = false,
+    val bandingEnabled: Boolean = false,
+    val bandingDirection: String = "ALL_EDGES",
+    val considerGrainDirection: Boolean = false,
+    val grainOrientation: String = "HORIZONTAL"
 )
 
 /** A reusable, physically measured remnant stored for a later cutting job. */
@@ -88,6 +96,14 @@ class LocalProjectStore(context: Context) {
         put("stockHeightMm", project.stockHeightMm)
         put("kerfMm", project.kerfMm)
         put("updatedAtEpochMs", project.updatedAtEpochMs)
+        put("material", project.material)
+        put("considerMaterials", project.considerMaterials)
+        put("showPanelLabels", project.showPanelLabels)
+        put("onlyOneStockSheet", project.onlyOneStockSheet)
+        put("bandingEnabled", project.bandingEnabled)
+        put("bandingDirection", project.bandingDirection)
+        put("considerGrainDirection", project.considerGrainDirection)
+        put("grainOrientation", project.grainOrientation)
         put("parts", JSONArray().apply {
             project.parts.forEach { part ->
                 put(JSONObject().put("id", part.id).put("name", part.name).put("width", part.width)
@@ -111,7 +127,15 @@ class LocalProjectStore(context: Context) {
             stockHeightMm = value.optInt("stockHeightMm", 2070),
             kerfMm = value.optInt("kerfMm", 3),
             parts = parts,
-            updatedAtEpochMs = value.optLong("updatedAtEpochMs", 0L)
+            updatedAtEpochMs = value.optLong("updatedAtEpochMs", 0L),
+            material = value.optString("material", "MDF"),
+            considerMaterials = value.optBoolean("considerMaterials", false),
+            showPanelLabels = value.optBoolean("showPanelLabels", true),
+            onlyOneStockSheet = value.optBoolean("onlyOneStockSheet", false),
+            bandingEnabled = value.optBoolean("bandingEnabled", false),
+            bandingDirection = value.optString("bandingDirection", "ALL_EDGES"),
+            considerGrainDirection = value.optBoolean("considerGrainDirection", false),
+            grainOrientation = value.optString("grainOrientation", "HORIZONTAL")
         )
     }
 
