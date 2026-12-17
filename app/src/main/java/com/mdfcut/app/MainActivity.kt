@@ -289,8 +289,7 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
         placeholder = { Text(hint, fontSize = 11.sp, color = Color.Gray) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
-        contentPadding = PaddingValues(0.dp)
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp)
     )
 }
 
