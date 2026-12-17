@@ -154,46 +154,47 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().background(Color(0xFFE5E5E5)).padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold)
                         Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        Text("تعداد", Modifier.weight(.7f), fontWeight = FontWeight.Bold)
-                        Text(" ", Modifier.width(52.dp))
+                        Text("تعداد", Modifier.weight(.8f), fontWeight = FontWeight.Bold)
+                        Text(" ", Modifier.width(76.dp))
                     }
                     parts.forEach { part ->
-                        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(part.height.toString(), Modifier.weight(1f), fontSize = 15.sp)
-                            Text(part.width.toString(), Modifier.weight(1f), fontSize = 15.sp)
-                            Text(part.quantity.toString(), Modifier.weight(.7f), fontSize = 15.sp)
-                            TextButton(onClick = {
-                                val next = parts.filterNot { it.id == part.id }; parts = next; save(next); result = null
-                            }, modifier = Modifier.width(52.dp), contentPadding = PaddingValues(0.dp)) {
-                                Text("✖", color = Red, fontSize = 19.sp)
+                        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(part.height.toString(), Modifier.weight(1f), fontSize = 16.sp)
+                            Text(part.width.toString(), Modifier.weight(1f), fontSize = 16.sp)
+                            Text(part.quantity.toString(), Modifier.weight(.8f), fontSize = 16.sp)
+                            Row(Modifier.width(76.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("✓", color = Green, fontSize = 21.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                TextButton(onClick = {
+                                    val next = parts.filterNot { it.id == part.id }; parts = next; save(next); result = null
+                                }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                                    Text("✖", color = Red, fontSize = 19.sp)
+                                }
                             }
                         }
                         HorizontalDivider(color = LineGray)
                     }
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        OutlinedTextField(partName, { partName = it }, label = { Text("نام قطعه (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            SimpleNumber("طول", partW, { partW = it }, Modifier.weight(1f))
-                            SimpleNumber("عرض", partH, { partH = it }, Modifier.weight(1f))
-                            SimpleNumber("تعداد", qty, { qty = it }, Modifier.weight(.8f))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(rotate, { rotate = it })
-                            Text("چرخش قطعه مجاز باشد", fontSize = 13.sp)
-                            Spacer(Modifier.weight(1f))
-                            Button(onClick = {
-                                val w = partW.toIntOrNull(); val h = partH.toIntOrNull(); val q = qty.toIntOrNull()
-                                if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "طول، عرض و تعداد را درست وارد کنید."
-                                else {
-                                    val next = parts + Part(System.currentTimeMillis(), partName.ifBlank { "قطعه ${parts.size + 1}" }, w, h, q, rotate)
-                                    parts = next; save(next); partName = ""; partW = ""; partH = ""; qty = "1"; result = null; error = ""
-                                }
-                            }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("افزودن") }
+                    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SimpleNumber("طول", partW, { partW = it }, Modifier.weight(1f))
+                        Spacer(Modifier.width(4.dp))
+                        SimpleNumber("عرض", partH, { partH = it }, Modifier.weight(1f))
+                        Spacer(Modifier.width(4.dp))
+                        SimpleNumber("تعداد", qty, { qty = it }, Modifier.weight(.8f))
+                        Spacer(Modifier.width(4.dp))
+                        TextButton(onClick = {
+                            val w = partW.toIntOrNull(); val h = partH.toIntOrNull(); val q = qty.toIntOrNull()
+                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "طول، عرض و تعداد را درست وارد کنید."
+                            else {
+                                val next = parts + Part(System.currentTimeMillis(), "قطعه ${parts.size + 1}", w, h, q, true)
+                                parts = next; save(next); partW = ""; partH = ""; qty = "1"; result = null; error = ""
+                            }
+                        }, modifier = Modifier.width(40.dp), contentPadding = PaddingValues(0.dp)) {
+                            Text("✓", color = Green, fontSize = 23.sp)
                         }
                     }
+                    Text("برای هر قطعه یک ردیف وارد کنید؛ تیک سبز یعنی ثبت و ضربدر قرمز یعنی حذف.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar("موجودی", inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
