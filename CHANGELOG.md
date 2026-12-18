@@ -35,7 +35,7 @@
 - Added regression tests for inventory selection, duplicate-looking part rows and reusable offcut accounting.
 
 ## 0.6.0 — Thickness-aware material inventory
-- Added material, thickness and grain metadata controls for every stock inventory row.
+- Added material, thickness and grain metadata controls for every stock inventory row, including edit controls for saved offcuts.
 - Added per-part thickness to the part details editor and local project backup schema (existing projects default to 16 mm).
 - Added optional part-to-stock thickness matching in the optimizer.
 - Included stock and part thickness in inventory display, identical-layout grouping and printable PDF reports/labels.
