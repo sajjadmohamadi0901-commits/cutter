@@ -25,7 +25,7 @@ object MeasurementUnits {
         UnitOption(FEET_INCHES_FRAC, "فوت و اینچ کسری", "Feet and fractional inches")
     )
 
-    fun toMillimetres(input: String, unit: String, fractionDenominator: Int = 16): Int? {
+    fun toMillimetres(input: String, unit: String, fractionDenominator: Int = 16, allowZero: Boolean = false): Int? {
         val value = if (unit == FEET_INCHES || unit == FEET_INCHES_FRAC) {
             parseFeetAndInches(input, fractionDenominator)
         } else parseNumberOrFraction(input)
@@ -35,7 +35,7 @@ object MeasurementUnits {
             INCHES, INCHES_FRAC, FEET_INCHES, FEET_INCHES_FRAC -> value * 25.4
             else -> value
         }
-        if (!mm.isFinite() || mm <= 0.0 || mm > Int.MAX_VALUE) return null
+        if (!mm.isFinite() || mm < 0.0 || (mm == 0.0 && !allowZero) || mm > Int.MAX_VALUE) return null
         return mm.roundToInt()
     }
 
