@@ -8,5 +8,9 @@ local.properties
 *.apk
 *.aab
 *.jks
+*.p12
+*.pfx
+ANDROID_KEYSTORE_BASE64.txt
+credentials.txt
 *.keystore
 keystore.properties
