@@ -99,6 +99,30 @@ class LocalProjectStore(context: Context) {
         preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).apply()
     }
 
+    fun exportBackup(): String = JSONObject().apply {
+        put("format", "MDFCutBackup")
+        put("formatVersion", 1)
+        put("createdAtEpochMs", System.currentTimeMillis())
+        put("projects", JSONArray().apply { loadProjects().forEach { put(encodeProject(it)) } })
+        put("offcuts", JSONArray().apply { loadOffcuts().forEach { put(encodeOffcut(it)) } })
+    }.toString(2)
+
+    fun importBackup(json: String): Int {
+        val root = JSONObject(json)
+        require(root.optString("format") == "MDFCutBackup") { "فایل انتخاب‌شده پشتیبان MDFCut نیست." }
+        require(root.optInt("formatVersion", 0) in 1..1) { "نسخه فایل پشتیبان پشتیبانی نمی‌شود." }
+        val projectArray = root.optJSONArray("projects") ?: JSONArray()
+        val offcutArray = root.optJSONArray("offcuts") ?: JSONArray()
+        val restoredProjects = (0 until projectArray.length()).map { decodeProject(projectArray.getJSONObject(it)) }
+        val restoredOffcuts = (0 until offcutArray.length()).map { decodeOffcut(offcutArray.getJSONObject(it)) }
+        require(restoredProjects.isNotEmpty()) { "فایل پشتیبان هیچ پروژه‌ای ندارد." }
+        preferences.edit()
+            .putString(KEY_PROJECTS, JSONArray().apply { restoredProjects.forEach { put(encodeProject(it)) } }.toString())
+            .putString(KEY_OFFCUTS, JSONArray().apply { restoredOffcuts.forEach { put(encodeOffcut(it)) } }.toString())
+            .apply()
+        return restoredProjects.size
+    }
+
     fun createProject(name: String): MdfProject {
         val project = MdfProject(id = UUID.randomUUID().toString(), name = name.trim())
         saveProject(project)
