@@ -158,12 +158,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         fractionDenominatorValue: Int = fractionDenominator,
         optimizationPriorityValue: Int = optimizationPriority,
         cutOrientationPreferenceValue: Int = cutOrientationPreference,
-        minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue) ?: active.minimumTrimDimensionMm,
+        minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.minimumTrimDimensionMm,
         stackEqualLayoutsValue: Int = stackEqualLayouts,
-        edgeTrimTopValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimTopMm,
-        edgeTrimRightValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimRightMm,
-        edgeTrimBottomValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimBottomMm,
-        edgeTrimLeftValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimLeftMm
+        edgeTrimTopValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.edgeTrimTopMm,
+        edgeTrimRightValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.edgeTrimRightMm,
+        edgeTrimBottomValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.edgeTrimBottomMm,
+        edgeTrimLeftValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.edgeTrimLeftMm
     ) {
         val updated = active.copy(
             kerfMm = MeasurementUnits.parseKerfToMillimetres(kerfValue, unitSystemValue, fractionDenominatorValue) ?: active.kerfMm,
@@ -294,10 +294,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             } else {
                                 TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
+                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(62.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
@@ -326,11 +326,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 SectionBar(uiText(languageCode, "موجودی", "Stock inventory"), inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
                 if (inventoryExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
+                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
+                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
+                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Box(Modifier.width(62.dp))
                     }
@@ -353,12 +353,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                             } else {
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
+                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TextButton(onClick = {
                                 val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
@@ -381,7 +381,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(uiText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
-                            SimpleNumber("میلی‌متر", kerf, { kerf = it; save(kerfValue = it) }, Modifier.width(92.dp))
+                            SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(92.dp))
                         }
                         SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
                         SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
