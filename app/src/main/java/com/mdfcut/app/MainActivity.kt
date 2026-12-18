@@ -976,7 +976,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         }
                                     }
                                 }
-                            )
+                            }
                             HorizontalDivider(color = LineGray)
                         }
                     }
