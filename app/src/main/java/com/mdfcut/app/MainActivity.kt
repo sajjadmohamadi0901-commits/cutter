@@ -109,7 +109,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var grainOrientation by remember { mutableStateOf(active.grainOrientation) }
     var showMaterialMenu by remember { mutableStateOf(false) }
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
-    var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it, material = active.material) }) }
+    var stockRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-100L-it, material = active.material) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
     var overallStatsExpanded by remember { mutableStateOf(true) }
@@ -485,7 +485,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         )
                                     }
                                 }
-                                stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
+                                stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                 offcuts = store.loadOffcuts()
                             }
                             val available = store.loadOffcuts()
@@ -1143,26 +1143,28 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         modifier = Modifier.weight(1f)
                                     ) { Text(uiText(languageCode, "خروجی تصویر", "Export image"), fontSize = 12.sp) }
                                     OutlinedButton(
-                                        enabled = !offcutsSavedForResult && sheet.offcuts.isNotEmpty(),
+                                        enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
                                         onClick = {
-                                            sheet.offcuts.forEach { offcut ->
-                                                store.saveOffcut(
-                                                    StoredOffcut(
-                                                        widthMm = offcut.height,
-                                                        heightMm = offcut.width,
-                                                        material = sheet.material,
-                                                        thicknessMm = sheet.thicknessMm,
-                                                        grainDirection = sheet.grainDirection,
-                                                        sourceProjectId = activeId,
-                                                        label = uiText(languageCode, "پرت ورق ${sheet.index}", "Offcut sheet ${sheet.index}")
+                                            output.sheets.forEach { sourceSheet ->
+                                                sourceSheet.offcuts.forEach { offcut ->
+                                                    store.saveOffcut(
+                                                        StoredOffcut(
+                                                            widthMm = offcut.height,
+                                                            heightMm = offcut.width,
+                                                            material = sourceSheet.material,
+                                                            thicknessMm = sourceSheet.thicknessMm,
+                                                            grainDirection = sourceSheet.grainDirection,
+                                                            sourceProjectId = activeId,
+                                                            label = uiText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
+                                                        )
                                                     )
-                                                )
+                                                }
                                             }
                                             offcuts = store.loadOffcuts()
                                             offcutsSavedForResult = true
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text(uiText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 12.sp) }
+                                    ) { Text(uiText(languageCode, "ذخیره پرت‌ها", "Save offcuts"), fontSize = 12.sp) }
                                 }
                             }
                         }
