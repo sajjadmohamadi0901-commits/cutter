@@ -170,7 +170,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val length = MeasurementUnits.toMillimetres(cell(values, "length", "height", "طول"), unitSystem, fractionDenominator)
                         val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
                         val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
-                        if (length == null || width == null || quantity == null || length <= 0 || width <= 0 || quantity <= 0) {
+                        if (length == null || width == null || quantity == null || length <= 0 || width <= 0 || quantity !in 1..CuttingEngine.MAX_TOTAL_PARTS) {
                             null
                         } else {
                             val top = cell(values, "edgetop", "top")
@@ -200,6 +200,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                     require(imported.isNotEmpty()) { "هیچ ردیف معتبر قطعه‌ای در CSV پیدا نشد." }
+                    require(imported.sumOf { it.quantity.toLong() } <= CuttingEngine.MAX_TOTAL_PARTS) {
+                        "تعداد کل قطعات CSV از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+                    }
                     parts = imported
                     partRows = imported.map {
                         TableRowDraft(
@@ -226,7 +229,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
                         val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
                         val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
-                        if (length != null && width != null && quantity != null && length > 0 && width > 0 && quantity > 0) {
+                        if (length != null && width != null && quantity != null && length > 0 && width > 0 && quantity in 1..1000) {
                             repeat(quantity.coerceAtMost(1000)) {
                                 store.saveOffcut(
                                     StoredOffcut(
@@ -455,8 +458,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
                             val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                             val q = row.quantity.toIntOrNull()
-                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) {
-                                error = "اطلاعات ردیف ${index + 1} کامل یا معتبر نیست."
+                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q !in 1..1000) {
+                                error = "اطلاعات ردیف ${index + 1} کامل نیست یا تعداد آن باید بین ۱ تا ۱۰۰۰ باشد."
                                 return@FloatingActionButton
                             }
                             val existing = parts.firstOrNull { it.id == row.id }
@@ -470,6 +473,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             ))
                         }
                         val enteredParts = parsedRows.map { it.second }
+                        if (enteredParts.sumOf { it.quantity.toLong() } > CuttingEngine.MAX_TOTAL_PARTS) {
+                            error = "تعداد کل قطعات از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+                            return@FloatingActionButton
+                        }
                         if (enteredParts.isNotEmpty()) {
                             parts = enteredParts
                             partRows = partRows.mapIndexed { index, row ->
@@ -492,7 +499,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 val quantity = row.quantity.toIntOrNull()
                                 val thickness = row.thickness.toIntOrNull()
                                 if (widthMm == null || lengthMm == null || quantity == null || thickness == null ||
-                                    widthMm <= 0 || lengthMm <= 0 || quantity <= 0 || thickness !in 1..100 || row.material.isBlank()) {
+                                    widthMm <= 0 || lengthMm <= 0 || quantity !in 1..1000 || thickness !in 1..100 || row.material.isBlank()) {
                                     stockInputError = "اطلاعات ردیف موجودی ${index + 1} کامل یا معتبر نیست."
                                     return@mapIndexedNotNull null
                                 }
@@ -506,7 +513,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             if (validStockRows.isNotEmpty()) {
                                 validStockRows.forEach { (row, dimensions) ->
                                     val (widthMm, lengthMm, quantity, thickness) = dimensions
-                                    repeat(quantity.coerceAtMost(1000)) {
+                                    repeat(quantity) {
                                         store.saveOffcut(
                                             StoredOffcut(
                                                 widthMm = widthMm,

@@ -17,6 +17,44 @@ class CuttingEngineTest {
    assertTrue(s.kerfAndScrapArea>=0)
   }
  }
+ 
+ @Test fun repeatedUnplacedPartQuantityIsAggregatedExactlyOnce() {
+  val result = CuttingEngine.optimize(
+   100, 100, 3,
+   listOf(Part(41, "Oversize panel", 120, 90, 4, false))
+  )
+  assertTrue(result.sheets.isEmpty())
+  assertEquals(1, result.unplaced.size)
+  assertEquals(4, result.unplaced.single().quantity)
+ }
+
+ @Test fun disabledPartsAreNotIncludedInCuttingOrUnplacedResults() {
+  val result = CuttingEngine.optimize(
+   1000, 500, 3,
+   listOf(Part(1, "Disabled", 200, 200, 5, enabled = false))
+  )
+  assertTrue(result.sheets.isEmpty())
+  assertTrue(result.unplaced.isEmpty())
+ }
+
+ @Test fun rejectsUnsafeDimensionsAndDuplicateSourceIds() {
+  assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(100001, 500, 3, emptyList())
+  }
+  assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(
+    1000, 500, 3,
+    listOf(Part(7, "A", 100, 100, 1), Part(7, "B", 100, 100, 1))
+   )
+  }
+ }
+
+ @Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
+  assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(1000, 1000, 3, listOf(Part(1, "Large order", 10, 10, 5001)))
+  }
+ }
+
  @Test fun cabinetPartsFit() {
   val p=listOf(Part(1,"Side",720,560,2),Part(2,"Shelf",680,300,3,false),Part(3,"Rail",1000,100,2))
   val r=CuttingEngine.optimize(2800,2070,3,p)
@@ -68,7 +106,7 @@ class CuttingEngineTest {
   repeat(500) {
    val p=List(random.nextInt(1,11)) { i -> Part(i.toLong(),"R"+i,random.nextInt(80,1101),random.nextInt(50,801),random.nextInt(1,4),random.nextBoolean()) }
    val r=CuttingEngine.optimize(random.nextInt(600,1601),random.nextInt(400,1201),random.nextInt(0,7),p)
-   assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }+r.unplaced.size); validate(r)
+   assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }+r.unplaced.sumOf { it.quantity }); validate(r)
   }
  }
 }

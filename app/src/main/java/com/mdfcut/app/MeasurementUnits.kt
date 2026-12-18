@@ -86,13 +86,28 @@ object MeasurementUnits {
     private fun normalizeDenominator(value: Int): Int =
         if (value in listOf(2, 4, 8, 16, 32, 64)) value else 16
 
+    private fun normalizeNumericCharacters(raw: String): String = buildString(raw.length) {
+        raw.forEach { ch ->
+            when (ch) {
+                in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
+                in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
+                '٫' -> append('.')
+                '٬', '\u00A0' -> Unit
+                '−' -> append('-')
+                else -> append(ch)
+            }
+        }
+    }
+
     private fun parseNumberOrFraction(raw: String): Double? {
-        val s = raw.trim().replace("\"", "").replace("′", "'").replace("″", "\"")
-        if (s.isEmpty()) return null
+        val normalizedRaw = normalizeNumericCharacters(raw).trim().replace("\"", "")
+        if (normalizedRaw.isEmpty() || normalizedRaw.startsWith("-") ||
+            Regex("\\s-\\s*\\d").containsMatchIn(normalizedRaw)) return null
+        val s = normalizedRaw.replace("′", "'").replace("″", "\"")
         val normalized = s.replace('-', ' ').trim()
         val parts = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
         return try {
-            when (parts.size) {
+            val parsed = when (parts.size) {
                 1 -> {
                     val one = parts[0]
                     if (one.contains('/')) {
@@ -107,17 +122,19 @@ object MeasurementUnits {
                 }
                 else -> null
             }
+            parsed?.takeIf { it.isFinite() && it >= 0.0 }
         } catch (_: Exception) { null }
     }
 
     private fun parseFeetAndInches(raw: String, denominator: Int): Double? {
-        val text = raw.trim().replace("′", "'").replace("″", "\"")
+        val text = normalizeNumericCharacters(raw).trim().replace("′", "'").replace("″", "\"")
         if (!text.contains("'")) return null
         val pieces = text.split("'", limit = 2)
         return try {
             val feet = pieces[0].trim().toDouble()
             val inchesText = pieces.getOrNull(1).orEmpty().replace("\"", "").trim()
             val inches = if (inchesText.isBlank()) 0.0 else parseNumberOrFraction(inchesText) ?: return null
+            if (feet < 0.0 || inches < 0.0) return null
             feet * 12.0 + inches
         } catch (_: Exception) { null }
     }

@@ -24,6 +24,19 @@ class MeasurementUnitsTest {
         assertEquals("5' 6 1/2\"", MeasurementUnits.fromMillimetres(1689, MeasurementUnits.FEET_INCHES_FRAC, 2, 2))
     }
 
+ 
+    @Test fun rejectsNegativeDimensionsInsteadOfTreatingThemAsPositive() {
+        assertNull(MeasurementUnits.toMillimetres("-120", MeasurementUnits.MM))
+        assertNull(MeasurementUnits.toMillimetres("-1/2", MeasurementUnits.INCHES_FRAC))
+        assertNull(MeasurementUnits.toMillimetres("5' -2\"", MeasurementUnits.FEET_INCHES))
+    }
+
+    @Test fun acceptsPersianAndArabicNumerals() {
+        assertEquals(1200, MeasurementUnits.toMillimetres("۱۲۰", MeasurementUnits.CM))
+        assertEquals(1200, MeasurementUnits.toMillimetres("١٢٠", MeasurementUnits.CM))
+        assertEquals(15, MeasurementUnits.toMillimetres("۱٫۵", MeasurementUnits.CM))
+    }
+
     @Test fun optionalTrimAllowsZeroButNormalDimensionsDoNot() {
         assertEquals(0, MeasurementUnits.toMillimetres("0", MeasurementUnits.MM, allowZero = true))
         assertNull(MeasurementUnits.toMillimetres("0", MeasurementUnits.MM))

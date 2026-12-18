@@ -1,8 +1,8 @@
 package com.mdfcut.app
 
 /**
- * Small RFC-4180-style CSV reader/writer for the offline parts and stock tables.
- * It supports quoted commas, doubled quotes and line breaks inside quoted cells.
+ * RFC-4180-style CSV reader/writer for offline parts and stock tables.
+ * Supports quoted commas, doubled quotes, CRLF and line breaks inside quoted cells.
  */
 internal object CsvExchange {
     fun encode(rows: List<List<String>>): String =
@@ -14,38 +14,63 @@ internal object CsvExchange {
     }
 
     fun decode(source: String): List<List<String>> {
+        val input = source.removePrefix("\uFEFF")
         val rows = mutableListOf<List<String>>()
         val row = mutableListOf<String>()
         val cell = StringBuilder()
         var quoted = false
+        var afterQuote = false
         var i = 0
 
-        while (i < source.length) {
-            val ch = source[i]
+        fun finishCell() {
+            row += cell.toString()
+            cell.setLength(0)
+            afterQuote = false
+        }
+
+        fun finishRow() {
+            finishCell()
+            if (row.any { it.isNotBlank() }) rows += row.toList()
+            row.clear()
+        }
+
+        while (i < input.length) {
+            val ch = input[i]
             if (quoted) {
                 when {
-                    ch == '"' && i + 1 < source.length && source[i + 1] == '"' -> {
+                    ch == '"' && i + 1 < input.length && input[i + 1] == '"' -> {
                         cell.append('"')
                         i++
                     }
-                    ch == '"' -> quoted = false
+                    ch == '"' -> {
+                        quoted = false
+                        afterQuote = true
+                    }
                     else -> cell.append(ch)
+                }
+            } else if (afterQuote) {
+                when (ch) {
+                    ',' -> finishCell()
+                    '\r' -> {
+                        if (i + 1 < input.length && input[i + 1] == '\n') i++
+                        finishRow()
+                    }
+                    '\n' -> finishRow()
+                    ' ', '\t' -> Unit
+                    else -> throw IllegalArgumentException("پس از کوتیشن بسته‌شده، نویسه نامعتبر در فایل CSV پیدا شد.")
                 }
             } else {
                 when (ch) {
                     '"' -> {
-                        if (cell.isEmpty()) quoted = true else cell.append(ch)
+                        if (cell.isEmpty()) quoted = true
+                        else throw IllegalArgumentException("کوتیشن در وسط مقدار بدون کوتیشن در فایل CSV مجاز نیست.")
                     }
-                    ',' -> {
-                        row += cell.toString()
-                        cell.setLength(0)
+                    ',' -> finishCell()
+                    '\r' -> {
+                        if (i + 1 < input.length && input[i + 1] == '\n') i++
+                        finishRow()
                     }
-                    '\n' -> {
-                        row += cell.toString().trimEnd('\r')
-                        cell.setLength(0)
-                        if (row.any { it.isNotBlank() }) rows += row.toList()
-                        row.clear()
-                    }
+                    '\n' -> finishRow()
                     else -> cell.append(ch)
                 }
             }
@@ -53,10 +78,7 @@ internal object CsvExchange {
         }
 
         if (quoted) throw IllegalArgumentException("فایل CSV دارای کوتیشن بسته‌نشده است.")
-        if (cell.isNotEmpty() || row.isNotEmpty()) {
-            row += cell.toString().trimEnd('\r')
-            if (row.any { it.isNotBlank() }) rows += row.toList()
-        }
+        if (cell.isNotEmpty() || row.isNotEmpty() || afterQuote) finishRow()
         return rows
     }
 }

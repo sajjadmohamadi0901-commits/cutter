@@ -65,6 +65,32 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
  */
 object CuttingEngine {
  fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
+  require(stockW in 1..MAX_DIMENSION_MM && stockH in 1..MAX_DIMENSION_MM) {
+   "ابعاد ورق باید بین ۱ تا ۱۰۰٬۰۰۰ میلی‌متر باشد."
+  }
+  require(kerf in 0 until 100) { "ضخامت تیغ باید بین صفر تا ۹۹ میلی‌متر باشد." }
+  require(options.cutOrientationPreference in 0..2) { "جهت برش انتخاب‌شده معتبر نیست." }
+  require(options.minimumTrimDimensionMm in 0..MAX_DIMENSION_MM) { "حداقل اندازه دورریز معتبر نیست." }
+  val trim = options.edgeTrim
+  require(listOf(trim.top, trim.right, trim.bottom, trim.left).all { it in 0..MAX_DIMENSION_MM }) {
+   "مقدار لبه‌گیری باید بین صفر تا ۱۰۰٬۰۰۰ میلی‌متر باشد."
+  }
+  require(stockW.toLong() - trim.left - trim.right > 0L &&
+   stockH.toLong() - trim.top - trim.bottom > 0L) {
+   "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد."
+  }
+  val activeInput = input.filter { it.enabled && it.quantity > 0 }
+  require(activeInput.all {
+   it.width in 1..MAX_DIMENSION_MM && it.height in 1..MAX_DIMENSION_MM &&
+    it.quantity in 1..MAX_TOTAL_PARTS && it.thicknessMm in 1..100
+  }) { "ابعاد، تعداد یا ضخامت قطعات خارج از محدوده مجاز است." }
+  require(activeInput.map { it.id }.toSet().size == activeInput.size) {
+   "شناسه ردیف قطعات تکراری است؛ فایل ورودی را بررسی کنید."
+  }
+  val totalPieces = activeInput.sumOf { it.quantity.toLong() }
+  require(totalPieces <= MAX_TOTAL_PARTS) {
+   "تعداد کل قطعات از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+  }
   val area: (Part) -> Long = { it.width.toLong() * it.height }
   val longest: (Part) -> Int = { maxOf(it.width, it.height) }
   val shortest: (Part) -> Int = { minOf(it.width, it.height) }
@@ -76,18 +102,18 @@ object CuttingEngine {
   // Different deterministic orderings matter for guillotine packing: the first split
   // changes the free rectangles available to every later part.
   val orderings = listOf(
-   input.sortedWith(byArea),
-   input.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { it.id }),
-   input.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { it.id }),
-   input.asReversed()
+   activeInput.sortedWith(byArea),
+   activeInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { it.id }),
+   activeInput.asReversed()
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
   // With no preference, compare horizontal-first, vertical-first and the balanced split.
@@ -127,9 +153,9 @@ object CuttingEngine {
   val usableH = stockH - trim.top - trim.bottom
   require(usableW > 0 && usableH > 0) { "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد." }
   require(input.all { it.width > 0 && it.height > 0 && it.quantity >= 0 }) { "ابعاد قطعات باید مثبت و تعداد غیرمنفی باشد." }
-  // Keep the stable source part ID on every repeated placement so inventory reconciliation
-  // and per-part metadata remain tied to the exact source row.
-  val expanded = input.flatMap { p -> (0 until p.quantity).map { p } }
+  // Each physical panel has quantity one. Aggregate leftovers below so the UI reports
+  // the true remaining quantity once per source row instead of multiplying it by itself.
+  val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(quantity = 1) } }
   val placements = mutableListOf<MutableList<Placement>>()
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
@@ -207,6 +233,12 @@ object CuttingEngine {
    val trimmedArea = stockW.toLong() * stockH - usableW.toLong() * usableH
    SheetResult(i+1,ps.toList(),stockW,stockH,ps.sumOf { it.width.toLong()*it.height },cuts[i].toList(),offcuts,trimmedArea)
   }
-  return CuttingResult(sheets,unplaced,kerf)
+  val unplacedSummary = unplaced.groupBy { it.id }.map { (_, samePart) ->
+   samePart.first().copy(quantity = samePart.size)
+  }
+  return CuttingResult(sheets,unplacedSummary,kerf)
  }
+
+ private const val MAX_DIMENSION_MM = 100_000
+ internal const val MAX_TOTAL_PARTS = 5_000
 }

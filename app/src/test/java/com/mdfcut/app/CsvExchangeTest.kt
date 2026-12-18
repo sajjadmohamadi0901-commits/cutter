@@ -24,6 +24,29 @@ class CsvExchangeTest {
         )
     }
 
+ 
+    @Test
+    fun decodesUtf8BomBeforeFirstHeader() {
+        assertEquals(
+            listOf(listOf("length", "width"), listOf("1200", "600")),
+            CsvExchange.decode("\uFEFFlength,width\r\n1200,600\r\n")
+        )
+    }
+
+    @Test
+    fun rejectsCharactersAfterAClosingQuote() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvExchange.decode("label,width\r\n\"Door\"oops,600")
+        }
+    }
+
+    @Test
+    fun rejectsQuotesInsideUnquotedCells() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvExchange.decode("label,width\r\nDoor \"A\",600")
+        }
+    }
+
     @Test
     fun rejectsUnclosedQuotedCell() {
         assertThrows(IllegalArgumentException::class.java) {
