@@ -82,3 +82,31 @@ internal fun updatePartTableRow(
     }
     return updated
 }
+
+
+/** A stock row is complete when dimensions and a positive sheet quantity are entered. */
+internal fun TableRowDraft.hasRequiredStockInput(): Boolean =
+    length.isNotBlank() && width.isNotBlank() && (quantity.toIntOrNull() ?: 0) > 0
+
+/**
+ * Keeps the stock-entry grid at five rows minimum and appends one blank row
+ * whenever the final row becomes a complete stock batch.
+ */
+internal fun updateStockTableRow(
+    rows: List<TableRowDraft>,
+    index: Int,
+    updatedRow: TableRowDraft,
+    minimumRows: Int = 5
+): List<TableRowDraft> {
+    require(index in rows.indices) { "Stock row index is out of bounds." }
+    val updated = rows.toMutableList().also { it[index] = updatedRow }
+    while (updated.lastOrNull()?.hasRequiredStockInput() == true) {
+        val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
+        updated += TableRowDraft(nextId, material = updatedRow.material)
+    }
+    while (updated.size < minimumRows.coerceAtLeast(1)) {
+        val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
+        updated += TableRowDraft(nextId, material = updatedRow.material)
+    }
+    return updated
+}

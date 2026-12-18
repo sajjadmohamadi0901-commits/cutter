@@ -24,6 +24,7 @@ fun MdfSettingsDialog(
     var decimals by remember(project.id) { mutableIntStateOf(project.decimalPlaces) }
     var fractionDenominator by remember(project.id) { mutableIntStateOf(project.fractionDenominator) }
     var minimizeRotations by remember(project.id) { mutableStateOf(project.minimizeRotations) }
+    var optimizationPriority by remember(project.id) { mutableIntStateOf(project.optimizationPriority.coerceIn(0, 2)) }
     var cutOrientation by remember(project.id) { mutableIntStateOf(project.cutOrientationPreference) }
     var minTrim by remember(project.id) {
         mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, MeasurementUnits.supportedUnit(project.unitSystem), project.decimalPlaces, project.fractionDenominator))
@@ -51,6 +52,15 @@ fun MdfSettingsDialog(
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
+                SettingDropdownRow(
+                    appText(language, "اولویت بهینه‌سازی", "Optimization priority"),
+                    optimizationPriority.toString(),
+                    listOf(
+                        "0" to appText(language, "تعادل و کاهش پرت", "Balanced / less waste"),
+                        "1" to appText(language, "کاهش تعداد برش‌ها", "Fewer cuts"),
+                        "2" to appText(language, "کاهش سطح ورق مصرفی", "Less sheet area")
+                    )
+                ) { optimizationPriority = it.toIntOrNull()?.coerceIn(0, 2) ?: 0 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         appText(language, "کاهش چرخش قطعات", "Reduce panel rotations"),
@@ -126,7 +136,7 @@ fun MdfSettingsDialog(
                         widthFirst = widthFirst,
                         decimalPlaces = decimals.coerceIn(0, 10),
                         fractionDenominator = fractionDenominator,
-                        optimizationPriority = 0,
+                        optimizationPriority = optimizationPriority,
                         minimizeRotations = minimizeRotations,
                         cutOrientationPreference = cutOrientation,
                         minimumTrimDimensionMm = minTrimMm,

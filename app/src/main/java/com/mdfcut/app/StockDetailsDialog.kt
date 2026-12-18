@@ -27,10 +27,14 @@ internal fun StockDetailsDialog(
     row: TableRowDraft,
     languageCode: String,
     onDismiss: () -> Unit,
-    onSave: (TableRowDraft) -> Unit
+    onSave: (TableRowDraft) -> Unit,
+    showDimensions: Boolean = false
 ) {
     val en = languageCode == "en"
     var material by remember(row.id) { mutableStateOf(row.material) }
+    var width by remember(row.id) { mutableStateOf(row.width) }
+    var length by remember(row.id) { mutableStateOf(row.length) }
+    var label by remember(row.id) { mutableStateOf(row.label) }
     var thickness by remember(row.id) { mutableStateOf(row.thickness) }
     var grain by remember(row.id) { mutableStateOf(row.grainDirection) }
     var validationError by remember(row.id) { mutableStateOf("") }
@@ -43,6 +47,31 @@ internal fun StockDetailsDialog(
                 Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (showDimensions) {
+                    OutlinedTextField(
+                        value = width,
+                        onValueChange = { next -> if (next.all { it.isDigit() }) { width = next; validationError = "" } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(appText(languageCode, "عرض (میلی‌متر)", "Width (mm)")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = length,
+                        onValueChange = { next -> if (next.all { it.isDigit() }) { length = next; validationError = "" } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(appText(languageCode, "طول (میلی‌متر)", "Length (mm)")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(appText(languageCode, "برچسب", "Label")) },
+                    singleLine = true
+                )
                 StockChoiceRow(
                     label = appText(languageCode, "جنس ورق", "Material"),
                     value = material,
@@ -86,10 +115,12 @@ internal fun StockDetailsDialog(
         confirmButton = {
             TextButton(onClick = {
                 val parsed = thickness.toIntOrNull()
-                if (parsed == null || parsed !in 1..100) {
-                    validationError = appText(languageCode, "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد.", "Enter a thickness from 1 to 100 mm.")
-                } else {
-                    onSave(row.copy(material = material, thickness = parsed.toString(), grainDirection = grain))
+                val parsedWidth = width.toIntOrNull()
+                val parsedLength = length.toIntOrNull()
+                when {
+                    parsed == null || parsed !in 1..100 -> validationError = appText(languageCode, "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد.", "Enter a thickness from 1 to 100 mm.")
+                    showDimensions && (parsedWidth == null || parsedLength == null || parsedWidth !in 1..100000 || parsedLength !in 1..100000) -> validationError = appText(languageCode, "عرض و طول باید بین ۱ تا ۱۰۰٬۰۰۰ میلی‌متر باشند.", "Width and length must be from 1 to 100,000 mm.")
+                    else -> onSave(row.copy(width = if (showDimensions) parsedWidth.toString() else row.width, length = if (showDimensions) parsedLength.toString() else row.length, label = label, material = material, thickness = parsed.toString(), grainDirection = grain))
                 }
             }) { Text(appText(languageCode, "ذخیره", "Save")) }
         },
