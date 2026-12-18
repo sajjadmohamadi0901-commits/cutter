@@ -97,6 +97,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var optionsExpanded by remember { mutableStateOf(true) }
     var showProjects by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var editingPartId by remember { mutableStateOf<Long?>(null) }
     var showNewProject by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
@@ -283,7 +284,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Box(Modifier.width(62.dp))
+                        Box(Modifier.width(92.dp))
                     }
                     partRows.forEachIndexed { index, row ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
@@ -299,15 +300,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(62.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
                                     val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
                                     val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                                     val q = row.quantity.toIntOrNull()
                                     if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
                                     else {
-                                        val id = if (row.id > 0) row.id else System.currentTimeMillis()
-                                        val updated = parts.filterNot { it.id == row.id } + Part(id, "قطعه ${parts.size+1}", w, h, q, true, material = selectedMaterial, grainDirection = if (considerGrainDirection) grainOrientation else "NONE")
+                                        val existing = parts.firstOrNull { it.id == row.id }
+                                        val id = existing?.id ?: System.currentTimeMillis()
+                                        val newPart = existing?.copy(width = w, height = h, quantity = q) ?: Part(
+                                            id, "قطعه ${parts.size+1}", w, h, q, true,
+                                            material = selectedMaterial,
+                                            grainDirection = if (considerGrainDirection) grainOrientation else "NONE"
+                                        )
+                                        val updated = parts.filterNot { it.id == row.id } + newPart
                                         parts = updated; save(updated); partRows = partRows.toMutableList().also { it[index] = row.copy(id = updated.last().id) }; result = null; error = ""
                                     }
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✓", color = Green, fontSize = 20.sp) }
@@ -315,6 +322,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
                                     partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; result = null
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
+                                TextButton(
+                                    onClick = { if (row.id > 0) editingPartId = row.id },
+                                    enabled = row.id > 0,
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
                         }
                         HorizontalDivider(color = LineGray)
@@ -510,6 +523,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     edgeTrimLeftValueMm = updated.edgeTrimLeftMm
                 )
                 showSettingsDialog = false
+            }
+        )
+    }
+
+    val editingPart = parts.firstOrNull { it.id == editingPartId }
+    if (editingPart != null) {
+        PartDetailsDialog(
+            part = editingPart,
+            languageCode = languageCode,
+            considerMaterials = considerMaterials,
+            considerGrainDirection = considerGrainDirection,
+            bandingEnabled = bandingEnabled,
+            onDismiss = { editingPartId = null },
+            onSave = { changedPart ->
+                val updated = parts.map { if (it.id == changedPart.id) changedPart else it }
+                parts = updated
+                save(updated)
+                editingPartId = null
+                result = null
             }
         )
     }
