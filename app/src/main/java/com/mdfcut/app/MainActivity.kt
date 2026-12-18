@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MdfCutScreen(store: LocalProjectStore) {
+    val context = LocalContext.current
     val initial = remember { store.loadProjects().ifEmpty { listOf(store.createProject("پروژه اول")) } }
     var projects by remember { mutableStateOf(initial) }
     var activeId by remember { mutableStateOf(initial.first().id) }
@@ -234,9 +236,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             } else {
                                 val engineParts = parts.map { part ->
                                     val hasGrainConstraint = considerGrainDirection && part.grainDirection != "NONE"
-                                    val hasBandingConstraint = bandingEnabled &&
-                                        listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
-                                    part.copy(canRotate = !hasGrainConstraint && !hasBandingConstraint)
+                                    // Edge-band sides rotate with the physical panel; only grain direction forbids rotation.
+                                    part.copy(canRotate = !hasGrainConstraint)
                                 }
                                 result = runCatching {
                                     optimizeFromInventory(
@@ -245,6 +246,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         CuttingOptions(
                                             minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
                                             cutOrientationPreference = cutOrientationPreference,
+                                            optimizationPriority = optimizationPriority,
                                             edgeTrim = SheetEdgeTrim(
                                                 top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
                                                 right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
@@ -444,6 +446,31 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SummaryBox(uiText(languageCode, "تعداد ورق", "Sheets"), output.sheets.size.toString(), Modifier.weight(1f))
                         SummaryBox(uiText(languageCode, "دورریز", "Waste"), "${"%.1f".format(output.wastePercent)}%", Modifier.weight(1f))
                         SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    MdfCutPdfExporter.shareReport(
+                                        context, active.name, output, parts, unitSystem,
+                                        decimalPlaces, fractionDenominator, bandingEnabled,
+                                        bandingLengthsByType(parts, bandingDirection)
+                                    )
+                                }.onFailure { error = it.message ?: "خطا در ساخت گزارش PDF" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(uiText(languageCode, "گزارش PDF", "PDF report"), fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    MdfCutPdfExporter.shareLabels(
+                                        context, active.name, parts, unitSystem,
+                                        decimalPlaces, fractionDenominator
+                                    )
+                                }.onFailure { error = it.message ?: "خطا در ساخت لیبل‌ها" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(uiText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
                     }
                     if (bandingEnabled) {
                         val bandingStats = bandingLengthsByType(parts, bandingDirection)
@@ -706,7 +733,7 @@ internal fun optimizeFromInventory(
             }
             if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {
-                CuttingEngine.optimize(batch.width, batch.height, kerfMm, eligibleParts, cuttingOptions)
+                CuttingEngine.optimize(batch.width, batch.height, kerfMm, eligibleParts, cuttingOptions.copy(optimizationPriority = priority))
             }.getOrNull() ?: return@mapIndexedNotNull null
             val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
             val after = subtractPlacedParts(remaining, listOf(firstSheet))
