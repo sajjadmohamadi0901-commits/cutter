@@ -195,7 +195,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         projects = projects.map { if (it.id == updated.id) updated else it }
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides if (languageCode == "en") LayoutDirection.Ltr else LayoutDirection.Rtl) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -209,7 +209,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     DropdownMenuItem(text = { Text(p.name) }, onClick = { activeId = p.id; showProjects = false })
                                 }
                                 HorizontalDivider()
-                                DropdownMenuItem(text = { Text("پروژه جدید") }, onClick = { showProjects = false; newName = ""; showNewProject = true })
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "پروژه جدید", "New project")) }, onClick = { showProjects = false; newName = ""; showNewProject = true })
                             }
                         }
                         IconButton(onClick = { showSettingsDialog = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
@@ -272,27 +272,27 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Modifier.fillMaxWidth().background(SectionGray).clickable { pagesExpanded = !pagesExpanded }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("▥  صفحه‌ها  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
+                    Text("${uiText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (widthFirst) "عرض" else "طول", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(if (widthFirst) "طول" else "عرض", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("تعداد", Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Box(Modifier.width(62.dp))
                     }
                     partRows.forEachIndexed { index, row ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                             } else {
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
                             }
@@ -320,17 +320,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         HorizontalDivider(color = LineGray)
                     }
                     TextButton(onClick = { partRows = partRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف") }
-                    Text("اطلاعات هر قطعه را مستقیماً در خانه‌های جدول بنویسید و تیک سبز همان ردیف را بزنید.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text(uiText(languageCode, "اطلاعات هر قطعه را مستقیماً در خانه‌های جدول بنویسید و تیک سبز همان ردیف را بزنید.", "Enter each part directly in the table and tap the green check to save the row."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
-                SectionBar("موجودی", inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
+                SectionBar(uiText(languageCode, "موجودی", "Stock inventory"), inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
                 if (inventoryExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (widthFirst) "عرض" else "طول", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(if (widthFirst) "طول" else "عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("تعداد", Modifier.weight(.75f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f), fontWeight = FontWeight.Bold), fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Box(Modifier.width(62.dp))
                     }
@@ -349,9 +349,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     stockRows.forEachIndexed { index, row ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
                             } else {
                                 TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -372,23 +372,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✓", color = Green, fontSize = 21.sp) }
                         }
                     }
-                    TextButton(onClick = { stockRows = stockRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف موجودی") }
-                    Text("تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    TextButton(onClick = { stockRows = stockRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ " + uiText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }
+                    Text(uiText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
-                SectionBar("گزینه‌ها", optionsExpanded) { optionsExpanded = !optionsExpanded }
+                SectionBar(uiText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
                 if (optionsExpanded) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("ضخامت برش", Modifier.weight(1f), fontSize = 14.sp)
+                            Text(uiText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
                             SimpleNumber("میلی‌متر", kerf, { kerf = it; save(kerfValue = it) }, Modifier.width(92.dp))
                         }
-                        SettingsToggle("برچسب‌ها در پانل‌ها", showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
-                        SettingsToggle("تنها یک ورق از موجودی استفاده شود", onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
-                        SettingsToggle("مواد را در نظر بگیرد", considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
+                        SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
+                        SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
+                        SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
                         if (considerMaterials) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("جنس موردنظر", Modifier.weight(1f), fontSize = 13.sp)
+                                Text(uiText(languageCode, "جنس موردنظر", "Material"), Modifier.weight(1f), fontSize = 13.sp)
                                 Box {
                                     TextButton(onClick = { showMaterialMenu = true }) { Text(selectedMaterial) }
                                     DropdownMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
@@ -401,44 +401,44 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }
                             }
                         }
-                        SettingsToggle("بانداژ", bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
+                        SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
-                            Text("جهت بانداژ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(uiText(languageCode, "جهت بانداژ", "Banding edges"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save(bandingDirectionValue = "ALL_EDGES") }, label = { Text("چهار لبه") })
-                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save(bandingDirectionValue = "LONG_EDGES") }, label = { Text("لبه‌های طولی") })
-                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save(bandingDirectionValue = "SHORT_EDGES") }, label = { Text("لبه‌های عرضی") })
+                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save(bandingDirectionValue = "ALL_EDGES") }, label = { Text(uiText(languageCode, "چهار لبه", "All four edges")) })
+                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save(bandingDirectionValue = "LONG_EDGES") }, label = { Text(uiText(languageCode, "لبه‌های طولی", "Long edges")) })
+                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save(bandingDirectionValue = "SHORT_EDGES") }, label = { Text(uiText(languageCode, "لبه‌های عرضی", "Short edges")) })
                             }
                         }
-                        SettingsToggle("جهت رگه را در نظر بگیرد", considerGrainDirection) { considerGrainDirection = it; save(considerGrainDirectionValue = it) }
+                        SettingsToggle(uiText(languageCode, "جهت رگه را در نظر بگیرد", "Consider grain direction"), considerGrainDirection) { considerGrainDirection = it; save(considerGrainDirectionValue = it) }
                         if (considerGrainDirection) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("جهت رگه ورق", Modifier.weight(1f), fontSize = 13.sp)
-                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save(grainOrientationValue = "HORIZONTAL") }, label = { Text("افقی ↔") })
+                                Text(uiText(languageCode, "جهت رگه ورق", "Stock grain"), Modifier.weight(1f), fontSize = 13.sp)
+                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save(grainOrientationValue = "HORIZONTAL") }, label = { Text(uiText(languageCode, "افقی ↔", "Horizontal ↔")) })
                                 Spacer(Modifier.width(5.dp))
-                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save(grainOrientationValue = "VERTICAL") }, label = { Text("عمودی ↕") })
+                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save(grainOrientationValue = "VERTICAL") }, label = { Text(uiText(languageCode, "عمودی ↕", "Vertical ↕")) })
                             }
-                            Text("با فعال‌بودن این گزینه، چرخش ۹۰ درجه قطعات غیرفعال می‌شود.", fontSize = 11.sp, color = Color.Gray)
+                            Text(uiText(languageCode, "با فعال‌بودن این گزینه، چرخش ۹۰ درجه قطعات غیرفعال می‌شود.", "When enabled, 90-degree rotation is disabled for grain-sensitive parts."), fontSize = 11.sp, color = Color.Gray)
                         }
-                        Text("ابعاد ورق‌ها از جدول موجودی خوانده می‌شود. واحد اندازه‌ها میلی‌متر است.", fontSize = 11.sp, color = Color.Gray)
+                        Text(uiText(languageCode, "ابعاد ورق‌ها از جدول موجودی خوانده می‌شود. واحد اندازه‌ها میلی‌متر است.", "Stock dimensions are read from the inventory table; values use the selected unit."), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
 
                 if (error.isNotBlank()) Text(error, color = Red, modifier = Modifier.padding(12.dp))
                 result?.let { output ->
-                    SectionBar("نتیجه برش", true) {}
+                    SectionBar(uiText(languageCode, "نتیجه برش", "Cutting results"), true) {}
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SummaryBox("تعداد ورق", output.sheets.size.toString(), Modifier.weight(1f))
-                        SummaryBox("دورریز", "${"%.1f".format(output.wastePercent)}٪", Modifier.weight(1f))
-                        SummaryBox("جا نشده", output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
+                        SummaryBox(uiText(languageCode, "تعداد ورق", "Sheets"), output.sheets.size.toString(), Modifier.weight(1f))
+                        SummaryBox(uiText(languageCode, "دورریز", "Waste"), "${"%.1f".format(output.wastePercent)}%", Modifier.weight(1f))
+                        SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
                         if (bandingEnabled) SummaryBox("نوار PVC", String.format("%.2f m", bandingLengthMeters(parts, bandingDirection)), Modifier.weight(1f))
                     }
                     output.sheets.forEach { sheet ->
                         Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("ورق ${sheet.index} · ${sheet.sheetWidth} × ${sheet.sheetHeight} mm", fontWeight = FontWeight.Bold)
+                                Text(uiText(languageCode, "ورق", "Sheet") + " ${sheet.index} · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}", fontWeight = FontWeight.Bold)
                                 SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp), showPanelLabels)
-                                Text("ترتیب برش", fontWeight = FontWeight.SemiBold)
+                                Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
                                     Text("${cut.number}. ${if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"} · X=${cut.x1Mm} · Y=${cut.y1Mm} تا ${cut.y2Mm}", fontSize = 11.sp)
                                 }
@@ -518,6 +518,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     }
 
 }
+
+private fun uiText(languageCode: String, fa: String, en: String): String =
+    if (languageCode == "en") en else fa
 
 @Composable
 private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
