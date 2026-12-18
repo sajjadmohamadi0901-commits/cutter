@@ -65,10 +65,11 @@ class LocalProjectStore(context: Context) {
     private val safetyPreferences = context.applicationContext.getSharedPreferences("mdfcut_safety_backup_v1", Context.MODE_PRIVATE)
 
     init {
-        // Preserve the data already on the phone before this app version starts editing it.
-        // The safety copy lives in a separate preferences file and is never overwritten by reads.
-        if (safetyPreferences.getString(KEY_PROJECTS, null) == null) {
+        // Take a fresh pre-upgrade snapshot once per app data version. This captures the
+        // current on-device projects before any code in the new version can modify them.
+        if (safetyPreferences.getString(KEY_SNAPSHOT_VERSION, null) != SAFETY_SNAPSHOT_VERSION) {
             snapshotCurrentState()
+            safetyPreferences.edit().putString(KEY_SNAPSHOT_VERSION, SAFETY_SNAPSHOT_VERSION).commit()
         }
     }
 
@@ -292,5 +293,7 @@ class LocalProjectStore(context: Context) {
         const val KEY_PROJECTS = "projects_json"
         const val KEY_OFFCUTS = "offcuts_json"
         const val KEY_SNAPSHOT_TIME = "snapshot_created_at"
+        const val KEY_SNAPSHOT_VERSION = "snapshot_version"
+        const val SAFETY_SNAPSHOT_VERSION = "2026-12-18-parity-1"
     }
 }
