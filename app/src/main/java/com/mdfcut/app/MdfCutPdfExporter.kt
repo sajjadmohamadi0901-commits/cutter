@@ -52,9 +52,30 @@ object MdfCutPdfExporter {
             y += paragraph(summary.canvas, "مساحت تکه‌های قابل استفاده: ${result.reusableOffcutArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 8f
             y += paragraph(summary.canvas, "مساحت پرت و تیغ: ${result.wasteArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 18f
             y += paragraph(summary.canvas, "فهرست قطعات", MARGIN, y, PAGE_W - MARGIN * 2, 16f, true) + 8f
-            parts.forEach { part ->
-                if (y > PAGE_H - 110) {
-                    document.finishPage(summary)
+            parts.take(30).forEach { part ->
+                if (y < PAGE_H - 105f) {
+                    y += paragraph(summary.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
+                }
+            }
+            if (parts.size > 30 && y < PAGE_H - 80f) {
+                paragraph(summary.canvas, "و ${parts.size - 30} ردیف دیگر؛ فهرست کامل قطعات در لیبل‌ها قابل چاپ است.", MARGIN, y, PAGE_W - MARGIN * 2, 10f)
+                y += 18f
+            }
+            if (result.unplaced.isNotEmpty() && y < PAGE_H - 65f) {
+                y += 12f
+                paragraph(summary.canvas, "قطعات جانشده: ${result.unplaced.sumOf { it.quantity }}", MARGIN, y, PAGE_W - MARGIN * 2, 13f, true)
+                y += 25f
+            }
+            if (bandingEnabled && bandingTotals.isNotEmpty() && y < PAGE_H - 65f) {
+                paragraph(summary.canvas, "جمع متراژ نوار لبه", MARGIN, y, PAGE_W - MARGIN * 2, 14f, true)
+                y += 24f
+                bandingTotals.forEach { (type, meters) ->
+                    if (y < PAGE_H - 45f) {
+                        y += paragraph(summary.canvas, "$type: ${String.format(Locale.US, "%.2f", meters)} متر", MARGIN, y, PAGE_W - MARGIN * 2, 12f) + 5f
+                    }
+                }
+            }
+            document.finishPage(summary)
                     val next = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
                     drawHeader(next.canvas, "فهرست قطعات (ادامه)", projectName)
                     y = 112f
