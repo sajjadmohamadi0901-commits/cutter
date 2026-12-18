@@ -1130,7 +1130,7 @@ private fun SheetPreview(
 
     Column(modifier.background(Color(0xFFF3F3F3))) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFFE7EAEC))) {
-            val showRotate = maxWidth > 420.dp
+            val showRotate = true
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 1.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1196,7 +1196,11 @@ private fun SheetPreview(
             Canvas(Modifier.fillMaxSize()) {
                 val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
                 val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
-                val baseScale = min(size.width / displayWidth.coerceAtLeast(1), size.height / displayHeight.coerceAtLeast(1))
+                val dimensionMargin = if (dimensionsVisible) 42f else 10f
+                val baseScale = min(
+                    (size.width - dimensionMargin).coerceAtLeast(1f) / displayWidth.coerceAtLeast(1),
+                    (size.height - dimensionMargin).coerceAtLeast(1f) / displayHeight.coerceAtLeast(1)
+                )
                 val scale = baseScale * zoom
                 val ox = (size.width - displayWidth * scale) / 2f + panX
                 val oy = (size.height - displayHeight * scale) / 2f + panY
@@ -1301,6 +1305,44 @@ private fun SheetPreview(
                 }
 
                 drawRect(Color(0xFF263238), Offset(ox, oy), Size(displayWidth * scale, displayHeight * scale), style = Stroke(2f))
+
+                if (dimensionsVisible) {
+                    val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(190, 83, 83)
+                        strokeWidth = 1.4f
+                        textSize = 12f
+                        textAlign = Paint.Align.CENTER
+                        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    }
+                    val bottomY = oy + displayHeight * scale + 13f
+                    val rightX = ox + displayWidth * scale + 13f
+                    val leftX = ox
+                    val rightEdge = ox + displayWidth * scale
+                    val topY = oy
+                    val bottomEdge = oy + displayHeight * scale
+                    val native = drawContext.canvas.nativeCanvas
+                    native.drawLine(leftX, bottomY, rightEdge, bottomY, dimensionPaint)
+                    native.drawLine(leftX, bottomY - 4f, leftX, bottomY + 4f, dimensionPaint)
+                    native.drawLine(rightEdge, bottomY - 4f, rightEdge, bottomY + 4f, dimensionPaint)
+                    native.drawText(
+                        MeasurementUnits.fromMillimetres(displayWidth, unitSystem, decimalPlaces, fractionDenominator),
+                        (leftX + rightEdge) / 2f,
+                        bottomY + 14f,
+                        dimensionPaint
+                    )
+                    native.drawLine(rightX, topY, rightX, bottomEdge, dimensionPaint)
+                    native.drawLine(rightX - 4f, topY, rightX + 4f, topY, dimensionPaint)
+                    native.drawLine(rightX - 4f, bottomEdge, rightX + 4f, bottomEdge, dimensionPaint)
+                    native.save()
+                    native.rotate(-90f, rightX + 11f, (topY + bottomEdge) / 2f)
+                    native.drawText(
+                        MeasurementUnits.fromMillimetres(displayHeight, unitSystem, decimalPlaces, fractionDenominator),
+                        rightX + 11f,
+                        (topY + bottomEdge) / 2f,
+                        dimensionPaint
+                    )
+                    native.restore()
+                }
             }
         }
     }
