@@ -38,6 +38,7 @@ fun PartDetailsDialog(
     var thicknessError by remember(part.id) { mutableStateOf("") }
     var material by remember(part.id) { mutableStateOf(part.material) }
     var grain by remember(part.id) { mutableStateOf(part.grainDirection) }
+    var canRotate by remember(part.id) { mutableStateOf(part.canRotate) }
     var top by remember(part.id) { mutableStateOf(part.edgeTop) }
     var left by remember(part.id) { mutableStateOf(part.edgeLeft) }
     var bottom by remember(part.id) { mutableStateOf(part.edgeBottom) }
@@ -103,6 +104,29 @@ fun PartDetailsDialog(
                     ) { grain = it }
                 }
 
+                HorizontalDivider()
+                val rotationLockedByGrain = considerGrainDirection && grain != "NONE"
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (en) "Allow 90° rotation" else "اجازه چرخش ۹۰ درجه", fontSize = 13.sp)
+                        Text(
+                            if (rotationLockedByGrain)
+                                if (en) "Locked while grain direction is active." else "به‌دلیل فعال بودن جهت رگه، چرخش قفل است."
+                            else if (en) "Allow this part to rotate during layout." else "اجازه بده قطعه هنگام چیدمان ۹۰ درجه بچرخد.",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = canRotate && !rotationLockedByGrain,
+                        enabled = !rotationLockedByGrain,
+                        onCheckedChange = { canRotate = it }
+                    )
+                }
+
                 if (bandingEnabled) {
                     HorizontalDivider()
                     Text(if (en) "Edge banding by side" else "نوار لبه به تفکیک ضلع", style = MaterialTheme.typography.titleSmall)
@@ -134,7 +158,7 @@ fun PartDetailsDialog(
                         edgeBottom = bottom,
                         edgeRight = right,
                         edgeBandingConfigured = bandingEnabled || part.edgeBandingConfigured,
-                        canRotate = if (considerGrainDirection) grain == "NONE" else part.canRotate,
+                        canRotate = if (rotationLockedByGrain) false else canRotate,
                         thicknessMm = if (considerThickness) parsedThickness!! else part.thicknessMm
                     ))
                 }
