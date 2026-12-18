@@ -418,8 +418,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.75f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TextButton(onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts() }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✖", color = Red, fontSize = 17.sp) }
+                            TextButton(onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✖", color = Red, fontSize = 17.sp) }
                         }
+                        Text(
+                            "${item.material} · ${item.thicknessMm} mm · ${when (item.grainDirection) { "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain"); "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain"); else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown") }}",
+                            Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 10.dp, bottom = 5.dp),
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
                         HorizontalDivider(color = LineGray)
                     }
                     stockRows.forEachIndexed { index, row ->
