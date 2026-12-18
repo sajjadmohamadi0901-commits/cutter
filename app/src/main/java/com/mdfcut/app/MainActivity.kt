@@ -1063,7 +1063,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                 )
                 if (inventoryExpanded) {
-                    val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (considerGrainDirection) 24.dp else 0.dp) + (if (considerThickness) 68.dp else 0.dp)
+                    val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + 24.dp + (if (considerThickness) 68.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -1084,7 +1084,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Box(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp))
+                            Box(Modifier.width(116.dp))
                         }
                     }
                     offcuts.forEach { item ->
