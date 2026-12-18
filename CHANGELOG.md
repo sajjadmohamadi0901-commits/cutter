@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 — Complete stock-entry and inventory optimization workflow
+- Added a raw-sheet entry table with at least five editable rows and automatic row growth after a complete stock batch is entered.
+- Added editable saved offcut dimensions and metadata, including material, thickness and grain direction.
+- Added three selectable optimization priorities: balanced / less waste, fewer cuts, and less stock-sheet area, while maximizing placed parts first.
+- Preserved exact inventory-row identity through sheet selection so only the physical stock sheets used by the cutting plan are consumed.
+- Added regression tests for dynamic stock entry, saved stock metadata, priority selection and exact inventory consumption.
+- Increased Android versionCode to 20 and versionName to 0.11.0.
+
 ## 0.10.9 — Simpler blue interface and material-efficient printing
 - Changed the app accent from green to blue and made Options controls more compact, with smaller labels and tighter spacing.
 - Simplified unit choices to Generic, millimetres and centimetres; legacy inch-based projects open in millimetres while preserving stored dimensions.
