@@ -18,6 +18,6 @@ class SheetDimensionLabelTest {
 
     @Test fun keepsFractionalInchAndFeetInchStyles() {
         assertEquals("10", MeasurementUnits.fromMillimetresForSheetLabel(254, MeasurementUnits.INCHES_FRAC))
-        assertEquals("1' 0\"", MeasurementUnits.fromMillimetresForSheetLabel(3048, MeasurementUnits.FEET_INCHES))
+        assertEquals("1' 0\"", MeasurementUnits.fromMillimetresForSheetLabel(305, MeasurementUnits.FEET_INCHES))
     }
 }
