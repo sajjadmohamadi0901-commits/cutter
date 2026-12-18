@@ -227,14 +227,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             error = "ضخامت برش را به میلی‌متر وارد کنید."
                         } else {
                             save()
-                            val available = store.loadOffcuts().let { inventory ->
-                                var filtered = inventory
-                                if (considerMaterials) filtered = filtered.filter { it.material.equals(selectedMaterial, ignoreCase = true) }
-                                if (considerGrainDirection) filtered = filtered.filter {
-                                    it.grainDirection == "UNKNOWN" || it.grainDirection == grainOrientation
-                                }
-                                filtered
-                            }
+                            val available = store.loadOffcuts()
                             if (available.isEmpty()) {
                                 error = if (considerMaterials) "در موجودی، ورقی با جنس انتخاب‌شده پیدا نشد." else "ابتدا ابعاد ورق خام را در جدول موجودی وارد کنید."
                                 result = null
@@ -258,7 +251,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 bottom = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: 0,
                                                 left = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: 0
                                             )
-                                        )
+                                        ),
+                                        considerMaterials = considerMaterials,
+                                        considerGrainDirection = considerGrainDirection
                                     )
                                 }.onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
                                 if (result != null) error = ""
@@ -669,14 +664,19 @@ internal fun optimizeFromInventory(
     kerfMm: Int,
     onlyOneSheet: Boolean,
     optimizationPriority: Int = 0,
-    cuttingOptions: CuttingOptions = CuttingOptions()
+    cuttingOptions: CuttingOptions = CuttingOptions(),
+    considerMaterials: Boolean = false,
+    considerGrainDirection: Boolean = false
 ): CuttingResult {
     require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
-    data class StockBatch(val width: Int, val height: Int, val material: String, var quantity: Int)
+    data class StockKey(val length: Int, val width: Int, val material: String, val grain: String)
+    data class StockBatch(val width: Int, val height: Int, val material: String, val grain: String, var quantity: Int)
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>)
 
-    val batches = inventory.groupBy { Triple(it.heightMm, it.widthMm, it.material) }
-        .map { entry -> StockBatch(entry.key.first, entry.key.second, entry.key.third, entry.value.size) }
+    val batches = inventory.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection) }
+        .map { entry ->
+            StockBatch(entry.key.length, entry.key.width, entry.key.material, entry.key.grain, entry.value.size)
+        }
         .toMutableList()
 
     var remaining = parts
@@ -686,8 +686,15 @@ internal fun optimizeFromInventory(
     while (remaining.isNotEmpty()) {
         val candidates = batches.mapIndexedNotNull { index, batch ->
             if (batch.quantity <= 0) return@mapIndexedNotNull null
+            val eligibleParts = remaining.filter { part ->
+                val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
+                val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
+                    batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
+                materialMatches && grainMatches
+            }
+            if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {
-                CuttingEngine.optimize(batch.width, batch.height, kerfMm, remaining, cuttingOptions)
+                CuttingEngine.optimize(batch.width, batch.height, kerfMm, eligibleParts, cuttingOptions)
             }.getOrNull() ?: return@mapIndexedNotNull null
             val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
             val after = subtractPlacedParts(remaining, listOf(firstSheet))
