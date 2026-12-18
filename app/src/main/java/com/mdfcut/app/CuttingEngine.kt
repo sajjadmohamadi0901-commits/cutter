@@ -44,7 +44,9 @@ data class SheetResult(
     val trimmedAreaMm2: Long = 0L,
     val material: String = "MDF",
     val grainDirection: String = "UNKNOWN",
-    val thicknessMm: Int = 16
+    val thicknessMm: Int = 16,
+    /** ID of the physical inventory sheet consumed to produce this layout. */
+    val sourceStockId: String? = null
 ) {
  val sheetArea get() = sheetWidth.toLong() * sheetHeight
  val offcutArea get() = offcuts.sumOf { it.width.toLong() * it.height }
