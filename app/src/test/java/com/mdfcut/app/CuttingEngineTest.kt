@@ -151,6 +151,88 @@ class CuttingEngineTest {
  }
 
 
+ @Test fun geometryValidatorAcceptsTouchingPanelsAndOffcuts() {
+  val first = Part(301, "A", 50, 100, 1, false)
+  val second = Part(302, "B", 50, 100, 1, false)
+  val sheet = SheetResult(
+   index = 1,
+   placements = listOf(
+    Placement(first, 0, 0, 50, 100, false),
+    Placement(second, 50, 0, 50, 100, false)
+   ),
+   sheetWidth = 100,
+   sheetHeight = 100,
+   usedArea = 10000,
+   cutSteps = emptyList(),
+   offcuts = emptyList()
+  )
+  assertTrue(cuttingSheetGeometryIssues(sheet).isEmpty())
+ }
+
+ @Test fun geometryValidatorDetectsOverlappingPanelsAndOffcuts() {
+  val part = Part(311, "Panel", 60, 50, 1, false)
+  val sheet = SheetResult(
+   index = 1,
+   placements = listOf(Placement(part, 0, 0, 60, 50, false)),
+   sheetWidth = 100,
+   sheetHeight = 100,
+   usedArea = 3000,
+   cutSteps = emptyList(),
+   offcuts = listOf(Offcut(50, 0, 50, 100))
+  )
+  val issues = cuttingSheetGeometryIssues(sheet)
+  assertTrue(issues.any { it.contains("هم‌پوشانی") })
+ }
+
+ @Test fun geometryValidatorDetectsPlacementOutsideTrimmedArea() {
+  val part = Part(321, "Panel", 50, 50, 1, false)
+  val sheet = SheetResult(
+   index = 1,
+   placements = listOf(Placement(part, 0, 10, 50, 50, false)),
+   sheetWidth = 100,
+   sheetHeight = 100,
+   usedArea = 2500,
+   cutSteps = emptyList(),
+   offcuts = emptyList(),
+   trimmedAreaMm2 = 1900
+  )
+  val issues = cuttingSheetGeometryIssues(sheet, SheetEdgeTrim(left = 10, right = 10))
+  assertTrue(issues.any { it.contains("خارج شده") })
+ }
+
+ @Test fun geometryValidatorDetectsInvalidCutAxisAndNumbering() {
+  val part = Part(331, "Panel", 50, 50, 1, false)
+  val sheet = SheetResult(
+   index = 1,
+   placements = listOf(Placement(part, 0, 0, 50, 50, false)),
+   sheetWidth = 100,
+   sheetHeight = 100,
+   usedArea = 2500,
+   cutSteps = listOf(CutStep(2, CutAxis.VERTICAL, 10.0, 10.0, 20.0, 80.0, "Panel")),
+   offcuts = emptyList()
+  )
+  val issues = cuttingSheetGeometryIssues(sheet)
+  assertTrue(issues.any { it.contains("شماره‌گذاری") })
+  assertTrue(issues.any { it.contains("جهت یا طول") })
+ }
+
+ @Test fun generatedPlansPassRuntimeGeometryValidationWithAndWithoutEdgeTrim() {
+  val parts = listOf(
+   Part(341, "Side", 720, 560, 2, true),
+   Part(342, "Shelf", 680, 300, 3, false),
+   Part(343, "Rail", 1000, 100, 2, true),
+   Part(344, "Drawer", 450, 250, 4, true)
+  )
+  val standard = CuttingEngine.optimize(2800, 2070, 3, parts)
+  validateCuttingResultGeometry(standard)
+  val trimmed = CuttingEngine.optimize(
+   2800, 2070, 3, parts,
+   CuttingOptions(edgeTrim = SheetEdgeTrim(top = 10, right = 12, bottom = 8, left = 15))
+  )
+  validateCuttingResultGeometry(trimmed, SheetEdgeTrim(top = 10, right = 12, bottom = 8, left = 15))
+ }
+
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())

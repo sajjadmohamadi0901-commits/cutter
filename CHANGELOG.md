@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.4 — Cutting geometry validation
+- Added runtime validation for panel and reusable-offcut bounds, overlaps, rotation dimensions and used-area accounting.
+- Added cut-line axis, coordinate, bounds and sequential-number checks.
+- Added a sweep-line plus compressed-Y segment-tree overlap check, avoiding quadratic pairwise comparisons.
+- Added regression tests for touching boundaries, panel/offcut overlap, trim bounds, malformed cut lines and generated trimmed/untrimmed plans.
+- Increased Android versionCode to 14 and versionName to 0.10.4.
+
 ## 0.10.3 — Faster inventory sheet selection
 - Added a bounded-sheet option to the cutting engine while preserving the unrestricted default behavior.
 - Inventory selection now evaluates only one candidate sheet per stock batch; the inventory loop continues to choose subsequent sheets from the remaining panels.

@@ -182,7 +182,9 @@ object CuttingEngine {
     }
    }
   }
-  return checkNotNull(bestResult)
+  val best = checkNotNull(bestResult)
+  validateCuttingResultGeometry(best, options.edgeTrim)
+  return best
  }
 
  private fun optimizeSingleOrder(
