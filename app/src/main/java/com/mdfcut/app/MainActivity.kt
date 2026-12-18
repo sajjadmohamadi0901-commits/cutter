@@ -557,17 +557,29 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Box(Modifier.width(92.dp))
+                    val partGridWidth = if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Row(Modifier.width(partGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (showPanelLabels) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(uiText(languageCode, "برچسب", "Label"), Modifier.weight(.9f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            if (considerMaterials) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(uiText(languageCode, "جنس", "Material"), Modifier.weight(.8f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Box(Modifier.width(88.dp))
+                        }
                     }
                     partRows.forEachIndexed { index, row ->
-                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (!row.enabled) Color(0xFFE7E7E7) else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Row(Modifier.width(partGridWidth).height(32.dp).background(if (!row.enabled) Color(0xFFE7E7E7) else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
                                 TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -577,8 +589,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                             }
+                            if (showPanelLabels) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TextCell(row.label, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), uiText(languageCode, "برچسب", "Label"))
+                            }
+                            if (considerMaterials) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TextCell(row.material, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), uiText(languageCode, "جنس", "Material"))
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
+                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(88.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
@@ -607,6 +627,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     modifier = Modifier.weight(1f)
                                 ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
+                        }
                         }
                         HorizontalDivider(color = LineGray)
                     }
@@ -664,22 +685,41 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                 )
                 if (inventoryExpanded) {
-                    Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.75f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Box(Modifier.width(92.dp))
+                    val stockGridWidth = if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            if (showPanelLabels) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(uiText(languageCode, "برچسب", "Label"), Modifier.weight(.9f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            if (considerMaterials) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(uiText(languageCode, "جنس", "Material"), Modifier.weight(.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                            Box(Modifier.width(92.dp))
+                        }
                     }
                     offcuts.forEach { item ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)), verticalAlignment = Alignment.CenterVertically) {
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
+                            if (showPanelLabels) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(item.label.ifBlank { "—" }, Modifier.weight(.9f), fontSize = 12.sp, maxLines = 1)
+                            }
+                            if (considerMaterials) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(item.material, Modifier.weight(.8f), fontSize = 12.sp, maxLines = 1)
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text("1", Modifier.weight(.75f), fontSize = 14.sp)
+                            Text("1", Modifier.weight(.65f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
@@ -717,7 +757,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
                             else -> uiText(languageCode, "رگه نامشخص", "Grain unknown")
                         }
-                        Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Row(Modifier.width(stockGridWidth).height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
                                 TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -727,8 +768,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                             }
+                            if (showPanelLabels) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TextCell(row.label, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), uiText(languageCode, "برچسب", "Label"))
+                            }
+                            if (considerMaterials) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TextCell(row.material, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), uiText(languageCode, "جنس", "Material"))
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
+                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
@@ -744,7 +793,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 StoredOffcut(
                                                     widthMm = h, heightMm = w, material = row.material,
                                                     thicknessMm = thickness, grainDirection = row.grainDirection,
-                                                    sourceProjectId = activeId
+                                                    sourceProjectId = activeId,
+                                                    label = row.label
                                                 )
                                             )
                                         }
@@ -760,6 +810,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     modifier = Modifier.weight(1f)
                                 ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
+                        }
                         }
                         Text(
                             "${row.material} · ${row.thickness} mm · $stockGrainLabel",
