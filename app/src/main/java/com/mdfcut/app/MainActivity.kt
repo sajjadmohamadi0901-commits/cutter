@@ -352,7 +352,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         val simpleUnit = MeasurementUnits.supportedUnit(p.unitSystem)
         parts = p.parts
-        stockRows = (0 until 3).map { TableRowDraft(-100L-it, material = p.material) }
+        stockRows = (0 until 5).map { TableRowDraft(-100L-it, material = p.material) }
         partRows = p.parts.map { TableRowDraft(
             it.id,
             MeasurementUnits.fromMillimetres(it.width, simpleUnit, p.decimalPlaces, p.fractionDenominator),
@@ -1174,34 +1174,34 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                             } else {
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                             }
                             if (showPanelLabels) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.label, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
+                                TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v)) }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
                             }
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.material, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
+                                TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v)) }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
                             }
                             if (considerThickness) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.thickness, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(thickness = v) } }, Modifier.weight(.65f), "mm")
+                                TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v)) }, Modifier.weight(.65f), "mm")
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
+                            TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v)) }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
                                     onClick = {
                                         val nextGrain = nextStockGrainDirection(row.grainDirection)
-                                        stockRows = stockRows.toMutableList().also { it[index] = row.copy(grainDirection = nextGrain) }
+                                        stockRows = updateStockTableRow(stockRows, index, row.copy(grainDirection = nextGrain))
                                         if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
                                             considerGrainDirection = true
                                             save(considerGrainDirectionValue = true)
@@ -1213,7 +1213,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
                                 TextButton(
                                     onClick = {
-                                        stockRows = stockRows.toMutableList().also { it[index] = row.copy(enabled = !row.enabled) }
+                                        stockRows = updateStockTableRow(stockRows, index, row.copy(enabled = !row.enabled))
                                         result = null
                                     },
                                     contentPadding = PaddingValues(0.dp),
