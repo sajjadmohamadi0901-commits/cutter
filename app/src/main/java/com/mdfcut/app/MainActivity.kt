@@ -92,6 +92,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1) }) }
     var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
+    var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
     var pagesExpanded by remember { mutableStateOf(true) }
@@ -239,6 +240,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     // Edge-band sides rotate with the physical panel; only grain direction forbids rotation.
                                     part.copy(canRotate = !hasGrainConstraint)
                                 }
+                                offcutsSavedForResult = false
                                 result = runCatching {
                                     optimizeFromInventory(
                                         available, engineParts, blade, onlyOneStockSheet,
@@ -471,6 +473,28 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text(uiText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
+                        OutlinedButton(
+                            enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
+                            onClick = {
+                                output.sheets.forEach { sheet ->
+                                    sheet.offcuts.forEach { offcut ->
+                                        store.saveOffcut(
+                                            StoredOffcut(
+                                                widthMm = offcut.width,
+                                                heightMm = offcut.height,
+                                                material = sheet.material,
+                                                thicknessMm = sheet.thicknessMm,
+                                                grainDirection = sheet.grainDirection,
+                                                sourceProjectId = activeId
+                                            )
+                                        )
+                                    }
+                                }
+                                offcuts = store.loadOffcuts()
+                                offcutsSavedForResult = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(uiText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
                     }
                     if (bandingEnabled) {
                         val bandingStats = bandingLengthsByType(parts, bandingDirection)
