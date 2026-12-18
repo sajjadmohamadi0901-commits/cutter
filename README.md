@@ -9,7 +9,6 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Available stock dimensions and quantity are read from the Inventory table.
 - Create, switch, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
-- Existing 0.4.0 projects are migrated to consistent length/width semantics on first load.
 
 ### Options and settings
 - Cutting priority: least wasted area or fewest cuts.
