@@ -1,0 +1,263 @@
+package com.mdfcut.app
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import kotlin.math.min
+
+/** Creates printable, shareable PDF reports and part labels without a network connection. */
+object MdfCutPdfExporter {
+    private const val PAGE_W = 595
+    private const val PAGE_H = 842
+    private const val MARGIN = 34f
+    private val colors = intArrayOf(
+        Color.rgb(214, 234, 245), Color.rgb(205, 232, 213),
+        Color.rgb(255, 229, 191), Color.rgb(226, 215, 242),
+        Color.rgb(245, 213, 213)
+    )
+
+    fun shareReport(
+        context: Context,
+        projectName: String,
+        result: CuttingResult,
+        parts: List<Part>,
+        unit: String,
+        decimals: Int,
+        denominator: Int,
+        bandingEnabled: Boolean,
+        bandingTotals: Map<String, Double>
+    ) {
+        val document = PdfDocument()
+        try {
+            var pageNumber = 1
+            val summary = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
+            drawHeader(summary.canvas, "گزارش برش MDFCut", projectName)
+            var y = 112f
+            y += paragraph(summary.canvas, "تعداد ورق مصرفی: ${result.sheets.size}", MARGIN, y, PAGE_W - MARGIN * 2, 17f, true) + 12f
+            y += paragraph(summary.canvas, "درصد پرت غیرقابل استفاده: ${String.format(Locale.US, "%.1f", result.wastePercent)}٪", MARGIN, y, PAGE_W - MARGIN * 2, 15f) + 10f
+            y += paragraph(summary.canvas, "مساحت قطعات: ${result.usedArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 8f
+            y += paragraph(summary.canvas, "مساحت تکه‌های قابل استفاده: ${result.reusableOffcutArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 8f
+            y += paragraph(summary.canvas, "مساحت پرت و تیغ: ${result.wasteArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 18f
+            y += paragraph(summary.canvas, "فهرست قطعات", MARGIN, y, PAGE_W - MARGIN * 2, 16f, true) + 8f
+            parts.forEach { part ->
+                if (y > PAGE_H - 110) {
+                    document.finishPage(summary)
+                    val next = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
+                    drawHeader(next.canvas, "فهرست قطعات (ادامه)", projectName)
+                    y = 112f
+                    y += paragraph(next.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
+                    // Remaining rows are drawn on the current continuation page below.
+                    parts.dropWhile { it.id != part.id }.drop(1).forEach { nextPart ->
+                        if (y < PAGE_H - 65) y += paragraph(next.canvas, partLine(nextPart, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
+                    }
+                    document.finishPage(next)
+                    y = PAGE_H + 1f
+                    return@forEach
+                }
+                y += paragraph(summary.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
+            }
+            if (y <= PAGE_H - 65) {
+                if (result.unplaced.isNotEmpty()) {
+                    y += 12f
+                    paragraph(summary.canvas, "قطعات جانشده: ${result.unplaced.sumOf { it.quantity }}", MARGIN, y, PAGE_W - MARGIN * 2, 13f, true)
+                }
+                if (bandingEnabled && bandingTotals.isNotEmpty()) {
+                    y += 34f
+                    paragraph(summary.canvas, "جمع متراژ نوار لبه", MARGIN, y, PAGE_W - MARGIN * 2, 14f, true)
+                    y += 24f
+                    bandingTotals.forEach { (type, meters) ->
+                        y += paragraph(summary.canvas, "$type: ${String.format(Locale.US, "%.2f", meters)} متر", MARGIN, y, PAGE_W - MARGIN * 2, 12f) + 5f
+                    }
+                }
+            }
+            document.finishPage(summary)
+
+            result.sheets.forEach { sheet ->
+                val cutsPerPage = sheet.cutSteps.chunked(30).ifEmpty { listOf(emptyList()) }
+                cutsPerPage.forEachIndexed { cutPage, cutChunk ->
+                    val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
+                    drawHeader(page.canvas, "نقشه ورق ${sheet.index}", projectName)
+                    val canvas = page.canvas
+                    val top = 105f
+                    val maxW = PAGE_W - MARGIN * 2
+                    val maxH = if (cutPage == 0) 310f else 90f
+                    if (cutPage == 0) drawSheet(canvas, sheet, MARGIN, top, maxW, maxH, unit, decimals, denominator)
+                    var cy = if (cutPage == 0) top + maxH + 24f else top + 12f
+                    paragraph(canvas, "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}", MARGIN, cy, maxW, 13f, true)
+                    cy += 26f
+                    paragraph(canvas, "ترتیب برش ${if (cutsPerPage.size > 1) "(ادامه ${cutPage + 1})" else ""}", MARGIN, cy, maxW, 14f, true)
+                    cy += 25f
+                    cutChunk.forEach { cut ->
+                        val axis = if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"
+                        val from = if (cut.axis == CutAxis.VERTICAL) cut.y1Mm else cut.x1Mm
+                        val to = if (cut.axis == CutAxis.VERTICAL) cut.y2Mm else cut.x2Mm
+                        cy += paragraph(canvas, "${cut.number}. $axis · ${fmt(from, unit, decimals, denominator)} تا ${fmt(to, unit, decimals, denominator)} · ${cut.partName}", MARGIN, cy, maxW, 11f) + 3f
+                    }
+                    if (sheet.offcuts.isNotEmpty() && cutPage == 0) {
+                        cy += 12f
+                        paragraph(canvas, "تکه‌های باقی‌مانده: ${sheet.offcuts.joinToString { "${fmt(it.width, unit, decimals, denominator)} × ${fmt(it.height, unit, decimals, denominator)}" }}", MARGIN, cy, maxW, 10f)
+                    }
+                    footer(canvas, pageNumber - 1)
+                    document.finishPage(page)
+                }
+            }
+            shareDocument(context, document, "MDFCut-${safeName(projectName)}-report.pdf", "گزارش برش")
+        } finally {
+            document.close()
+        }
+    }
+
+    fun shareLabels(
+        context: Context,
+        projectName: String,
+        parts: List<Part>,
+        unit: String,
+        decimals: Int,
+        denominator: Int
+    ) {
+        val expanded = parts.flatMap { part -> (0 until part.quantity.coerceAtLeast(0)).map { part } }
+        require(expanded.isNotEmpty()) { "برای چاپ لیبل، ابتدا قطعه وارد کنید." }
+        val document = PdfDocument()
+        try {
+            expanded.chunked(8).forEachIndexed { pageIndex, batch ->
+                val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageIndex + 1).create())
+                drawHeader(page.canvas, "لیبل قطعات", projectName)
+                val cellW = (PAGE_W - MARGIN * 2 - 14f) / 2f
+                val cellH = 174f
+                batch.forEachIndexed { index, part ->
+                    val col = index % 2
+                    val row = index / 2
+                    val x = MARGIN + col * (cellW + 14f)
+                    val y = 112f + row * (cellH + 12f)
+                    drawLabel(page.canvas, part, x, y, cellW, cellH, unit, decimals, denominator, index + pageIndex * 8 + 1)
+                }
+                footer(page.canvas, pageIndex + 1)
+                document.finishPage(page)
+            }
+            shareDocument(context, document, "MDFCut-${safeName(projectName)}-labels.pdf", "لیبل قطعات")
+        } finally {
+            document.close()
+        }
+    }
+
+    private fun drawHeader(canvas: Canvas, title: String, subtitle: String) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(38, 50, 56) }
+        canvas.drawRect(0f, 0f, PAGE_W.toFloat(), 82f, paint)
+        paragraph(canvas, title, MARGIN, 16f, PAGE_W - MARGIN * 2, 20f, true, Color.WHITE)
+        paragraph(canvas, subtitle, MARGIN, 48f, PAGE_W - MARGIN * 2, 11f, false, Color.LTGRAY)
+    }
+
+    private fun drawSheet(canvas: Canvas, sheet: SheetResult, x: Float, y: Float, maxW: Float, maxH: Float, unit: String, decimals: Int, denominator: Int) {
+        val scale = min(maxW / sheet.sheetWidth.toFloat(), maxH / sheet.sheetHeight.toFloat())
+        val w = sheet.sheetWidth * scale
+        val h = sheet.sheetHeight * scale
+        val ox = x + (maxW - w) / 2f
+        val oy = y + (maxH - h) / 2f
+        canvas.drawRect(ox, oy, ox + w, oy + h, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL })
+        sheet.offcuts.forEach { offcut ->
+            canvas.drawRect(ox + offcut.x * scale, oy + offcut.y * scale, ox + (offcut.x + offcut.width) * scale, oy + (offcut.y + offcut.height) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(220, 229, 232) })
+        }
+        sheet.placements.forEachIndexed { index, placement ->
+            val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
+            if (rect.width > 35f && rect.height > 22f) {
+                val label = placement.part.label.ifBlank { placement.part.name }
+                paragraph(canvas, label, rect.left + 2f, rect.centerY - 8f, rect.width - 4f, 8f, true, Color.DKGRAY)
+            }
+        }
+        sheet.cutSteps.forEach { cut ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(190, 50, 50)
+                strokeWidth = 1f
+                style = Paint.Style.STROKE
+                pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f, 3f), 0f)
+            }
+            canvas.drawLine(ox + cut.x1Mm.toFloat() * scale, oy + cut.y1Mm.toFloat() * scale, ox + cut.x2Mm.toFloat() * scale, oy + cut.y2Mm.toFloat() * scale, paint)
+        }
+        canvas.drawRect(ox, oy, ox + w, oy + h, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.5f })
+    }
+
+    private fun drawLabel(canvas: Canvas, part: Part, x: Float, y: Float, width: Float, height: Float, unit: String, decimals: Int, denominator: Int, serial: Int) {
+        val rect = RectF(x, y, x + width, y + height)
+        canvas.drawRoundRect(rect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        canvas.drawRoundRect(rect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1.2f })
+        var cy = y + 12f
+        cy += paragraph(canvas, part.label.ifBlank { part.name.ifBlank { "قطعه $serial" } }, x + 10f, cy, width - 20f, 17f, true) + 6f
+        cy += paragraph(canvas, "${fmt(part.width, unit, decimals, denominator)} × ${fmt(part.height, unit, decimals, denominator)}", x + 10f, cy, width - 20f, 15f, true) + 5f
+        cy += paragraph(canvas, "تعداد: 1    جنس: ${part.material}", x + 10f, cy, width - 20f, 11f) + 4f
+        cy += paragraph(canvas, "جهت رگه: ${part.grainDirection}", x + 10f, cy, width - 20f, 10f) + 4f
+        val edges = listOf("بالا" to part.edgeTop, "چپ" to part.edgeLeft, "پایین" to part.edgeBottom, "راست" to part.edgeRight)
+            .filter { it.second.isNotBlank() }.joinToString("، ") { "${it.first}: ${it.second}" }
+        if (edges.isNotBlank()) paragraph(canvas, "نوار: $edges", x + 10f, cy, width - 20f, 9f)
+        val serialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.GRAY; textSize = 8f }
+        canvas.drawText("#$serial", x + width - 30f, y + height - 8f, serialPaint)
+    }
+
+    private fun partLine(part: Part, unit: String, decimals: Int, denominator: Int): String =
+        "${part.label.ifBlank { part.name }} · ${fmt(part.width, unit, decimals, denominator)} × ${fmt(part.height, unit, decimals, denominator)} · تعداد ${part.quantity} · ${part.material}"
+
+    private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =
+        MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
+
+    private fun paragraph(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        width: Float,
+        textSize: Float,
+        bold: Boolean = false,
+        color: Int = Color.DKGRAY
+    ): Float {
+        if (text.isBlank()) return 0f
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.textSize = textSize
+            this.color = color
+            typeface = if (bold) Typeface.create("sans-serif", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt().coerceAtLeast(20))
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setIncludePad(false)
+            .build()
+        canvas.save()
+        canvas.translate(x, y)
+        layout.draw(canvas)
+        canvas.restore()
+        return layout.height.toFloat()
+    }
+
+    private fun footer(canvas: Canvas, page: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.GRAY; textSize = 9f }
+        canvas.drawText("MDFCut  ·  $page", MARGIN, PAGE_H - 18f, paint)
+    }
+
+    private fun shareDocument(context: Context, document: PdfDocument, fileName: String, chooserTitle: String) {
+        val folder = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(folder, fileName)
+        FileOutputStream(file).use { document.writeTo(it) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+
+    private fun safeName(value: String): String = value.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").take(40).ifBlank { "project" }
+}
