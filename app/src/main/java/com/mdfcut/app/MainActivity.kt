@@ -647,7 +647,8 @@ internal fun bandingLengthsByType(parts: List<Part>, defaultMode: String): Map<S
         if (type.isNotBlank() && length > 0) totals[type] = (totals[type] ?: 0L) + length * quantity
     }
     parts.forEach { part ->
-        val hasIndividualEdges = listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
+        val hasIndividualEdges = part.edgeBandingConfigured ||
+            listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
         if (hasIndividualEdges) {
             add(part.edgeTop, part.width.toLong(), part.quantity)
             add(part.edgeBottom, part.width.toLong(), part.quantity)
@@ -715,16 +716,19 @@ internal fun optimizeFromInventory(
             Candidate(index, firstSheet, after)
         }
 
-        val best = candidates.minWithOrNull(
-            compareBy<Candidate> {
-                when (priority) {
-                    1 -> it.sheet.cutSteps.size.toLong() * 1_000_000L + it.sheet.wasteArea
-                    else -> it.sheet.wasteArea * 1_000_000L / it.sheet.sheetArea.coerceAtLeast(1L) +
-                        it.sheet.wasteArea
-                }
-            }.thenBy { it.sheet.cutSteps.size }
-                .thenBy { it.sheet.sheetArea }
-        ) ?: break
+        val best = if (priority == 1) {
+            candidates.minWithOrNull(
+                compareBy<Candidate> { it.sheet.cutSteps.size }
+                    .thenBy { it.sheet.wasteArea }
+                    .thenBy { it.sheet.sheetArea }
+            )
+        } else {
+            candidates.minWithOrNull(
+                compareBy<Candidate> { it.sheet.wasteArea }
+                    .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { it.sheet.sheetArea }
+            )
+        } ?: break
 
         chosenSheets += best.sheet.copy(index = chosenSheets.size + 1)
         batches[best.batchIndex].quantity--
