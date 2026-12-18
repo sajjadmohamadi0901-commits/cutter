@@ -59,7 +59,6 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 /** First-fit guillotine MVP. The cut list is theoretical and must be checked against the actual saw. */
 object CuttingEngine {
  fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
-  if (input.isEmpty()) return CuttingResult(emptyList(), emptyList(), kerf)
   val orderings = listOf(
    input.sortedByDescending { it.width.toLong() * it.height },
    input.sortedByDescending { maxOf(it.width, it.height) },
