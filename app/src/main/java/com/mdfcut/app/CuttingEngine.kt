@@ -13,7 +13,8 @@ data class Part(
     val edgeTop: String = "",
     val edgeLeft: String = "",
     val edgeBottom: String = "",
-    val edgeRight: String = ""
+    val edgeRight: String = "",
+    val edgeBandingConfigured: Boolean = false
 )
 data class Placement(val part: Part, val x: Int, val y: Int, val width: Int, val height: Int, val rotated: Boolean)
 data class Offcut(val x: Int, val y: Int, val width: Int, val height: Int)
