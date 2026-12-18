@@ -27,6 +27,15 @@ class CuttingEngineTest {
   assertEquals(1,CuttingEngine.optimize(100,100,3,listOf(Part(1,"Big",120,90,1,false))).unplaced.size)
   assertEquals(1,CuttingEngine.optimize(1000,500,3,listOf(Part(2,"Tight",998,500,1,false))).unplaced.size)
  }
+ @Test fun invalidStockIsRejectedEvenWhenPartsListIsEmpty() {
+  try {
+   CuttingEngine.optimize(0, 500, 3, emptyList())
+   fail("Expected invalid stock dimensions to be rejected")
+  } catch (_: IllegalArgumentException) {
+   // Expected validation.
+  }
+ }
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())
