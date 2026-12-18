@@ -1154,11 +1154,17 @@ private fun SheetPreview(
                     return Pair(Offset(ox + left * scale, oy + top * scale), Size(w * scale, h * scale))
                 }
 
-                fun mappedPoint(x: Int, y: Int): Offset {
+                fun mappedPoint(x: Double, y: Double): Offset {
                     return if (rotated90) {
-                        Offset(ox + y * scale, oy + (sheet.sheetWidth - x) * scale)
+                        Offset(
+                            ox + (y * scale).toFloat(),
+                            oy + ((sheet.sheetWidth - x) * scale).toFloat()
+                        )
                     } else {
-                        Offset(ox + x * scale, oy + y * scale)
+                        Offset(
+                            ox + (x * scale).toFloat(),
+                            oy + (y * scale).toFloat()
+                        )
                     }
                 }
 
