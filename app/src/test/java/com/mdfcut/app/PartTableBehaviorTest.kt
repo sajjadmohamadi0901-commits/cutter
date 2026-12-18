@@ -110,4 +110,47 @@ class PartTableBehaviorTest {
         assertEquals(completed, updated.first())
     }
 
+
+    @Test
+    fun rowBandingKeepsDifferentSelectionsForEachEdge() {
+        val original = Part(10, "Door", 600, 400, 1)
+        val row = TableRowDraft(
+            id = -1,
+            edgeTop = "PVC 1 mm",
+            edgeLeft = "ABS 2 mm",
+            edgeBottom = "",
+            edgeRight = "PVC 1 mm",
+            edgeBandingConfigured = true
+        )
+
+        val changed = applyRowBanding(original, row)
+
+        assertEquals("PVC 1 mm", changed.edgeTop)
+        assertEquals("ABS 2 mm", changed.edgeLeft)
+        assertEquals("", changed.edgeBottom)
+        assertEquals("PVC 1 mm", changed.edgeRight)
+        assertTrue(changed.edgeBandingConfigured)
+    }
+
+    @Test
+    fun rowBandingSummaryDistinguishesUniformMixedAndNoBand() {
+        assertEquals("PVC 1 mm", partRowBandingSummary("PVC 1 mm", "PVC 1 mm", "PVC 1 mm", "PVC 1 mm"))
+        assertEquals("MIXED", partRowBandingSummary("PVC 1 mm", "ABS 2 mm", "", "PVC 1 mm"))
+        assertEquals("", partRowBandingSummary("", "", "", ""))
+    }
+
+    @Test
+    fun partGrainDirectionCyclesThroughNoneHorizontalAndVertical() {
+        assertEquals("HORIZONTAL", nextPartGrainDirection("NONE"))
+        assertEquals("VERTICAL", nextPartGrainDirection("HORIZONTAL"))
+        assertEquals("NONE", nextPartGrainDirection("VERTICAL"))
+    }
+
+    @Test
+    fun stockGrainDirectionCyclesThroughUnknownHorizontalAndVertical() {
+        assertEquals("HORIZONTAL", nextStockGrainDirection("UNKNOWN"))
+        assertEquals("VERTICAL", nextStockGrainDirection("HORIZONTAL"))
+        assertEquals("UNKNOWN", nextStockGrainDirection("VERTICAL"))
+    }
+
 }
