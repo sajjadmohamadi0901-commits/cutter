@@ -350,7 +350,7 @@ class CuttingEngineTest {
   )
 
   assertEquals(1, result.sheets.size)
-  assertTrue(result.sheets.single().sourceStockId in inventory.map { it.id })
+  assertTrue(inventory.any { it.id == result.sheets.single().sourceStockId })
   assertEquals(1, result.unplaced.single().quantity)
  }
 
