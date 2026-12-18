@@ -65,9 +65,8 @@ object CuttingEngine {
      val w = if (rot) part.height else part.width
      val h = if (rot) part.width else part.height
      val gw = r.w - w; val gh = r.h - h
-     val minTrim = options.minimumTrimDimensionMm
-     val validW = gw == 0 || (gw >= kerf && (gw - kerf == 0 || gw - kerf >= minTrim))
-     val validH = gh == 0 || (gh >= kerf && (gh - kerf == 0 || gh - kerf >= minTrim))
+     val validW = gw == 0 || gw >= kerf
+     val validH = gh == 0 || gh >= kerf
      if (w <= r.w && h <= r.h && validW && validH) {
       val score = minOf(gw, gh).toLong() * 1000000L + maxOf(gw, gh)
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
@@ -77,15 +76,14 @@ object CuttingEngine {
    if (best == null) {
     val normalGw = usableW - part.width
     val normalGh = usableH - part.height
-    val minTrim = options.minimumTrimDimensionMm
     val normal = part.width <= usableW && part.height <= usableH &&
-        (normalGw == 0 || (normalGw >= kerf && (normalGw - kerf == 0 || normalGw - kerf >= minTrim))) &&
-        (normalGh == 0 || (normalGh >= kerf && (normalGh - kerf == 0 || normalGh - kerf >= minTrim)))
+        (normalGw == 0 || normalGw >= kerf) &&
+        (normalGh == 0 || normalGh >= kerf)
     val rotatedGw = usableW - part.height
     val rotatedGh = usableH - part.width
     val rotated = part.canRotate && part.height <= usableW && part.width <= usableH &&
-        (rotatedGw == 0 || (rotatedGw >= kerf && (rotatedGw - kerf == 0 || rotatedGw - kerf >= minTrim))) &&
-        (rotatedGh == 0 || (rotatedGh >= kerf && (rotatedGh - kerf == 0 || rotatedGh - kerf >= minTrim)))
+        (rotatedGw == 0 || rotatedGw >= kerf) &&
+        (rotatedGh == 0 || rotatedGh >= kerf)
     if (!normal && !rotated) { unplaced += part; continue }
     placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,usableW,usableH))); cuts.add(mutableListOf())
     best = Candidate(placements.lastIndex,0,!normal && rotated,0)
