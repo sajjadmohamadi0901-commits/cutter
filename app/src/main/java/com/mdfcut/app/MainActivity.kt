@@ -58,7 +58,8 @@ internal data class TableRowDraft(
     val material: String = "MDF",
     val thickness: String = "16",
     val grainDirection: String = "UNKNOWN",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val label: String = ""
 )
 
 class MainActivity : ComponentActivity() {
@@ -225,7 +226,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         thicknessMm = thickness,
                                         grainDirection = cell(values, "graindirection", "grain", "orientation").uppercase().ifBlank { "UNKNOWN" },
                                         sourceProjectId = activeId,
-                                        enabled = isEnabled(values)
+                                        enabled = isEnabled(values),
+                                        label = cell(values, "label", "name", "برچسب", "کد")
                                     )
                                 )
                                 added++
@@ -273,7 +275,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             it.quantity.toString(),
-            enabled = it.enabled
+            enabled = it.enabled,
+            label = it.label
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
@@ -413,9 +416,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                             val existing = parts.firstOrNull { it.id == row.id }
                             val id = existing?.id ?: (maxOf(parts.maxOfOrNull { it.id } ?: 0L, System.currentTimeMillis()) + index)
-                            index to (existing?.copy(width = w, height = h, quantity = q, enabled = row.enabled) ?: Part(
+                            index to (existing?.copy(width = w, height = h, quantity = q, enabled = row.enabled, label = row.label, material = row.material) ?: Part(
                                 id, "قطعه ${index + 1}", w, h, q, true,
-                                material = selectedMaterial,
+                                label = row.label,
+                                material = row.material.ifBlank { selectedMaterial },
                                 grainDirection = if (considerGrainDirection) grainOrientation else "NONE",
                                 enabled = row.enabled
                             ))
