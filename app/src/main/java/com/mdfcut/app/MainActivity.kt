@@ -113,13 +113,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) }
-                ?: error("امکان نوشتن فایل پشتیبان وجود ندارد.")
+                ?: throw IllegalStateException("امکان نوشتن فایل پشتیبان وجود ندارد.")
         }.onFailure { error = it.message ?: "خطا در تهیه پشتیبان" }
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                ?: error("امکان خواندن فایل پشتیبان وجود ندارد.")
+                ?: throw IllegalStateException("امکان خواندن فایل پشتیبان وجود ندارد.")
             store.importBackup(json)
             projects = store.loadProjects()
             activeId = projects.first().id
