@@ -29,23 +29,6 @@ fun MdfSettingsDialog(
         mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
     }
     var stackMode by remember(project.id) { mutableIntStateOf(project.stackEqualLayouts) }
-    var trimTop by remember(project.id) {
-        mutableStateOf(MeasurementUnits.fromMillimetres(project.edgeTrimTopMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
-    }
-    var trimRight by remember(project.id) {
-        mutableStateOf(MeasurementUnits.fromMillimetres(project.edgeTrimRightMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
-    }
-    var trimBottom by remember(project.id) {
-        mutableStateOf(MeasurementUnits.fromMillimetres(project.edgeTrimBottomMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
-    }
-    var trimLeft by remember(project.id) {
-        mutableStateOf(MeasurementUnits.fromMillimetres(project.edgeTrimLeftMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
-    }
-
-    fun convertValue(value: String, oldUnit: String, newUnit: String): String {
-        val mm = MeasurementUnits.toMillimetres(value, oldUnit, fractionDenominator, allowZero = true) ?: return value
-        return MeasurementUnits.fromMillimetres(mm, newUnit, decimals, fractionDenominator)
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -88,18 +71,20 @@ fun MdfSettingsDialog(
                     units,
                     MeasurementUnits.options.map { it.id to if (language == "en") it.titleEn else it.titleFa }
                 ) { newUnit ->
-                    val oldUnit = units
-                    minTrim = convertValue(minTrim, oldUnit, newUnit)
-                    trimTop = convertValue(trimTop, oldUnit, newUnit)
-                    trimRight = convertValue(trimRight, oldUnit, newUnit)
-                    trimBottom = convertValue(trimBottom, oldUnit, newUnit)
-                    trimLeft = convertValue(trimLeft, oldUnit, newUnit)
+                    val oldMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
                     units = newUnit
+                    if (oldMm != null) {
+                        minTrim = MeasurementUnits.fromMillimetres(oldMm, newUnit, decimals, fractionDenominator)
+                    }
                 }
-                SettingSwitchRow(
-                    if (language == "en") "Show width before length" else "نمایش عرض قبل از طول",
-                    widthFirst
-                ) { widthFirst = it }
+                SettingDropdownRow(
+                    if (language == "en") "Width first" else "ابتدا عرض",
+                    if (widthFirst) "width" else "length",
+                    listOf(
+                        "width" to if (language == "en") "Width × Length" else "عرض × طول",
+                        "length" to if (language == "en") "Length × Width" else "طول × عرض"
+                    )
+                ) { widthFirst = it == "width" }
                 SettingNumberRow(
                     if (language == "en") "Decimal places (0–10)" else "تعداد رقم اعشار (۰ تا ۱۰)",
                     decimals.toString(),
@@ -130,37 +115,11 @@ fun MdfSettingsDialog(
                     )
                 ) { stackMode = it.toIntOrNull() ?: 0 }
 
-                HorizontalDivider()
-                Text(if (language == "en") "Sheet edge trim" else "لبه‌گیری ورق خام", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    if (language == "en") "Remove unusable or damaged margins before cutting. Values are saved in the selected unit." else "برای حذف لبه‌های آسیب‌دیده یا ناصاف ورق، مقدار هر طرف را وارد کنید. اندازه‌ها با واحد انتخاب‌شده ثبت می‌شوند.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SettingNumberRow(if (language == "en") "Top" else "بالا", trimTop, { trimTop = it }, Modifier.weight(1f))
-                    SettingNumberRow(if (language == "en") "Right" else "راست", trimRight, { trimRight = it }, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SettingNumberRow(if (language == "en") "Bottom" else "پایین", trimBottom, { trimBottom = it }, Modifier.weight(1f))
-                    SettingNumberRow(if (language == "en") "Left" else "چپ", trimLeft, { trimLeft = it }, Modifier.weight(1f))
-                }
-
-                HorizontalDivider()
-                Text(
-                    if (language == "en") "MDFCut runs calculations locally on this device. Cloud/server calculation is not available in offline mode." else "محاسبات MDFCut به‌صورت آفلاین روی همین گوشی انجام می‌شود؛ محاسبه سروری در این نسخه وجود ندارد.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val minTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true) ?: 0
-                val topMm = MeasurementUnits.toMillimetres(trimTop, units, fractionDenominator, allowZero = true) ?: 0
-                val rightMm = MeasurementUnits.toMillimetres(trimRight, units, fractionDenominator, allowZero = true) ?: 0
-                val bottomMm = MeasurementUnits.toMillimetres(trimBottom, units, fractionDenominator, allowZero = true) ?: 0
-                val leftMm = MeasurementUnits.toMillimetres(trimLeft, units, fractionDenominator, allowZero = true) ?: 0
                 onSave(
                     project.copy(
                         languageCode = language,
@@ -171,11 +130,7 @@ fun MdfSettingsDialog(
                         optimizationPriority = priority,
                         cutOrientationPreference = cutOrientation,
                         minimumTrimDimensionMm = minTrimMm,
-                        stackEqualLayouts = stackMode,
-                        edgeTrimTopMm = topMm,
-                        edgeTrimRightMm = rightMm,
-                        edgeTrimBottomMm = bottomMm,
-                        edgeTrimLeftMm = leftMm
+                        stackEqualLayouts = stackMode
                     )
                 )
             }) { Text(if (language == "en") "Save" else "ذخیره") }
@@ -209,14 +164,6 @@ private fun SettingDropdownRow(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SettingSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), fontSize = 13.sp)
-        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
