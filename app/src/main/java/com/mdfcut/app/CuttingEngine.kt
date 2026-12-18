@@ -1,6 +1,20 @@
 package com.mdfcut.app
 
-data class Part(val id: Long, val name: String, val width: Int, val height: Int, val quantity: Int, val canRotate: Boolean = true)
+data class Part(
+    val id: Long,
+    val name: String,
+    val width: Int,
+    val height: Int,
+    val quantity: Int,
+    val canRotate: Boolean = true,
+    val label: String = "",
+    val material: String = "MDF",
+    val grainDirection: String = "NONE",
+    val edgeTop: String = "",
+    val edgeLeft: String = "",
+    val edgeBottom: String = "",
+    val edgeRight: String = ""
+)
 data class Placement(val part: Part, val x: Int, val y: Int, val width: Int, val height: Int, val rotated: Boolean)
 data class Offcut(val x: Int, val y: Int, val width: Int, val height: Int)
 enum class CutAxis { VERTICAL, HORIZONTAL }
