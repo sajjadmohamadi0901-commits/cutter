@@ -115,6 +115,24 @@ class CuttingEngineTest {
   validate(first)
  }
 
+ @Test fun streamingSearchPreservesEveryPhysicalPanelForRepeatedRows() {
+  val parts = listOf(
+   Part(101, "Side", 720, 560, 12, true),
+   Part(102, "Shelf", 680, 300, 9, false),
+   Part(103, "Rail", 1000, 100, 15, true),
+   Part(104, "Drawer", 450, 250, 11, true),
+   Part(105, "Back", 500, 400, 8, false)
+  )
+  val expected = parts.associate { it.id to it.quantity }
+  val result = CuttingEngine.optimize(2800, 2070, 3, parts)
+  val actual = (result.sheets.flatMap { it.placements.map { placement -> placement.part.id } } +
+   result.unplaced.flatMap { part -> List(part.quantity) { part.id } }).groupingBy { it }.eachCount()
+  assertEquals(expected, actual.mapValues { it.value })
+  assertEquals(parts.sumOf { it.quantity }, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  validate(result)
+ }
+
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2 — Lower-memory optimizer search
+- Evaluated candidate layouts incrementally and retained only the current best result instead of building a list of every candidate layout.
+- Expanded repeated part quantities once per source ordering and reused the immutable physical-panel list across split and placement scoring modes.
+- Added regression coverage for exact per-row quantity accounting through repeated-row search.
+- Increased Android versionCode to 12 and versionName to 0.10.2.
+
 ## 0.10.1 — Responsive background calculations
 - Moved the inventory-driven cutting search to a background dispatcher so large calculations do not block the Android UI thread.
 - Added a visible progress indicator to the Calculate action and guarded against starting duplicate calculations.

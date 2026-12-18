@@ -132,20 +132,6 @@ object CuttingEngine {
   // Compare free-rectangle scoring heuristics as well as part order and cut direction.
   // Large jobs use fewer modes to keep calculation time bounded.
   val scoringModes = placementScoringModesFor(totalPieces)
-  val results = orderings.flatMap { ordered ->
-   splitStrategies.flatMap { strategy ->
-    scoringModes.map { scoringMode ->
-     optimizeSingleOrder(
-      stockW,
-      stockH,
-      kerf,
-      ordered,
-      options.copy(cutOrientationPreference = strategy),
-      scoringMode
-     )
-    }
-   }
-  }
   val priority = options.optimizationPriority.coerceIn(0, 2)
   val comparator = when (priority) {
    1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
@@ -161,7 +147,33 @@ object CuttingEngine {
     .thenBy { it.sheets.size }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
   }
-  return results.minWithOrNull(comparator)!!
+  // Keep only the best candidate instead of retaining every full layout in memory.
+  // Expand quantities once per part ordering, then reuse that immutable list for each
+  // split and scoring mode. This removes repeated thousands-of-object allocations.
+  var bestResult: CuttingResult? = null
+  for (ordered in orderings) {
+   val expandedOrder = ordered.flatMap { part ->
+    List(part.quantity) { part.copy(quantity = 1) }
+   }
+   for (strategy in splitStrategies) {
+    val strategyOptions = options.copy(cutOrientationPreference = strategy)
+    for (scoringMode in scoringModes) {
+     val candidate = optimizeSingleOrder(
+      stockW,
+      stockH,
+      kerf,
+      expandedOrder,
+      strategyOptions,
+      scoringMode
+     )
+     val currentBest = bestResult
+     if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
+      bestResult = candidate
+     }
+    }
+   }
+  }
+  return checkNotNull(bestResult)
  }
 
  private fun optimizeSingleOrder(
@@ -181,10 +193,12 @@ object CuttingEngine {
   val usableW = stockW - trim.left - trim.right
   val usableH = stockH - trim.top - trim.bottom
   require(usableW > 0 && usableH > 0) { "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد." }
-  require(input.all { it.width > 0 && it.height > 0 && it.quantity >= 0 }) { "ابعاد قطعات باید مثبت و تعداد غیرمنفی باشد." }
-  // Each physical panel has quantity one. Aggregate leftovers below so the UI reports
-  // the true remaining quantity once per source row instead of multiplying it by itself.
-  val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(quantity = 1) } }
+  require(input.all { it.width > 0 && it.height > 0 && it.quantity == 1 }) {
+   "لیست داخلی بهینه‌ساز باید شامل قطعات فیزیکی با تعداد یک باشد."
+  }
+  // The caller expands source-row quantities once per ordering; every search candidate
+  // reuses that same physical-panel list.
+  val expanded = input
   val placements = mutableListOf<MutableList<Placement>>()
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
