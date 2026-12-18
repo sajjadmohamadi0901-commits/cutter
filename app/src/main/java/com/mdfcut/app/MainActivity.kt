@@ -116,6 +116,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var pagesExpanded by remember { mutableStateOf(true) }
     var inventoryExpanded by remember { mutableStateOf(true) }
     var optionsExpanded by remember { mutableStateOf(true) }
+    var showPartsMenu by remember { mutableStateOf(false) }
+    var showInventoryMenu by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
@@ -376,6 +378,44 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${uiText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
+                    Box {
+                        TextButton(onClick = { showPartsMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
+                            Text("⋮", fontSize = 23.sp, color = Color(0xFF455A64))
+                        }
+                        DropdownMenu(expanded = showPartsMenu, onDismissRequest = { showPartsMenu = false }) {
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف", "Add row")) }, onClick = {
+                                partRows = partRows + TableRowDraft(-System.currentTimeMillis())
+                                showPartsMenu = false
+                            })
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
+                                val enableAll = partRows.any { !it.enabled }
+                                partRows = partRows.map { it.copy(enabled = enableAll) }
+                                val updated = parts.map { it.copy(enabled = enableAll) }
+                                parts = updated
+                                save(updated)
+                                result = null
+                                showPartsMenu = false
+                            })
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "تبدیل ابعاد به برچسب", "Dimensions to labels")) }, onClick = {
+                                val updated = parts.map { part ->
+                                    part.copy(label = MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator) + " × " +
+                                        MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator))
+                                }
+                                parts = updated
+                                save(updated, showPanelLabelsValue = true)
+                                showPanelLabels = true
+                                result = null
+                                showPartsMenu = false
+                            })
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه قطعات", "Delete all parts"), color = Red) }, onClick = {
+                                parts = emptyList()
+                                save(emptyList())
+                                partRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                                result = null
+                                showPartsMenu = false
+                            })
+                        }
+                    }
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
@@ -436,7 +476,37 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Text(uiText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
-                SectionBar(uiText(languageCode, "موجودی", "Stock inventory"), inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
+                SectionBar(
+                    uiText(languageCode, "موجودی", "Stock inventory"),
+                    inventoryExpanded,
+                    onClick = { inventoryExpanded = !inventoryExpanded },
+                    actions = {
+                        Box {
+                            TextButton(onClick = { showInventoryMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
+                                Text("⋮", fontSize = 23.sp, color = Color(0xFF455A64))
+                            }
+                            DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }, onClick = {
+                                    stockRows = stockRows + TableRowDraft(-System.currentTimeMillis(), material = active.material)
+                                    showInventoryMenu = false
+                                })
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
+                                    val enableAll = offcuts.any { !it.enabled }
+                                    offcuts.forEach { store.saveOffcut(it.copy(enabled = enableAll)) }
+                                    offcuts = store.loadOffcuts()
+                                    result = null
+                                    showInventoryMenu = false
+                                })
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
+                                    offcuts.forEach { store.deleteOffcut(it.id) }
+                                    offcuts = store.loadOffcuts()
+                                    result = null
+                                    showInventoryMenu = false
+                                })
+                            }
+                        }
+                    }
+                )
                 if (inventoryExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -1087,12 +1157,18 @@ private fun subtractPlacedParts(parts: List<Part>, sheets: List<SheetResult>): L
 
 
 @Composable
-private fun SectionBar(title: String, expanded: Boolean, onClick: () -> Unit) {
+private fun SectionBar(
+    title: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    actions: @Composable () -> Unit = {}
+) {
     Row(
         Modifier.fillMaxWidth().background(SectionGray).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("◆  $title", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Color(0xFF444444))
+        actions()
         Text(if (expanded) "⌄" else "›", fontSize = 22.sp, color = Color.DarkGray)
     }
 }
