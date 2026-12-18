@@ -26,10 +26,10 @@ class CutListSettingsBehaviorTest {
     }
 
     @Test fun inventoryOptimizerUsesOneSheetPerCandidateAndContinuesAcrossSheets() {
-        // Stored width is the displayed width; stored height maps to the engine's X axis.
+        // Inventory dimensions map directly to the cutting engine's sheet axes.
         val inventory = listOf(
-            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF"),
-            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF")
+            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF"),
+            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF")
         )
         val result = optimizeFromInventory(
             inventory,
@@ -59,10 +59,10 @@ class CutListSettingsBehaviorTest {
 
  
     @Test fun grainMatchingDisablesRotationForPartsWithDefinedGrain() {
-        // Stored widthMm is the UI's displayed Width; heightMm is displayed Length.
-        // The engine maps Length to X, so it receives a 700 × 1000 stock sheet here.
+        // A 700 × 1000 stock sheet only fits this 1000 × 500 panel after rotation.
+        // Grain-aware optimization must preserve the panel orientation and leave it unplaced.
         val inventory = listOf(
-            StoredOffcut(widthMm = 1000, heightMm = 700, grainDirection = "HORIZONTAL")
+            StoredOffcut(widthMm = 700, heightMm = 1000, grainDirection = "HORIZONTAL")
         )
         val grainPart = listOf(
             Part(99, "Long grain panel", 1000, 500, 1, true, grainDirection = "HORIZONTAL")
