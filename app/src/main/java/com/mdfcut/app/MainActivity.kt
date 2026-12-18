@@ -2023,16 +2023,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         StockDetailsDialog(
             row = TableRowDraft(
                 id = Long.MIN_VALUE,
+                width = editingOffcut.widthMm.toString(),
+                length = editingOffcut.heightMm.toString(),
                 material = editingOffcut.material,
                 thickness = editingOffcut.thicknessMm.toString(),
                 grainDirection = editingOffcut.grainDirection,
                 label = editingOffcut.label
             ),
             languageCode = languageCode,
+            showDimensions = true,
             onDismiss = { editingOffcutId = null },
             onSave = { updated ->
                 store.saveOffcut(
                     editingOffcut.copy(
+                        widthMm = updated.width.toInt(),
+                        heightMm = updated.length.toInt(),
                         material = updated.material,
                         thicknessMm = updated.thickness.toInt(),
                         grainDirection = updated.grainDirection,
