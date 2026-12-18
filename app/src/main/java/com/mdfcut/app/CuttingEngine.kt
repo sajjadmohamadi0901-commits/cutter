@@ -17,9 +17,16 @@ data class Part(
 )
 data class Placement(val part: Part, val x: Int, val y: Int, val width: Int, val height: Int, val rotated: Boolean)
 data class Offcut(val x: Int, val y: Int, val width: Int, val height: Int)
+data class SheetEdgeTrim(val top: Int = 0, val right: Int = 0, val bottom: Int = 0, val left: Int = 0)
+data class CuttingOptions(
+    val minimumTrimDimensionMm: Int = 0,
+    /** 0=optimal, 1=prefer cuts along width (horizontal lines), 2=prefer cuts along length (vertical lines). */
+    val cutOrientationPreference: Int = 0,
+    val edgeTrim: SheetEdgeTrim = SheetEdgeTrim()
+)
 enum class CutAxis { VERTICAL, HORIZONTAL }
 data class CutStep(val number: Int, val axis: CutAxis, val x1Mm: Double, val y1Mm: Double, val x2Mm: Double, val y2Mm: Double, val partName: String)
-data class SheetResult(val index: Int, val placements: List<Placement>, val sheetWidth: Int, val sheetHeight: Int, val usedArea: Long, val cutSteps: List<CutStep>, val offcuts: List<Offcut>) {
+data class SheetResult(val index: Int, val placements: List<Placement>, val sheetWidth: Int, val sheetHeight: Int, val usedArea: Long, val cutSteps: List<CutStep>, val offcuts: List<Offcut>, val trimmedAreaMm2: Long = 0L) {
  val sheetArea get() = sheetWidth.toLong() * sheetHeight
  val offcutArea get() = offcuts.sumOf { it.width.toLong() * it.height }
  val wasteArea get() = sheetArea - usedArea
@@ -34,9 +41,15 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /** First-fit guillotine MVP. The cut list is theoretical and must be checked against the actual saw. */
 object CuttingEngine {
- fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>): CuttingResult {
+ fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
+  require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
+  val trim = options.edgeTrim
+  require(trim.top >= 0 && trim.right >= 0 && trim.bottom >= 0 && trim.left >= 0) { "لبه‌گیری نمی‌تواند منفی باشد." }
+  val usableW = stockW - trim.left - trim.right
+  val usableH = stockH - trim.top - trim.bottom
+  require(usableW > 0 && usableH > 0) { "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد." }
   require(input.all { it.width > 0 && it.height > 0 && it.quantity >= 0 }) { "ابعاد قطعات باید مثبت و تعداد غیرمنفی باشد." }
   val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(id = p.id * 1000003L + it + 1L) } }.sortedByDescending { it.width.toLong() * it.height }
   val placements = mutableListOf<MutableList<Placement>>()
@@ -52,27 +65,45 @@ object CuttingEngine {
      val w = if (rot) part.height else part.width
      val h = if (rot) part.width else part.height
      val gw = r.w - w; val gh = r.h - h
-     if (w <= r.w && h <= r.h && (gw == 0 || gw >= kerf) && (gh == 0 || gh >= kerf)) {
+     val minTrim = options.minimumTrimDimensionMm
+     val validW = gw == 0 || (gw >= kerf && (gw - kerf == 0 || gw - kerf >= minTrim))
+     val validH = gh == 0 || (gh >= kerf && (gh - kerf == 0 || gh - kerf >= minTrim))
+     if (w <= r.w && h <= r.h && validW && validH) {
       val score = minOf(gw, gh).toLong() * 1000000L + maxOf(gw, gh)
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
      }
     }
    }
    if (best == null) {
-    val normal = part.width <= stockW && part.height <= stockH && (stockW-part.width == 0 || stockW-part.width >= kerf) && (stockH-part.height == 0 || stockH-part.height >= kerf)
-    val rotated = part.canRotate && part.height <= stockW && part.width <= stockH && (stockW-part.height == 0 || stockW-part.height >= kerf) && (stockH-part.width == 0 || stockH-part.width >= kerf)
+    val normalGw = usableW - part.width
+    val normalGh = usableH - part.height
+    val minTrim = options.minimumTrimDimensionMm
+    val normal = part.width <= usableW && part.height <= usableH &&
+        (normalGw == 0 || (normalGw >= kerf && (normalGw - kerf == 0 || normalGw - kerf >= minTrim))) &&
+        (normalGh == 0 || (normalGh >= kerf && (normalGh - kerf == 0 || normalGh - kerf >= minTrim)))
+    val rotatedGw = usableW - part.height
+    val rotatedGh = usableH - part.width
+    val rotated = part.canRotate && part.height <= usableW && part.width <= usableH &&
+        (rotatedGw == 0 || (rotatedGw >= kerf && (rotatedGw - kerf == 0 || rotatedGw - kerf >= minTrim))) &&
+        (rotatedGh == 0 || (rotatedGh >= kerf && (rotatedGh - kerf == 0 || rotatedGh - kerf >= minTrim)))
     if (!normal && !rotated) { unplaced += part; continue }
-    placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,stockW,stockH))); cuts.add(mutableListOf())
+    placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,usableW,usableH))); cuts.add(mutableListOf())
     best = Candidate(placements.lastIndex,0,!normal && rotated,0)
    }
    val c = best!!; val r = free[c.s].removeAt(c.r)
    val w = if (c.rot) part.height else part.width
    val h = if (c.rot) part.width else part.height
-   placements[c.s] += Placement(part,r.x,r.y,w,h,c.rot)
+   placements[c.s] += Placement(part,r.x + trim.left,r.y + trim.top,w,h,c.rot)
    val gw = r.w-w; val gh = r.h-h; val rw = gw-kerf; val rh = gh-kerf
-   val verticalFirst = rw > 0 && (rh <= 0 || rw.toLong()*r.h >= r.w.toLong()*rh)
+   val verticalFirst = when (options.cutOrientationPreference) {
+    1 -> false // Prefer a horizontal cut line that runs along the sheet width.
+    2 -> true  // Prefer a vertical cut line that runs along the sheet length.
+    else -> rw > 0 && (rh <= 0 || rw.toLong()*r.h >= r.w.toLong()*rh)
+   }
    val list = cuts[c.s]
-   fun add(axis: CutAxis,x1:Double,y1:Double,x2:Double,y2:Double) { list += CutStep(list.size+1,axis,x1,y1,x2,y2,part.name) }
+   fun add(axis: CutAxis,x1:Double,y1:Double,x2:Double,y2:Double) {
+    list += CutStep(list.size+1,axis,x1 + trim.left,y1 + trim.top,x2 + trim.left,y2 + trim.top,part.name)
+   }
    if (gw > 0 && gh > 0) {
     if (verticalFirst) {
      add(CutAxis.VERTICAL,r.x+w+kerf/2.0,r.y.toDouble(),r.x+w+kerf/2.0,(r.y+r.h).toDouble())
@@ -94,8 +125,11 @@ object CuttingEngine {
    }
   }
   val sheets = placements.mapIndexed { i, ps ->
-   val offcuts = free[i].map { Offcut(it.x,it.y,it.w,it.h) }
-   SheetResult(i+1,ps.toList(),stockW,stockH,ps.sumOf { it.width.toLong()*it.height },cuts[i].toList(),offcuts)
+   val offcuts = free[i].filter {
+    it.w >= options.minimumTrimDimensionMm && it.h >= options.minimumTrimDimensionMm
+   }.map { Offcut(it.x + trim.left,it.y + trim.top,it.w,it.h) }
+   val trimmedArea = stockW.toLong() * stockH - usableW.toLong() * usableH
+   SheetResult(i+1,ps.toList(),stockW,stockH,ps.sumOf { it.width.toLong()*it.height },cuts[i].toList(),offcuts,trimmedArea)
   }
   return CuttingResult(sheets,unplaced,kerf)
  }
