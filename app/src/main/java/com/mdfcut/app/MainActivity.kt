@@ -560,7 +560,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    val partGridWidth = if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp
+                    val partGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (bandingEnabled) 24.dp else 0.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(partGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -577,7 +577,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Box(Modifier.width(88.dp))
+                            Box(Modifier.width((88 + (if (bandingEnabled) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp))
                         }
                     }
                     partRows.forEachIndexed { index, row ->
@@ -603,7 +603,36 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(88.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.width((88 + (if (bandingEnabled) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (bandingEnabled) {
+                                    TextButton(
+                                        onClick = { if (row.id > 0) editingPartId = row.id },
+                                        enabled = row.id > 0,
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.width(24.dp)
+                                    ) { Text("▧", color = Color(0xFF607D8B), fontSize = 17.sp) }
+                                }
+                                if (considerGrainDirection) {
+                                    TextButton(
+                                        onClick = {
+                                            val nextGrain = when (row.grainDirection) {
+                                                "NONE" -> "HORIZONTAL"
+                                                "HORIZONTAL" -> "VERTICAL"
+                                                else -> "NONE"
+                                            }
+                                            val changedRow = row.copy(grainDirection = nextGrain)
+                                            partRows = partRows.toMutableList().also { it[index] = changedRow }
+                                            if (row.id > 0) {
+                                                val updated = parts.map { if (it.id == row.id) it.copy(grainDirection = nextGrain, canRotate = nextGrain == "NONE") else it }
+                                                parts = updated
+                                                save(updated)
+                                            }
+                                            result = null
+                                        },
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.width(24.dp)
+                                    ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 17.sp) }
+                                }
                                 TextButton(
                                     onClick = {
                                         val changedRow = row.copy(enabled = !row.enabled)
@@ -623,12 +652,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }
                                     result = null
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
-                                TextButton(
-                                    onClick = { if (row.id > 0) editingPartId = row.id },
-                                    enabled = row.id > 0,
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
                         }
                         }
@@ -725,7 +748,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.65f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (considerGrainDirection) {
+                                    TextButton(
+                                        onClick = {
+                                            val nextGrain = when (item.grainDirection) {
+                                                "UNKNOWN", "NONE" -> "HORIZONTAL"
+                                                "HORIZONTAL" -> "VERTICAL"
+                                                else -> "UNKNOWN"
+                                            }
+                                            store.saveOffcut(item.copy(grainDirection = nextGrain))
+                                            offcuts = store.loadOffcuts()
+                                            result = null
+                                        },
+                                        modifier = Modifier.width(24.dp),
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
+                                }
                                 TextButton(
                                     onClick = {
                                         store.saveOffcut(item.copy(enabled = !item.enabled))
