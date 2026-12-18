@@ -482,7 +482,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         considerThickness = considerThickness
                                     )
                                 }.onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
-                                if (result != null) error = ""
+                                if (result != null) {
+                                    visibleSheetIndex = 0
+                                    error = ""
+                                }
                             }
                         }
                     },
@@ -935,18 +938,32 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             sqrt(dx * dx + dy * dy)
                         }
                     }
-                    StatisticsTable(
-                        title = uiText(languageCode, "آمار کلی", "Overall statistics"),
-                        rows = listOf(
-                            uiText(languageCode, "تعداد ورق", "Stock sheets") to output.sheets.size.toString(),
-                            uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces),
-                            uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces),
-                            uiText(languageCode, "تعداد برش‌ها", "Number of cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
-                            uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
-                            uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
-                            uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
-                        )
+                    SectionBar(
+                        uiText(languageCode, "آمار کلی", "Overall statistics"),
+                        overallStatsExpanded,
+                        onClick = { overallStatsExpanded = !overallStatsExpanded }
                     )
+                    if (overallStatsExpanded) {
+                        val stockSummary = output.sheets
+                            .groupBy { "${it.sheetWidth}x${it.sheetHeight}" }
+                            .entries
+                            .joinToString("\n") { (dimensions, sheets) ->
+                                "${sheets.size} × ${dimensions.replace("x", " × ")}"
+                            }
+                        val usedRatio = if (output.totalArea == 0L) 0 else (100.0 * output.usedArea / output.totalArea).toInt()
+                        StatisticsTable(
+                            title = uiText(languageCode, "آمار", "Statistics"),
+                            rows = listOf(
+                                uiText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
+                                uiText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
+                                uiText(languageCode, "مساحت پرت", "Total wasted area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
+                                uiText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
+                                uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
+                                uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
+                                uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
+                            )
+                        )
+                    }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
