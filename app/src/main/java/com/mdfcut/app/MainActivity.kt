@@ -114,8 +114,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         parts = p.parts
         partRows = p.parts.map { TableRowDraft(
             it.id,
-            MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
+            MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             it.quantity.toString()
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
@@ -304,15 +304,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
-                                    val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
-                                    val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                                    val lengthMm = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                                    val widthMm = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                                     val q = row.quantity.toIntOrNull()
-                                    if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
+                                    if (lengthMm == null || widthMm == null || q == null || lengthMm <= 0 || widthMm <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
                                     else {
                                         val existing = parts.firstOrNull { it.id == row.id }
                                         val id = existing?.id ?: System.currentTimeMillis()
-                                        val newPart = existing?.copy(width = w, height = h, quantity = q) ?: Part(
-                                            id, "قطعه ${parts.size+1}", w, h, q, true,
+                                        val newPart = existing?.copy(width = widthMm, height = lengthMm, quantity = q) ?: Part(
+                                            id, "قطعه ${parts.size+1}", widthMm, lengthMm, q, true,
                                             material = selectedMaterial,
                                             grainDirection = if (considerGrainDirection) grainOrientation else "NONE"
                                         )
@@ -376,12 +376,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TextButton(onClick = {
-                                val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
-                                val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                                val lengthMm = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                                val widthMm = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                                 val q = row.quantity.toIntOrNull()
-                                if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "ابعاد و تعداد تکه موجودی را کامل وارد کنید."
+                                if (lengthMm == null || widthMm == null || q == null || lengthMm <= 0 || widthMm <= 0 || q <= 0) error = "ابعاد و تعداد تکه موجودی را کامل وارد کنید."
                                 else {
-                                    repeat(q) { store.saveOffcut(StoredOffcut(widthMm = h, heightMm = w, material = selectedMaterial, thicknessMm = 16, grainDirection = grainOrientation, sourceProjectId = activeId)) }
+                                    repeat(q) { store.saveOffcut(StoredOffcut(widthMm = widthMm, heightMm = lengthMm, material = selectedMaterial, thicknessMm = 16, grainDirection = grainOrientation, sourceProjectId = activeId)) }
                                     offcuts = store.loadOffcuts(); stockRows = stockRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; error = ""
                                 }
                             }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✓", color = Green, fontSize = 21.sp) }
