@@ -134,12 +134,12 @@ object MdfCutPdfExporter {
                 val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageIndex + 1).create())
                 drawHeader(page.canvas, "لیبل قطعات", projectName)
                 val cellW = (PAGE_W - MARGIN * 2 - 14f) / 2f
-                val cellH = 174f
+                val cellH = 165f
                 batch.forEachIndexed { index, part ->
                     val col = index % 2
                     val row = index / 2
                     val x = MARGIN + col * (cellW + 14f)
-                    val y = 112f + row * (cellH + 12f)
+                    val y = 112f + row * (cellH + 10f)
                     drawLabel(page.canvas, part, x, y, cellW, cellH, unit, decimals, denominator, index + pageIndex * 8 + 1)
                 }
                 footer(page.canvas, pageIndex + 1)
