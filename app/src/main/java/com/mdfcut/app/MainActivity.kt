@@ -104,6 +104,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showSettingsDialog by remember { mutableStateOf(false) }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
     var showNewProject by remember { mutableStateOf(false) }
+    var showRenameProject by remember { mutableStateOf(false) }
+    var showDeleteProjectConfirm by remember { mutableStateOf(false) }
+    var projectNameDraft by remember { mutableStateOf(active.name) }
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
@@ -242,6 +245,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(
                                     text = { Text(uiText(languageCode, "بازیابی نسخه پشتیبان", "Restore backup")) },
                                     onClick = { showProjects = false; backupImportLauncher.launch(arrayOf("application/json", "text/json")) }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "تغییر نام پروژه فعلی", "Rename current project")) },
+                                    onClick = { showProjects = false; projectNameDraft = active.name; showRenameProject = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "حذف پروژه فعلی", "Delete current project")) },
+                                    enabled = projects.size > 1,
+                                    onClick = { showProjects = false; showDeleteProjectConfirm = true }
                                 )
                             }
                         }
@@ -642,6 +655,48 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 editingPartId = null
                 result = null
             }
+        )
+    }
+
+    if (showRenameProject) {
+        AlertDialog(
+            onDismissRequest = { showRenameProject = false },
+            title = { Text(uiText(languageCode, "تغییر نام پروژه", "Rename project")) },
+            text = {
+                OutlinedTextField(
+                    value = projectNameDraft,
+                    onValueChange = { projectNameDraft = it },
+                    label = { Text(uiText(languageCode, "نام پروژه", "Project name")) },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = projectNameDraft.isNotBlank(), onClick = {
+                    val renamed = active.copy(name = projectNameDraft.trim())
+                    store.saveProject(renamed)
+                    projects = store.loadProjects()
+                    showRenameProject = false
+                }) { Text(uiText(languageCode, "ذخیره", "Save")) }
+            },
+            dismissButton = { TextButton(onClick = { showRenameProject = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) } }
+        )
+    }
+
+    if (showDeleteProjectConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteProjectConfirm = false },
+            title = { Text(uiText(languageCode, "حذف پروژه", "Delete project")) },
+            text = { Text(uiText(languageCode, "پروژه «${active.name}» حذف شود؟ این کار قابل بازگشت نیست.", "Delete project “${active.name}”? This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.deleteProject(activeId)
+                    projects = store.loadProjects()
+                    activeId = projects.first().id
+                    showDeleteProjectConfirm = false
+                    result = null
+                }) { Text(uiText(languageCode, "حذف", "Delete"), color = Red) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteProjectConfirm = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) } }
         )
     }
 
