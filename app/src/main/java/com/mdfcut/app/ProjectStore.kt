@@ -64,8 +64,11 @@ class LocalProjectStore(context: Context) {
 
     fun loadProjects(): List<MdfProject> = runCatching {
         val array = JSONArray(preferences.getString(KEY_PROJECTS, "[]") ?: "[]")
-        (0 until array.length()).map { index -> decodeProject(array.getJSONObject(index)) }
-            .sortedByDescending { it.updatedAtEpochMs }
+        val decoded = (0 until array.length()).map { index -> decodeProject(array.getJSONObject(index)) }
+        if ((0 until array.length()).any { array.getJSONObject(it).optInt("dimensionSchemaVersion", 0) < 1 }) {
+            preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { decoded.forEach { put(encodeProject(it)) } }.toString()).apply()
+        }
+        decoded.sortedByDescending { it.updatedAtEpochMs }
     }.getOrDefault(emptyList())
 
     fun saveProject(project: MdfProject) {
@@ -104,6 +107,7 @@ class LocalProjectStore(context: Context) {
 
     private fun encodeProject(project: MdfProject) = JSONObject().apply {
         put("id", project.id)
+        put("dimensionSchemaVersion", 1)
         put("name", project.name)
         put("stockWidthMm", project.stockWidthMm)
         put("stockHeightMm", project.stockHeightMm)
@@ -143,11 +147,14 @@ class LocalProjectStore(context: Context) {
     }
 
     private fun decodeProject(value: JSONObject): MdfProject {
+        val legacyDimensions = value.optInt("dimensionSchemaVersion", 0) < 1
         val array = value.optJSONArray("parts") ?: JSONArray()
         val parts = (0 until array.length()).map { index ->
             array.getJSONObject(index).let { part ->
                 Part(
-                    part.getLong("id"), part.getString("name"), part.getInt("width"), part.getInt("height"),
+                    part.getLong("id"), part.getString("name"),
+                    if (legacyDimensions) part.getInt("height") else part.getInt("width"),
+                    if (legacyDimensions) part.getInt("width") else part.getInt("height"),
                     part.getInt("quantity"), part.optBoolean("canRotate", true),
                     part.optString("label", ""), part.optString("material", "MDF"),
                     part.optString("grainDirection", "NONE"), part.optString("edgeTop", ""),
