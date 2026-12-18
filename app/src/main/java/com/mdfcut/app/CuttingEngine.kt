@@ -26,8 +26,10 @@ data class CuttingOptions(
     /** 0=optimal, 1=prefer cuts along width (horizontal lines), 2=prefer cuts along length (vertical lines). */
     val cutOrientationPreference: Int = 0,
     val edgeTrim: SheetEdgeTrim = SheetEdgeTrim(),
-    /** 0=minimise unrecoverable waste; 1=minimise the number of saw cuts. */
-    val optimizationPriority: Int = 0
+    /** 0=minimise waste; 1=minimise cuts; 2=prefer smaller stock sheets first. */
+    val optimizationPriority: Int = 0,
+    /** Prefer the original panel orientation unless rotation is required to fit. */
+    val minimizeRotations: Boolean = false
 )
 enum class CutAxis { VERTICAL, HORIZONTAL }
 data class CutStep(val number: Int, val axis: CutAxis, val x1Mm: Double, val y1Mm: Double, val x2Mm: Double, val y2Mm: Double, val partName: String)
@@ -70,6 +72,7 @@ object CuttingEngine {
   }
   require(kerf in 0 until 100) { "ضخامت تیغ باید بین صفر تا ۹۹ میلی‌متر باشد." }
   require(options.cutOrientationPreference in 0..2) { "جهت برش انتخاب‌شده معتبر نیست." }
+  require(options.optimizationPriority in 0..2) { "اولویت بهینه‌سازی معتبر نیست." }
   require(options.minimumTrimDimensionMm in 0..MAX_DIMENSION_MM) { "حداقل اندازه دورریز معتبر نیست." }
   val trim = options.edgeTrim
   require(listOf(trim.top, trim.right, trim.bottom, trim.left).all { it in 0..MAX_DIMENSION_MM }) {
@@ -125,7 +128,7 @@ object CuttingEngine {
     optimizeSingleOrder(stockW, stockH, kerf, ordered, options.copy(cutOrientationPreference = strategy))
    }
   }
-  val priority = options.optimizationPriority.coerceIn(0, 1)
+  val priority = options.optimizationPriority.coerceIn(0, 2)
   return if (priority == 1) {
    results.minWithOrNull(
     compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
@@ -172,7 +175,9 @@ object CuttingEngine {
      val validW = gw == 0 || gw >= kerf
      val validH = gh == 0 || gh >= kerf
      if (w <= r.w && h <= r.h && validW && validH) {
-      val score = minOf(gw, gh).toLong() * 1000000L + maxOf(gw, gh)
+      val fitScore = minOf(gw, gh).toLong() * 1000000L + maxOf(gw, gh)
+      val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
+      val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
      }
     }

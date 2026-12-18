@@ -101,6 +101,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var selectedMaterial by remember { mutableStateOf(active.material) }
     var considerMaterials by remember { mutableStateOf(active.considerMaterials) }
     var considerThickness by remember { mutableStateOf(active.considerThickness) }
+    var minimizeRotations by remember { mutableStateOf(active.minimizeRotations) }
     var showPanelLabels by remember { mutableStateOf(active.showPanelLabels) }
     var onlyOneStockSheet by remember { mutableStateOf(active.onlyOneStockSheet) }
     var bandingEnabled by remember { mutableStateOf(active.bandingEnabled) }
@@ -318,6 +319,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         selectedMaterial = p.material
         considerMaterials = p.considerMaterials
         considerThickness = p.considerThickness
+        minimizeRotations = p.minimizeRotations
         showPanelLabels = p.showPanelLabels
         onlyOneStockSheet = p.onlyOneStockSheet
         bandingEnabled = p.bandingEnabled
@@ -345,6 +347,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         decimalPlacesValue: Int = decimalPlaces,
         fractionDenominatorValue: Int = fractionDenominator,
         optimizationPriorityValue: Int = optimizationPriority,
+        minimizeRotationsValue: Boolean = minimizeRotations,
         cutOrientationPreferenceValue: Int = cutOrientationPreference,
         minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.minimumTrimDimensionMm,
         stackEqualLayoutsValue: Int = stackEqualLayouts,
@@ -371,7 +374,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             widthFirst = widthFirstValue,
             decimalPlaces = decimalPlacesValue.coerceIn(0, 10),
             fractionDenominator = fractionDenominatorValue,
-            optimizationPriority = optimizationPriorityValue.coerceIn(0, 1),
+            optimizationPriority = optimizationPriorityValue.coerceIn(0, 2),
+            minimizeRotations = minimizeRotationsValue,
             cutOrientationPreference = cutOrientationPreferenceValue.coerceIn(0, 2),
             minimumTrimDimensionMm = minimumTrimValueMm.coerceAtLeast(0),
             stackEqualLayouts = stackEqualLayoutsValue.coerceIn(0, 2),
@@ -554,6 +558,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
                                             cutOrientationPreference = cutOrientationPreference,
                                             optimizationPriority = optimizationPriority,
+                                            minimizeRotations = minimizeRotations,
                                             edgeTrim = SheetEdgeTrim(
                                                 top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
                                                 right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
@@ -1500,6 +1505,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 decimalPlaces = updated.decimalPlaces
                 fractionDenominator = updated.fractionDenominator
                 optimizationPriority = updated.optimizationPriority
+                minimizeRotations = updated.minimizeRotations
                 cutOrientationPreference = updated.cutOrientationPreference
                 minimumTrimValue = MeasurementUnits.fromMillimetres(updated.minimumTrimDimensionMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
                 stackEqualLayouts = updated.stackEqualLayouts
@@ -1516,6 +1522,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     decimalPlacesValue = updated.decimalPlaces,
                     fractionDenominatorValue = updated.fractionDenominator,
                     optimizationPriorityValue = updated.optimizationPriority,
+                    minimizeRotationsValue = updated.minimizeRotations,
                     cutOrientationPreferenceValue = updated.cutOrientationPreference,
                     minimumTrimValueMm = updated.minimumTrimDimensionMm,
                     stackEqualLayoutsValue = updated.stackEqualLayouts,
@@ -1794,7 +1801,7 @@ internal fun optimizeFromInventory(
 
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
-    val priority = optimizationPriority.coerceIn(0, 1)
+    val priority = optimizationPriority.coerceIn(0, 2)
 
     while (remaining.isNotEmpty()) {
         val candidates = batches.mapIndexedNotNull { index, batch ->
@@ -1818,15 +1825,20 @@ internal fun optimizeFromInventory(
             Candidate(index, firstSheet, after, beforeCount - afterCount)
         }
 
-        val best = if (priority == 1) {
-            candidates.minWithOrNull(
+        val best = when (priority) {
+            1 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
             )
-        } else {
-            candidates.minWithOrNull(
+            2 -> candidates.minWithOrNull(
+                compareByDescending<Candidate> { it.placedCount }
+                    .thenBy { it.sheet.sheetArea }
+                    .thenBy { it.sheet.wasteArea }
+                    .thenBy { it.sheet.cutSteps.size }
+            )
+            else -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }

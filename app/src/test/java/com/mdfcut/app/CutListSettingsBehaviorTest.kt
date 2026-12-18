@@ -7,6 +7,43 @@ import org.junit.Test
 class CutListSettingsBehaviorTest {
     private fun singlePart(): List<Part> = listOf(Part(1, "Panel", 600, 400, 1, false))
 
+ 
+    @Test fun smallerStockPriorityChoosesSmallestSheetAfterMaximizingPlacedParts() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 1000, heightMm = 1000, material = "MDF"),
+            StoredOffcut(widthMm = 600, heightMm = 600, material = "MDF")
+        )
+        val result = optimizeFromInventory(
+            inventory,
+            listOf(Part(1, "Panel", 400, 400, 1, false)),
+            3,
+            true,
+            optimizationPriority = 2
+        )
+        assertEquals(1, result.sheets.size)
+        assertEquals(600, result.sheets.single().sheetWidth)
+        assertEquals(600, result.sheets.single().sheetHeight)
+    }
+
+    @Test fun minimizeRotationsPrefersOriginalOrientationWhenBothFit() {
+        val parts = listOf(
+            Part(1, "First", 400, 600, 1, false),
+            Part(2, "Second", 550, 580, 1, true)
+        )
+        val normalPreference = CuttingEngine.optimize(
+            1000, 1000, 3, parts,
+            CuttingOptions(minimizeRotations = true)
+        )
+        val unrestricted = CuttingEngine.optimize(
+            1000, 1000, 3, parts,
+            CuttingOptions(minimizeRotations = false)
+        )
+        val normalPanel = normalPreference.sheets.flatMap { it.placements }.first { it.part.id == 2L }
+        val unrestrictedPanel = unrestricted.sheets.flatMap { it.placements }.first { it.part.id == 2L }
+        assertTrue(!normalPanel.rotated)
+        assertTrue(unrestrictedPanel.rotated)
+    }
+
     @Test fun automaticSearchPlacesAtLeastAsManyPartsAsEitherFixedSplitDirection() {
         val stockW = 1000
         val stockH = 800

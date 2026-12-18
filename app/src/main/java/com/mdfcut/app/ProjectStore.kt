@@ -29,6 +29,7 @@ data class MdfProject(
     val decimalPlaces: Int = 2,
     val fractionDenominator: Int = 16,
     val optimizationPriority: Int = 0,
+    val minimizeRotations: Boolean = false,
     val cutOrientationPreference: Int = 0,
     val minimumTrimDimensionMm: Int = 0,
     val stackEqualLayouts: Int = 0,
@@ -202,6 +203,7 @@ class LocalProjectStore(context: Context) {
         put("decimalPlaces", project.decimalPlaces)
         put("fractionDenominator", project.fractionDenominator)
         put("optimizationPriority", project.optimizationPriority)
+        put("minimizeRotations", project.minimizeRotations)
         put("cutOrientationPreference", project.cutOrientationPreference)
         put("minimumTrimDimensionMm", project.minimumTrimDimensionMm)
         put("stackEqualLayouts", project.stackEqualLayouts)
@@ -260,7 +262,8 @@ class LocalProjectStore(context: Context) {
             widthFirst = value.optBoolean("widthFirst", false),
             decimalPlaces = value.optInt("decimalPlaces", 2).coerceIn(0, 10),
             fractionDenominator = value.optInt("fractionDenominator", 16).let { if (it in listOf(2, 4, 8, 16, 32, 64)) it else 16 },
-            optimizationPriority = value.optInt("optimizationPriority", 0).coerceIn(0, 1),
+            optimizationPriority = value.optInt("optimizationPriority", 0).coerceIn(0, 2),
+            minimizeRotations = value.optBoolean("minimizeRotations", false),
             cutOrientationPreference = value.optInt("cutOrientationPreference", 0).coerceIn(0, 2),
             minimumTrimDimensionMm = value.optInt("minimumTrimDimensionMm", 0).coerceAtLeast(0),
             stackEqualLayouts = value.optInt("stackEqualLayouts", 0).coerceIn(0, 2),

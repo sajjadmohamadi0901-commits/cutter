@@ -13,7 +13,8 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
 
 ### Options and settings
-- Cutting priority: least wasted area or fewest cuts.
+- Cutting priority: least wasted area, fewest cuts or smallest stock sheet first.
+- Optional rotation minimization retains the original panel orientation whenever it still fits.
 - Cut orientation preference: none, horizontal/width, or vertical/length.
 - Units: generic, mm, cm, decimal inches, fractional inches, feet/inches and fractional feet/inches.
 - Dimension order: length × width or width × length.
@@ -58,7 +59,7 @@ For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `A
 - The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
 - Cloud project synchronization is not implemented yet; existing local projects remain usable and can be transferred through the JSON backup/restore workflow.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
-- Optimization evaluates multiple deterministic part-ordering and split-direction strategies and compares candidates using the selected objective; it is still a heuristic, not a globally optimal search.
+- Optimization evaluates multiple deterministic part-ordering and split-direction strategies, with optional rotation minimization and three stock-selection objectives; it remains a heuristic, not a globally optimal search.
 - The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste or cut-count priority.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.

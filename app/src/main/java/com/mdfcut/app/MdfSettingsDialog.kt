@@ -23,7 +23,8 @@ fun MdfSettingsDialog(
     var widthFirst by remember(project.id) { mutableStateOf(project.widthFirst) }
     var decimals by remember(project.id) { mutableIntStateOf(project.decimalPlaces) }
     var fractionDenominator by remember(project.id) { mutableIntStateOf(project.fractionDenominator) }
-    var priority by remember(project.id) { mutableIntStateOf(project.optimizationPriority) }
+    var priority by remember(project.id) { mutableIntStateOf(project.optimizationPriority.coerceIn(0, 2)) }
+    var minimizeRotations by remember(project.id) { mutableStateOf(project.minimizeRotations) }
     var cutOrientation by remember(project.id) { mutableIntStateOf(project.cutOrientationPreference) }
     var minTrim by remember(project.id) {
         mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
@@ -51,9 +52,18 @@ fun MdfSettingsDialog(
                     priority.toString(),
                     listOf(
                         "0" to if (language == "en") "Least wasted area" else "کمترین پرت ورق",
-                        "1" to if (language == "en") "Fewest cuts" else "کمترین تعداد برش"
+                        "1" to if (language == "en") "Fewest cuts" else "کمترین تعداد برش",
+                        "2" to if (language == "en") "Smallest stock sheet first" else "اولویت ورق کوچک‌تر"
                     )
-                ) { priority = it.toIntOrNull() ?: 0 }
+                ) { priority = (it.toIntOrNull() ?: 0).coerceIn(0, 2) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (language == "en") "Reduce panel rotations" else "کاهش چرخش قطعات",
+                        Modifier.weight(1f),
+                        fontSize = 13.sp
+                    )
+                    Switch(checked = minimizeRotations, onCheckedChange = { minimizeRotations = it })
+                }
                 SettingDropdownRow(
                     if (language == "en") "Cut orientation preference" else "ترجیح جهت برش",
                     cutOrientation.toString(),
@@ -127,7 +137,8 @@ fun MdfSettingsDialog(
                         widthFirst = widthFirst,
                         decimalPlaces = decimals.coerceIn(0, 10),
                         fractionDenominator = fractionDenominator,
-                        optimizationPriority = priority,
+                        optimizationPriority = priority.coerceIn(0, 2),
+                        minimizeRotations = minimizeRotations,
                         cutOrientationPreference = cutOrientation,
                         minimumTrimDimensionMm = minTrimMm,
                         stackEqualLayouts = stackMode
