@@ -2,6 +2,7 @@ package com.mdfcut.app
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -115,6 +116,56 @@ object MdfCutPdfExporter {
             shareDocument(context, document, "MDFCut-${safeName(projectName)}-report.pdf", "گزارش برش")
         } finally {
             document.close()
+        }
+    }
+
+    fun shareSheetImage(
+        context: Context,
+        projectName: String,
+        sheet: SheetResult,
+        unit: String,
+        decimals: Int,
+        denominator: Int
+    ) {
+        val bitmap = Bitmap.createBitmap(PAGE_W * 2, PAGE_H * 2, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.scale(2f, 2f)
+            canvas.drawColor(Color.WHITE)
+            drawHeader(canvas, "نقشه برش ورق ${sheet.index}", projectName)
+            drawSheet(canvas, sheet, MARGIN, 112f, PAGE_W - MARGIN * 2, 500f, unit, decimals, denominator)
+            paragraph(
+                canvas,
+                "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}",
+                MARGIN,
+                650f,
+                PAGE_W - MARGIN * 2,
+                15f,
+                true
+            )
+            paragraph(
+                canvas,
+                "تعداد قطعات: ${sheet.placements.size}    ·    تعداد برش‌ها: ${sheet.cutSteps.size}    ·    ${sheet.material} / ${sheet.thicknessMm} mm",
+                MARGIN,
+                680f,
+                PAGE_W - MARGIN * 2,
+                12f
+            )
+            val folder = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(folder, "MDFCut-${safeName(projectName)}-sheet-${sheet.index}.png")
+            FileOutputStream(file).use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "ساخت تصویر نقشه ناموفق بود." }
+            }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "MDFCut sheet ${sheet.index}")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "ارسال تصویر نقشه برش"))
+        } finally {
+            bitmap.recycle()
         }
     }
 
