@@ -94,7 +94,7 @@ object MdfCutPdfExporter {
                     val maxH = if (cutPage == 0) 310f else 90f
                     if (cutPage == 0) drawSheet(canvas, sheet, MARGIN, top, maxW, maxH, unit, decimals, denominator)
                     var cy = if (cutPage == 0) top + maxH + 24f else top + 12f
-                    paragraph(canvas, "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}", MARGIN, cy, maxW, 13f, true)
+                    paragraph(canvas, "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)} · ${sheet.material} · ${sheet.thicknessMm} mm", MARGIN, cy, maxW, 13f, true)
                     cy += 26f
                     paragraph(canvas, "ترتیب برش ${if (cutsPerPage.size > 1) "(ادامه ${cutPage + 1})" else ""}", MARGIN, cy, maxW, 14f, true)
                     cy += 25f
@@ -196,7 +196,7 @@ object MdfCutPdfExporter {
         var cy = y + 12f
         cy += paragraph(canvas, part.label.ifBlank { part.name.ifBlank { "قطعه $serial" } }, x + 10f, cy, width - 20f, 17f, true) + 6f
         cy += paragraph(canvas, "طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)}", x + 10f, cy, width - 20f, 15f, true) + 5f
-        cy += paragraph(canvas, "تعداد: 1    جنس: ${part.material}", x + 10f, cy, width - 20f, 11f) + 4f
+        cy += paragraph(canvas, "تعداد: 1    جنس: ${part.material}    ضخامت: ${part.thicknessMm} mm", x + 10f, cy, width - 20f, 11f) + 4f
         cy += paragraph(canvas, "جهت رگه: ${part.grainDirection}", x + 10f, cy, width - 20f, 10f) + 4f
         val edges = listOf("بالا" to part.edgeTop, "چپ" to part.edgeLeft, "پایین" to part.edgeBottom, "راست" to part.edgeRight)
             .filter { it.second.isNotBlank() }.joinToString("، ") { "${it.first}: ${it.second}" }
@@ -206,7 +206,7 @@ object MdfCutPdfExporter {
     }
 
     private fun partLine(part: Part, unit: String, decimals: Int, denominator: Int): String =
-        "${part.label.ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · تعداد ${part.quantity} · ${part.material}"
+        "${part.label.ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · ضخامت ${part.thicknessMm} mm · تعداد ${part.quantity} · ${part.material}"
 
     private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =
         MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
