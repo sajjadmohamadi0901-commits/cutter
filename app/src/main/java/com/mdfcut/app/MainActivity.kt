@@ -560,15 +560,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 quantity = q,
                                 enabled = row.enabled,
                                 label = row.label,
-                                material = row.material
+                                material = row.material,
+                                grainDirection = row.grainDirection,
+                                canRotate = row.grainDirection == "NONE"
                             ) ?: Part(
-                                id, "قطعه ${index + 1}", w, h, q, true,
+                                id, "قطعه ${index + 1}", w, h, q, row.grainDirection == "NONE",
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
-                                grainDirection = if (considerGrainDirection) row.grainDirection else "NONE",
+                                grainDirection = row.grainDirection,
                                 enabled = row.enabled
                             )
-                            val savedPart = if (row.bandingEdited) applyUniformEdgeBanding(basePart, row.bandingType) else basePart
+                            val savedPart = applyRowBanding(basePart, row)
                             index to savedPart
                         }
                         val enteredParts = parsedRows.map { it.second }
@@ -1190,21 +1192,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (considerGrainDirection) {
-                                    TextButton(
-                                        onClick = {
-                                            val nextGrain = when (row.grainDirection) {
-                                                "UNKNOWN", "NONE" -> "HORIZONTAL"
-                                                "HORIZONTAL" -> "VERTICAL"
-                                                else -> "UNKNOWN"
-                                            }
-                                            stockRows = stockRows.toMutableList().also { it[index] = row.copy(grainDirection = nextGrain) }
-                                        },
-                                        modifier = Modifier.width(24.dp),
-                                        contentPadding = PaddingValues(0.dp)
-                                    ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
-                                }
+                            Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        val nextGrain = nextStockGrainDirection(row.grainDirection)
+                                        stockRows = stockRows.toMutableList().also { it[index] = row.copy(grainDirection = nextGrain) }
+                                        if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
+                                            considerGrainDirection = true
+                                            save(considerGrainDirectionValue = true)
+                                        }
+                                        result = null
+                                    },
+                                    modifier = Modifier.width(24.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
                                 TextButton(
                                     onClick = {
                                         stockRows = stockRows.toMutableList().also { it[index] = row.copy(enabled = !row.enabled) }
@@ -1226,12 +1227,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        if (considerMaterials || considerGrainDirection || considerThickness) {
+                        if (considerMaterials || considerThickness || row.grainDirection != "UNKNOWN") {
                             Text(
                                 listOfNotNull(
                                     if (considerMaterials) row.material else null,
                                     if (considerThickness) "${row.thickness} mm" else null,
-                                    if (considerGrainDirection) stockGrainLabel else null
+                                    if (row.grainDirection != "UNKNOWN") stockGrainLabel else null
                                 ).joinToString(" · "),
                                 Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
                                 fontSize = 10.sp,
