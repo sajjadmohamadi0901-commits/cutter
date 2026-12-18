@@ -194,8 +194,15 @@ object CuttingEngine {
         (rotatedGw == 0 || rotatedGw >= kerf) &&
         (rotatedGh == 0 || rotatedGh >= kerf)
     if (!normal && !rotated) { unplaced += part; continue }
+    fun fitScore(widthGap: Int, heightGap: Int, rotatedCandidate: Boolean): Long {
+     val base = minOf(widthGap, heightGap).toLong() * 1000000L + maxOf(widthGap, heightGap)
+     return base + if (options.minimizeRotations && rotatedCandidate) 1_000_000_000_000L else 0L
+    }
+    val normalScore = if (normal) fitScore(normalGw, normalGh, false) else Long.MAX_VALUE
+    val rotatedScore = if (rotated) fitScore(rotatedGw, rotatedGh, true) else Long.MAX_VALUE
+    val chooseRotated = rotatedScore < normalScore
     placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,usableW,usableH))); cuts.add(mutableListOf())
-    best = Candidate(placements.lastIndex,0,!normal && rotated,0)
+    best = Candidate(placements.lastIndex,0,chooseRotated,minOf(normalScore, rotatedScore))
    }
    val c = best!!; val r = free[c.s].removeAt(c.r)
    val w = if (c.rot) part.height else part.width

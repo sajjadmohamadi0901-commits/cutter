@@ -25,23 +25,18 @@ class CutListSettingsBehaviorTest {
         assertEquals(600, result.sheets.single().sheetHeight)
     }
 
-    @Test fun minimizeRotationsPrefersOriginalOrientationWhenBothFit() {
-        val parts = listOf(
-            Part(1, "First", 400, 600, 1, false),
-            Part(2, "Second", 550, 580, 1, true)
-        )
+    @Test fun minimizeRotationsOnlyUsesRotationWhenItImprovesFitEnough() {
+        val part = listOf(Part(1, "Panel", 700, 400, 1, true))
         val normalPreference = CuttingEngine.optimize(
-            1000, 1000, 3, parts,
+            1000, 700, 3, part,
             CuttingOptions(minimizeRotations = true)
         )
         val unrestricted = CuttingEngine.optimize(
-            1000, 1000, 3, parts,
+            1000, 700, 3, part,
             CuttingOptions(minimizeRotations = false)
         )
-        val normalPanel = normalPreference.sheets.flatMap { it.placements }.first { it.part.id == 2L }
-        val unrestrictedPanel = unrestricted.sheets.flatMap { it.placements }.first { it.part.id == 2L }
-        assertTrue(!normalPanel.rotated)
-        assertTrue(unrestrictedPanel.rotated)
+        assertTrue(!normalPreference.sheets.single().placements.single().rotated)
+        assertTrue(unrestricted.sheets.single().placements.single().rotated)
     }
 
     @Test fun automaticSearchPlacesAtLeastAsManyPartsAsEitherFixedSplitDirection() {
