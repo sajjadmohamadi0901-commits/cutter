@@ -22,6 +22,39 @@ internal fun applyUniformEdgeBanding(part: Part, bandingType: String): Part = pa
 )
 
 
+/** Returns the table label for equal or edge-specific banding choices. */
+internal fun partRowBandingSummary(top: String, left: String, bottom: String, right: String): String {
+    val values = listOf(top, left, bottom, right)
+    val common = values.firstOrNull()?.takeIf { candidate -> values.all { it == candidate } }
+    return when {
+        common == null -> "MIXED"
+        common.isBlank() -> ""
+        else -> common
+    }
+}
+
+/** Applies per-edge table selections without losing the explicit no-banding choice. */
+internal fun applyRowBanding(part: Part, row: TableRowDraft): Part = part.copy(
+    edgeTop = row.edgeTop,
+    edgeLeft = row.edgeLeft,
+    edgeBottom = row.edgeBottom,
+    edgeRight = row.edgeRight,
+    edgeBandingConfigured = row.edgeBandingConfigured ||
+        listOf(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight).any { it.isNotBlank() }
+)
+
+internal fun nextPartGrainDirection(current: String): String = when (current) {
+    "NONE" -> "HORIZONTAL"
+    "HORIZONTAL" -> "VERTICAL"
+    else -> "NONE"
+}
+
+internal fun nextStockGrainDirection(current: String): String = when (current) {
+    "UNKNOWN", "NONE" -> "HORIZONTAL"
+    "HORIZONTAL" -> "VERTICAL"
+    else -> "UNKNOWN"
+}
+
 /** A part-table row is complete when both dimensions and a positive quantity are entered. */
 internal fun TableRowDraft.hasRequiredPartInput(): Boolean =
     length.isNotBlank() && width.isNotBlank() && (quantity.toIntOrNull() ?: 0) > 0
