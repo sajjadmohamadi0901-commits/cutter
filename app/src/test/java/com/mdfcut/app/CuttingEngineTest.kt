@@ -75,6 +75,25 @@ class CuttingEngineTest {
  }
 
  
+
+ @Test fun materialEfficiencyPrioritizesAllPartsThenSheetCountThenWaste() {
+  fun sheet(index: Int, waste: Long): SheetResult = SheetResult(
+   index = index,
+   placements = emptyList(),
+   sheetWidth = 100,
+   sheetHeight = 100,
+   usedArea = 10_000L - waste,
+   cutSteps = emptyList(),
+   offcuts = emptyList()
+  )
+  val oneSheetWithMoreScrap = CuttingResult(listOf(sheet(1, 500)), emptyList(), 3)
+  val twoSheetsWithNoScrap = CuttingResult(listOf(sheet(1, 0), sheet(2, 0)), emptyList(), 3)
+  val resultWithUnplaced = CuttingResult(listOf(sheet(1, 0)), listOf(Part(7, "Missing", 10, 10, 1)), 3)
+  val comparator = materialEfficiencyComparator()
+  assertTrue(comparator.compare(oneSheetWithMoreScrap, twoSheetsWithNoScrap) < 0)
+  assertTrue(comparator.compare(twoSheetsWithNoScrap, resultWithUnplaced) < 0)
+ }
+
  @Test fun thirdPriorityIsAcceptedByDirectOptimizerAndPreservesAllParts() {
   val parts = listOf(
    Part(1, "A", 400, 400, 2, false),

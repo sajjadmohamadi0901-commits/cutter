@@ -19,15 +19,14 @@ fun MdfSettingsDialog(
     onSave: (MdfProject) -> Unit
 ) {
     var language by remember(project.id) { mutableStateOf(project.languageCode) }
-    var units by remember(project.id) { mutableStateOf(project.unitSystem) }
+    var units by remember(project.id) { mutableStateOf(MeasurementUnits.supportedUnit(project.unitSystem)) }
     var widthFirst by remember(project.id) { mutableStateOf(project.widthFirst) }
     var decimals by remember(project.id) { mutableIntStateOf(project.decimalPlaces) }
     var fractionDenominator by remember(project.id) { mutableIntStateOf(project.fractionDenominator) }
-    var priority by remember(project.id) { mutableIntStateOf(project.optimizationPriority.coerceIn(0, 2)) }
     var minimizeRotations by remember(project.id) { mutableStateOf(project.minimizeRotations) }
     var cutOrientation by remember(project.id) { mutableIntStateOf(project.cutOrientationPreference) }
     var minTrim by remember(project.id) {
-        mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, project.unitSystem, project.decimalPlaces, project.fractionDenominator))
+        mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, MeasurementUnits.supportedUnit(project.unitSystem), project.decimalPlaces, project.fractionDenominator))
     }
     var stackMode by remember(project.id) { mutableIntStateOf(project.stackEqualLayouts) }
 
@@ -36,8 +35,8 @@ fun MdfSettingsDialog(
         title = { Text(appText(language, "تنظیمات", "Settings")) },
         text = {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 SettingDropdownRow(
                     label = appText(language, "زبان", "Language"),
@@ -47,20 +46,16 @@ fun MdfSettingsDialog(
 
                 HorizontalDivider()
                 Text(appText(language, "بهینه‌سازی", "Optimization"), style = MaterialTheme.typography.titleSmall)
-                SettingDropdownRow(
-                    appText(language, "اولویت بهینه‌سازی", "Optimization priority"),
-                    priority.toString(),
-                    listOf(
-                        "0" to appText(language, "کمترین پرت ورق", "Least wasted area"),
-                        "1" to appText(language, "کمترین تعداد برش", "Fewest cuts"),
-                        "2" to appText(language, "اولویت ورق کوچک‌تر", "Smallest stock sheet first")
-                    )
-                ) { priority = (it.toIntOrNull() ?: 0).coerceIn(0, 2) }
+                Text(
+                    appText(language, "چیدمان خودکار: اول جا دادن همه قطعات، بعد کمترین تعداد ورق و کمترین پرت.", "Automatic layout: fit all parts first, then use fewer sheets and minimize waste."),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         appText(language, "کاهش چرخش قطعات", "Reduce panel rotations"),
                         Modifier.weight(1f),
-                        fontSize = 13.sp
+                        fontSize = 11.sp
                     )
                     Switch(checked = minimizeRotations, onCheckedChange = { minimizeRotations = it })
                 }
@@ -100,13 +95,7 @@ fun MdfSettingsDialog(
                     decimals.toString(),
                     onChange = { decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10) }
                 )
-                SettingDropdownRow(
-                    appText(language, "دقت کسر اینچ", "Fraction precision"),
-                    fractionDenominator.toString(),
-                    listOf(2, 4, 8, 16, 32, 64).map { it.toString() to ("1/" + it) }
-                ) {
-                    fractionDenominator = it.toIntOrNull() ?: 16
-                }
+
 
                 HorizontalDivider()
                 Text(appText(language, "برش و دورریز", "Cutting and offcuts"), style = MaterialTheme.typography.titleSmall)
@@ -137,7 +126,7 @@ fun MdfSettingsDialog(
                         widthFirst = widthFirst,
                         decimalPlaces = decimals.coerceIn(0, 10),
                         fractionDenominator = fractionDenominator,
-                        optimizationPriority = priority.coerceIn(0, 2),
+                        optimizationPriority = 0,
                         minimizeRotations = minimizeRotations,
                         cutOrientationPreference = cutOrientation,
                         minimumTrimDimensionMm = minTrimMm,
@@ -164,7 +153,7 @@ private fun SettingDropdownRow(
         Text(label, Modifier.weight(1f), fontSize = 13.sp)
         Box {
             TextButton(onClick = { expanded = true }) {
-                Text(options.firstOrNull { it.first == value }?.second ?: value, fontSize = 12.sp)
+                Text(options.firstOrNull { it.first == value }?.second ?: value, fontSize = 11.sp)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { option ->

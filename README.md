@@ -14,10 +14,10 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Create and restore password-protected encrypted backups using PBKDF2-HMAC-SHA256 and AES-256-GCM authentication; the password is never stored in the backup.
 
 ### Options and settings
-- Cutting priority: least wasted area, fewest cuts or smallest stock sheet first.
+- Automatic layout: first fit as many parts as possible, then minimize the number of sheets, then reduce unusable waste and prefer reusable remnants.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
 - The optimizer automatically compares short-side fit, area fit, long-side fit and bottom-left placement heuristics in addition to multiple part orderings and guillotine split directions. Large orders use a bounded subset to keep compute time controlled.
-- When layouts tie on the selected primary objectives, the optimizer prefers a larger, squarer reusable offcut, making future stock reuse easier without overriding waste, cut-count or sheet-size priorities.
+- When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - Inventory sheet selection evaluates only the next single-sheet layout for each stock batch, then repeats with the remaining panels. It no longer simulates all later sheets just to compare the first one.
 - Every selected cutting plan is checked for panel/offcut overlap, trim-boundary violations, panel-rotation consistency, used-area consistency, trim-area consistency and cut-line geometry. Rectangle overlap checks use a sweep line with compressed Y intervals.
@@ -25,13 +25,16 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - The parts grid keeps length, width, quantity, banding and label on one responsive row; quantity starts blank and keyboard Next moves between input fields.
 - Banding can be typed directly in a row and is assigned to all four edges; the part-details dialog retains independent per-edge banding control.
 - Cutting-diagram labels remain readable when zooming because text size scales with the view.
-- The two dimensions printed inside each panel in sheet diagrams are always shown in centimetres, with at most one decimal place and no unnecessary trailing .0 (for example, 40.0 becomes 40 and 40.2 remains 40.2). Outer sheet dimensions and exported reports retain their existing formatting.
+- The interface uses a blue accent and compact option controls; measurement choices are limited to Generic, millimetres and centimetres.
+- Automatic optimization first fits the maximum number of parts, then minimizes stock-sheet count, then unrecoverable waste; remaining offcuts are considered for reuse.
+- Per-sheet results appear before overall statistics. The selected cutting map can be sent directly to the Android system print dialog.
+- Panel dimensions printed inside sheet diagrams always use centimetres with at most one decimal place; unnecessary trailing .0 is omitted. Outer sheet dimensions and exported reports retain their existing formatting.
 - Cutting calculations run on a background dispatcher, keeping the interface responsive during longer searches and showing an in-progress indicator.
 - Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
 - Cut orientation preference: none, horizontal/width, or vertical/length.
-- Units: generic, mm, cm, decimal inches, fractional inches, feet/inches and fractional feet/inches.
+- Units in the interface: generic, mm and cm. Legacy inch-formatted projects open in millimetres; stored dimensions remain in millimetres.
 - Dimension order: length × width or width × length.
-- Decimal places and fractional-inch denominator precision.
+- Decimal precision for input and displayed measurements.
 - Minimum reusable offcut dimension.
 - Group identical sheet layouts: Auto, Always or Never.
 - Four-side raw-sheet edge trim.
