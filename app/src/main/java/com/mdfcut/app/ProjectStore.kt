@@ -170,11 +170,18 @@ class LocalProjectStore(context: Context) {
         }.sortedByDescending { it.createdAtEpochMs }
     }.getOrDefault(emptyList())
 
-    fun saveOffcut(offcut: StoredOffcut) {
-        val items = loadOffcuts().filterNot { it.id == offcut.id } + offcut
+    fun saveOffcut(offcut: StoredOffcut) = saveOffcuts(listOf(offcut))
+
+    /** Persist a group of newly entered or generated sheets in one durable write. */
+    fun saveOffcuts(newOffcuts: List<StoredOffcut>) {
+        if (newOffcuts.isEmpty()) return
+        val merged = loadOffcuts().associateBy { it.id }.toMutableMap()
+        newOffcuts.forEach { merged[it.id] = it }
         snapshotCurrentState()
-        check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).commit()) {
-            "ذخیره تکه باقی‌مانده روی حافظه انجام نشد."
+        check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply {
+            merged.values.forEach { put(encodeOffcut(it)) }
+        }.toString()).commit()) {
+            "ذخیره تکه‌های باقی‌مانده روی حافظه انجام نشد."
         }
     }
 
@@ -183,6 +190,13 @@ class LocalProjectStore(context: Context) {
         snapshotCurrentState()
         check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).commit()) {
             "حذف تکه باقی‌مانده روی حافظه ثبت نشد."
+        }
+    }
+
+    fun deleteAllOffcuts() {
+        snapshotCurrentState()
+        check(preferences.edit().putString(KEY_OFFCUTS, "[]").commit()) {
+            "حذف همه موجودی روی حافظه ثبت نشد."
         }
     }
 
