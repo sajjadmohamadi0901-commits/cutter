@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.10.8
+## Current version — 0.10.9
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -25,7 +25,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - The parts grid keeps length, width, quantity, banding and label on one responsive row; quantity starts blank and keyboard Next moves between input fields.
 - Banding can be typed directly in a row and is assigned to all four edges; the part-details dialog retains independent per-edge banding control.
 - Cutting-diagram labels remain readable when zooming because text size scales with the view.
-- Panel dimensions printed inside sheet diagrams preserve the selected measurement unit and use at most one decimal place; unnecessary trailing .0 is omitted. Outer sheet dimensions and exported reports retain their existing formatting.
+- The two dimensions printed inside each panel in sheet diagrams are always shown in centimetres, with at most one decimal place and no unnecessary trailing .0 (for example, 40.0 becomes 40 and 40.2 remains 40.2). Outer sheet dimensions and exported reports retain their existing formatting.
 - Cutting calculations run on a background dispatcher, keeping the interface responsive during longer searches and showing an in-progress indicator.
 - Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
 - Cut orientation preference: none, horizontal/width, or vertical/length.
