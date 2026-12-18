@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
 
-## Current version — 0.7.0
+## Current version — 0.8.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -30,6 +30,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Individual banding selection for top, left, bottom and right edges.
 - PVC / ABS banding totals by band type.
 - A guided workshop mode steps through each cut, shows blade position and highlights the active cut on the sheet diagram.
+- Completed workshop cuts are saved per project and cutting-plan fingerprint; a changed layout does not inherit old progress.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
 - Export each sheet as real-size SVG or DXF (R12) with separate layers for panels, offcuts, cut lines and labels.
 - Generate printable part-label sheets with part code, dimensions, material, thickness, grain and edge-banding details.
@@ -40,6 +41,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - No network permission is needed for the cutting calculation.
 - Complete JSON backup/restore supports manual transfer between devices.
 - Cloud synchronization across devices is not implemented yet; it requires a configured backend and account/authentication flow.
+- Local project and offcut writes are committed before the app reports success; a malformed individual stored row no longer hides all other valid projects or remnants.
 - Server-side calculation is intentionally not provided in this offline edition.
 
 ## Build and tests
@@ -51,7 +53,7 @@ gradle assembleDebug
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
 ## Signed release APK
-The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.7.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.8.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
 
 For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
 
@@ -61,7 +63,8 @@ For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `A
 - Cloud project synchronization is not implemented yet; existing local projects remain usable and can be transferred through the JSON backup/restore workflow.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
 - Optimization evaluates multiple deterministic part-ordering and split-direction strategies, with optional rotation minimization and three stock-selection objectives; it remains a heuristic, not a globally optimal search.
-- The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste or cut-count priority.
+- The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste, cut-count or smaller-stock priority.
+- Input validation limits a calculation to 5,000 physical panels and rejects unsafe dimension, kerf and quantity values before the optimizer expands parts.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.
 - Stock material, thickness and grain metadata are assigned per inventory row; thickness filtering is optional and must be enabled in Options.

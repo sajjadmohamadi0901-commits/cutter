@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 — Safer data, advanced priorities and workshop exports
+- Fixed unplaced-panel quantity reporting so repeated unfit panels are aggregated by source row without multiplying the remaining quantity.
+- Added strict limits for stock dimensions, kerf, panel dimensions and total panel count before optimizer expansion.
+- Added Persian and Arabic numeral parsing, Arabic decimal separators and rejection of negative dimensions.
+- Hardened CSV parsing with UTF-8 BOM support and strict malformed-quote handling.
+- Added a third optimizer priority: choose smaller stock sheets after maximizing the number of placed panels.
+- Added an optional panel-rotation minimization preference and applied it to first-sheet placement as well as later placements.
+- Added real-size SVG and DXF R12 exports with separate geometry layers for sheets, panels, offcuts, cuts and labels.
+- Added persistent workshop cut completion keyed to a fingerprint of the current cutting plan.
+- Made project and offcut persistence synchronous and resilient to isolated malformed local records.
+- Increased Android versionCode to 8 and versionName to 0.8.0.
+
 ## 0.7.0 — Optimizer search and guided workshop mode
 - Expanded deterministic guillotine search across twelve part orderings.
 - Added horizontal-first and vertical-first candidate evaluation when no explicit cut direction is selected; explicit user preferences remain respected.
