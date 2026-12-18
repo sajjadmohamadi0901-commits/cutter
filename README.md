@@ -2,19 +2,21 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.10.9
+## Current version — 0.11.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
+- The raw-sheet entry grid starts with at least five rows and automatically adds a blank row when a complete stock batch is entered.
 - Available stock dimensions and quantity are read from the Inventory table.
-- Each stock row stores its own material, thickness and grain direction; saved inventory metadata can be edited later.
+- Each stock row stores its own material, thickness and grain direction; saved inventory metadata and offcut dimensions can be edited later.
+- Exact stock-batch identity is retained during optimization so only the physical sheets actually selected are consumed.
 - Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
 - Create, switch, duplicate, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
 - Create and restore password-protected encrypted backups using PBKDF2-HMAC-SHA256 and AES-256-GCM authentication; the password is never stored in the backup.
 
 ### Options and settings
-- Automatic layout: first fit as many parts as possible, then minimize the number of sheets, then reduce unusable waste and prefer reusable remnants.
+- Choose one of three optimization priorities after maximizing placed parts: balanced / less waste, fewer cuts, or less stock-sheet area. Reusable-offcut quality is used as a tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
 - The optimizer automatically compares short-side fit, area fit, long-side fit and bottom-left placement heuristics in addition to multiple part orderings and guillotine split directions. Large orders use a bounded subset to keep compute time controlled.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
@@ -70,7 +72,7 @@ gradle assembleDebug
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
 ## Signed release APK
-The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.10.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.11.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
 
 For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
 
