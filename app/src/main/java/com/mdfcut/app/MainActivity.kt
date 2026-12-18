@@ -768,7 +768,7 @@ internal fun displaySheetGroups(sheets: List<SheetResult>, mode: Int): List<Shee
                     "${p.part.width}x${p.part.height}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
             }
         val cuts = sheet.cutSteps.joinToString(";") { "${it.axis}:${it.x1Mm},${it.y1Mm},${it.x2Mm},${it.y2Mm}" }
-        return "${sheet.sheetWidth}x${sheet.sheetHeight}|$placements|$cuts"
+        return "${sheet.sheetWidth}x${sheet.sheetHeight}|${sheet.material}|${sheet.thicknessMm}|${sheet.grainDirection}|$placements|$cuts"
     }
     val grouped = sheets.groupBy(::signature)
     val shouldStack = mode == 1 || (mode == 0 && sheets.size > 5 && grouped.values.any { it.size > 2 })
