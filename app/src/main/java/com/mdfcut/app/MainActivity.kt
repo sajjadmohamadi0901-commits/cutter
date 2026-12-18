@@ -2349,7 +2349,7 @@ internal fun optimizeFromInventory(
     considerThickness: Boolean = false
 ): CuttingResult {
     require(inventory.any { it.enabled }) { "هیچ ورق فعالی در موجودی وجود ندارد." }
-    data class StockKey(val length: Int, val width: Int, val material: String, val grain: String, val thickness: Int)
+    data class StockKey(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int)
     data class StockBatch(
         val width: Int,
         val height: Int,
@@ -2361,11 +2361,11 @@ internal fun optimizeFromInventory(
     )
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>, val placedCount: Int)
 
-    val batches = inventory.filter { it.enabled }.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection, it.thicknessMm) }
+    val batches = inventory.filter { it.enabled }.groupBy { StockKey(it.widthMm, it.heightMm, it.material, it.grainDirection, it.thicknessMm) }
         .map { entry ->
             StockBatch(
-                entry.key.length,
                 entry.key.width,
+                entry.key.height,
                 entry.key.material,
                 entry.key.grain,
                 entry.key.thickness,
