@@ -22,8 +22,8 @@ android {
   applicationId = "com.mdfcut.app"
   minSdk = 26
   targetSdk = 35
-  versionCode = 18
-  versionName = "0.10.8"
+  versionCode = 19
+  versionName = "0.10.9"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
  signingConfigs {
