@@ -2,12 +2,14 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
 
-## Current version — 0.4.0
+## Current version — 0.5.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
 - Available stock dimensions and quantity are read from the Inventory table.
-- Create and switch between locally saved projects.
+- Create, switch, rename and delete locally saved projects.
+- Export and restore a complete offline JSON backup, including projects and reusable offcuts.
+- Existing 0.4.0 projects are migrated to consistent length/width semantics on first load.
 
 ### Options and settings
 - Cutting priority: least wasted area or fewest cuts.
@@ -25,6 +27,9 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Per-part material and grain direction.
 - Individual banding selection for top, left, bottom and right edges.
 - PVC / ABS banding totals by band type.
+- Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
+- Generate printable part-label sheets with part code, dimensions, material, grain and edge-banding details.
+- Save usable offcuts from a cutting result back into stock inventory.
 
 ### Offline behavior
 - Projects and settings are stored on the device.
@@ -43,7 +48,8 @@ GitHub Actions runs unit tests and builds a debug APK on pushes and pull request
 - The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently has Persian and English UI; additional translations are not yet complete.
 - The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
-- Optimization is a deterministic heuristic, not a globally optimal search.
+- Optimization evaluates multiple deterministic part-ordering strategies and compares them using the selected objective; it is still a heuristic, not a globally optimal search.
+- The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste or cut-count priority.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.
 - Stock material and grain metadata are currently assigned through selected project options when adding inventory rows.
