@@ -1407,15 +1407,55 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         if (noFitExpanded) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
                                 output.unplaced.forEach { part ->
+                                    val reason = diagnoseUnplacedPart(
+                                        part = part,
+                                        inventory = offcuts,
+                                        kerfMm = output.kerf,
+                                        edgeTrim = SheetEdgeTrim(
+                                            top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
+                                            right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
+                                            bottom = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: 0,
+                                            left = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: 0
+                                        ),
+                                        considerMaterials = considerMaterials,
+                                        considerGrainDirection = considerGrainDirection,
+                                        considerThickness = considerThickness,
+                                        onlyOneSheet = onlyOneStockSheet,
+                                        usedSheetCount = output.sheets.size
+                                    )
+                                    val reasonText = when (reason) {
+                                        UnplacedPartReason.NO_ACTIVE_STOCK -> appText(languageCode,
+                                            "هیچ ورق فعالی در موجودی وجود ندارد.",
+                                            "No enabled stock sheets are available.")
+                                        UnplacedPartReason.NO_COMPATIBLE_STOCK -> appText(languageCode,
+                                            "ورق سازگار از نظر جنس، ضخامت یا جهت رگه در موجودی نیست.",
+                                            "No stock sheet matches this part's material, thickness or grain direction.")
+                                        UnplacedPartReason.DOES_NOT_FIT -> appText(languageCode,
+                                            "ابعاد قطعه با هیچ ورق موجود، پس از لبه‌گیری و درنظرگرفتن ضخامت تیغ، جا نمی‌شود.",
+                                            "The part does not fit any compatible sheet after edge trimming and saw kerf.")
+                                        UnplacedPartReason.SINGLE_SHEET_LIMIT -> appText(languageCode,
+                                            "حالت «فقط یک ورق» فعال است؛ قطعات باقی‌مانده روی ورق‌های بعدی بررسی نشده‌اند.",
+                                            "Single-sheet mode is enabled; remaining parts were not checked against additional sheets.")
+                                        UnplacedPartReason.INSUFFICIENT_STOCK -> appText(languageCode,
+                                            "ورق‌های سازگار موجودی برای قطعات باقی‌مانده کافی نیست.",
+                                            "Compatible stock has been used up; there are not enough sheets for all remaining parts.")
+                                    }
                                     Row(
                                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "${MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator)}",
-                                            Modifier.weight(1f),
-                                            fontSize = 12.sp
-                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                "${MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator)}",
+                                                fontSize = 12.sp
+                                            )
+                                            Text(
+                                                "${appText(languageCode, "علت", "Reason")}: $reasonText",
+                                                modifier = Modifier.fillMaxWidth(),
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF8A5A00)
+                                            )
+                                        }
                                         if (showPanelLabels) Text(part.label.ifBlank { "—" }, Modifier.weight(1f), fontSize = 12.sp)
                                         if (considerMaterials) Text(part.material, Modifier.weight(1f), fontSize = 12.sp)
                                         Text("× ${part.quantity}", fontSize = 12.sp, color = Red)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.5 — Reasons for unplaced panels
+- Added per-panel explanations for unplaced parts: disabled/empty stock, material/thickness/grain incompatibility, sheet dimensions after edge trim and kerf, single-sheet mode, or exhausted compatible stock.
+- Mirrored inventory compatibility and first-sheet dimensional-fit rules in a focused diagnostic helper.
+- Added regression tests for inventory filters, rotation, trim, kerf, one-sheet limits and stock exhaustion.
+- Increased Android versionCode to 15 and versionName to 0.10.5.
+
 ## 0.10.4 — Cutting geometry validation
 - Added runtime validation for panel and reusable-offcut bounds, overlaps, rotation dimensions and used-area accounting.
 - Added cut-line axis, coordinate, bounds and sequential-number checks.
