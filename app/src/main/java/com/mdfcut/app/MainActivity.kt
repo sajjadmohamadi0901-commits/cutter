@@ -57,7 +57,8 @@ internal data class TableRowDraft(
     val quantity: String = "1",
     val material: String = "MDF",
     val thickness: String = "16",
-    val grainDirection: String = "UNKNOWN"
+    val grainDirection: String = "UNKNOWN",
+    val enabled: Boolean = true
 )
 
 class MainActivity : ComponentActivity() {
@@ -159,7 +160,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             it.id,
             MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
-            it.quantity.toString()
+            it.quantity.toString(),
+            enabled = it.enabled
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
@@ -299,10 +301,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                             val existing = parts.firstOrNull { it.id == row.id }
                             val id = existing?.id ?: (maxOf(parts.maxOfOrNull { it.id } ?: 0L, System.currentTimeMillis()) + index)
-                            index to (existing?.copy(width = w, height = h, quantity = q) ?: Part(
+                            index to (existing?.copy(width = w, height = h, quantity = q, enabled = row.enabled) ?: Part(
                                 id, "قطعه ${index + 1}", w, h, q, true,
                                 material = selectedMaterial,
-                                grainDirection = if (considerGrainDirection) grainOrientation else "NONE"
+                                grainDirection = if (considerGrainDirection) grainOrientation else "NONE",
+                                enabled = row.enabled
                             ))
                         }
                         val enteredParts = parsedRows.map { it.second }
@@ -325,10 +328,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 error = if (considerMaterials) "در موجودی، ورقی با جنس انتخاب‌شده پیدا نشد." else "ابتدا ابعاد ورق خام را در جدول موجودی وارد کنید."
                                 result = null
                             } else {
-                                val engineParts = parts.map { part ->
+                                val engineParts = parts.filter { it.enabled }.map { part ->
                                     val hasGrainConstraint = considerGrainDirection && part.grainDirection != "NONE"
                                     // Edge-band sides rotate with the physical panel; only grain direction forbids rotation.
                                     part.copy(canRotate = !hasGrainConstraint)
+                                }
+                                if (engineParts.isEmpty()) {
+                                    error = "همه قطعات غیرفعال هستند؛ حداقل یک ردیف را فعال کنید."
+                                    return@FloatingActionButton
                                 }
                                 offcutsSavedForResult = false
                                 result = runCatching {
@@ -382,7 +389,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Box(Modifier.width(92.dp))
                     }
                     partRows.forEachIndexed { index, row ->
-                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (!row.enabled) Color(0xFFE7E7E7) else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
                                 TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -395,7 +402,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(60.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.width(88.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        val changedRow = row.copy(enabled = !row.enabled)
+                                        partRows = partRows.toMutableList().also { it[index] = changedRow }
+                                        if (row.id > 0) {
+                                            val updated = parts.map { if (it.id == row.id) it.copy(enabled = changedRow.enabled) else it }
+                                            parts = updated
+                                            save(updated)
+                                        }
+                                        result = null
+                                    },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(if (row.enabled) "✓" else "□", color = Green, fontSize = 20.sp) }
                                 TextButton(onClick = {
                                     if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
                                     partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }
@@ -427,7 +448,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Box(Modifier.width(92.dp))
                     }
                     offcuts.forEach { item ->
-                        Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFE0E5E8)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)), verticalAlignment = Alignment.CenterVertically) {
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
@@ -435,6 +456,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text("1", Modifier.weight(.75f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        store.saveOffcut(item.copy(enabled = !item.enabled))
+                                        offcuts = store.loadOffcuts()
+                                        result = null
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text(if (item.enabled) "✓" else "□", color = Green, fontSize = 18.sp) }
                                 TextButton(
                                     onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
                                     modifier = Modifier.weight(1f),
