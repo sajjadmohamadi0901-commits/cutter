@@ -52,7 +52,7 @@ fun StockDetailsDialog(
                 OutlinedTextField(
                     value = thickness,
                     onValueChange = { next ->
-                        if (next.all(Char::isDigit)) {
+                        if (next.all { it.isDigit() }) {
                             thickness = next
                             validationError = ""
                         }
