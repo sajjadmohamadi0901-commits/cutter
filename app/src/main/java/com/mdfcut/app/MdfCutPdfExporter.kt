@@ -76,35 +76,6 @@ object MdfCutPdfExporter {
                 }
             }
             document.finishPage(summary)
-                    val next = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                    drawHeader(next.canvas, "فهرست قطعات (ادامه)", projectName)
-                    y = 112f
-                    y += paragraph(next.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
-                    // Remaining rows are drawn on the current continuation page below.
-                    parts.dropWhile { it.id != part.id }.drop(1).forEach { nextPart ->
-                        if (y < PAGE_H - 65) y += paragraph(next.canvas, partLine(nextPart, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
-                    }
-                    document.finishPage(next)
-                    y = PAGE_H + 1f
-                    return@forEach
-                }
-                y += paragraph(summary.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
-            }
-            if (y <= PAGE_H - 65) {
-                if (result.unplaced.isNotEmpty()) {
-                    y += 12f
-                    paragraph(summary.canvas, "قطعات جانشده: ${result.unplaced.sumOf { it.quantity }}", MARGIN, y, PAGE_W - MARGIN * 2, 13f, true)
-                }
-                if (bandingEnabled && bandingTotals.isNotEmpty()) {
-                    y += 34f
-                    paragraph(summary.canvas, "جمع متراژ نوار لبه", MARGIN, y, PAGE_W - MARGIN * 2, 14f, true)
-                    y += 24f
-                    bandingTotals.forEach { (type, meters) ->
-                        y += paragraph(summary.canvas, "$type: ${String.format(Locale.US, "%.2f", meters)} متر", MARGIN, y, PAGE_W - MARGIN * 2, 12f) + 5f
-                    }
-                }
-            }
-            document.finishPage(summary)
 
             result.sheets.forEach { sheet ->
                 val cutsPerPage = sheet.cutSteps.chunked(30).ifEmpty { listOf(emptyList()) }
