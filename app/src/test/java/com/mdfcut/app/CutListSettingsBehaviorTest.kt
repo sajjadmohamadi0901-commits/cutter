@@ -56,6 +56,50 @@ class CutListSettingsBehaviorTest {
         assertEquals(0.6, totals["ABS 2 mm"] ?: 0.0, 0.0001)
     }
 
+    @Test fun materialFilterMatchesPartsToTheCorrectStockType() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"),
+            StoredOffcut(widthMm = 500, heightMm = 500, material = "HDF")
+        )
+        val parts = listOf(
+            Part(1, "MDF shelf", 400, 400, 1, false, material = "MDF"),
+            Part(2, "HDF shelf", 300, 300, 1, false, material = "HDF")
+        )
+        val result = optimizeFromInventory(
+            inventory, parts, 3, false,
+            considerMaterials = true
+        )
+        assertEquals(2, result.sheets.size)
+        assertTrue(result.unplaced.isEmpty())
+        assertEquals(setOf("MDF", "HDF"), result.sheets.map { it.placements.single().part.material }.toSet())
+    }
+
+    @Test fun materialFilterLeavesPartsUnplacedWhenNoMatchingStockExists() {
+        val inventory = listOf(StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"))
+        val parts = listOf(Part(1, "HDF shelf", 300, 300, 1, false, material = "HDF"))
+        val result = optimizeFromInventory(
+            inventory, parts, 3, false,
+            considerMaterials = true
+        )
+        assertTrue(result.sheets.isEmpty())
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+    }
+
+    @Test fun grainFilterMatchesOnlyCompatibleStockOrUnknownGrain() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 500, heightMm = 500, grainDirection = "HORIZONTAL"),
+            StoredOffcut(widthMm = 500, heightMm = 500, grainDirection = "UNKNOWN")
+        )
+        val parts = listOf(Part(1, "Vertical grain part", 300, 300, 2, false, grainDirection = "VERTICAL"))
+        val result = optimizeFromInventory(
+            inventory, parts, 3, false,
+            considerGrainDirection = true
+        )
+        assertEquals(1, result.sheets.size)
+        assertEquals(1, result.sheets.single().placements.size)
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+    }
+
     @Test fun identicalLayoutsAreGroupedOnlyWhenRequested() {
         val one = CuttingEngine.optimize(
             1000, 800, 3, singlePart()
