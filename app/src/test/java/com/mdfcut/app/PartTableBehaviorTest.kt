@@ -153,4 +153,39 @@ class PartTableBehaviorTest {
         assertEquals("UNKNOWN", nextStockGrainDirection("VERTICAL"))
     }
 
+
+    @Test
+    fun stockTableStartsWithFiveRowsAndGrowsAfterACompleteBatch() {
+        val initial = (0 until 5).map { TableRowDraft(-100L - it, material = "MDF") }
+        val completed = initial.last().copy(length = "280", width = "207", quantity = "3")
+
+        val updated = updateStockTableRow(initial, 4, completed)
+
+        assertEquals(6, updated.size)
+        assertEquals(completed, updated[4])
+        assertEquals("MDF", updated[5].material)
+        assertTrue(updated[5].length.isBlank())
+        assertTrue(updated[5].width.isBlank())
+        assertTrue(updated[5].quantity.isBlank())
+    }
+
+    @Test
+    fun stockTableDoesNotGrowUntilDimensionsAndQuantityAreEntered() {
+        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
+        val partial = initial.last().copy(length = "280", width = "207")
+
+        assertEquals(5, updateStockTableRow(initial, 4, partial).size)
+    }
+
+    @Test
+    fun stockTableKeepsFiveRowsWhenAnEarlierBatchIsCompleted() {
+        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
+        val completed = initial.first().copy(length = "280", width = "207", quantity = "2")
+
+        val updated = updateStockTableRow(initial, 0, completed)
+
+        assertEquals(5, updated.size)
+        assertEquals(completed, updated.first())
+    }
+
 }
