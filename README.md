@@ -45,6 +45,11 @@ gradle assembleDebug
 ```
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
+## Signed release APK
+The Release variant is signed with a persistent Android upload key. The private keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.6.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+
+For local signed builds, set `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
+
 ## Known differences and limits
 - The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently has Persian and English UI; additional translations are not yet complete.
 - The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
