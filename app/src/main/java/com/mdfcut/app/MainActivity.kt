@@ -585,7 +585,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     row.copy(
                                         id = savedPart.id,
                                         bandingType = commonEdgeBandingValue(savedPart).orEmpty(),
-                                        bandingEdited = false
+                                        bandingEdited = false,
+                                        edgeTop = savedPart.edgeTop,
+                                        edgeLeft = savedPart.edgeLeft,
+                                        edgeBottom = savedPart.edgeBottom,
+                                        edgeRight = savedPart.edgeRight,
+                                        edgeBandingConfigured = savedPart.edgeBandingConfigured
                                     )
                                 } ?: row
                             }
@@ -2041,6 +2046,36 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         )
     }
 
+    val bandingRow = partRows.getOrNull(editingBandingRowIndex)
+    if (bandingRow != null) {
+        PartBandingDialog(
+            languageCode = languageCode,
+            initialTop = bandingRow.edgeTop,
+            initialLeft = bandingRow.edgeLeft,
+            initialBottom = bandingRow.edgeBottom,
+            initialRight = bandingRow.edgeRight,
+            onDismiss = { editingBandingRowIndex = -1 },
+            onSave = { top, left, bottom, right ->
+                val changed = bandingRow.copy(
+                    edgeTop = top,
+                    edgeLeft = left,
+                    edgeBottom = bottom,
+                    edgeRight = right,
+                    edgeBandingConfigured = true,
+                    bandingType = partRowBandingSummary(top, left, bottom, right),
+                    bandingEdited = true
+                )
+                partRows = partRows.toMutableList().also { it[editingBandingRowIndex] = changed }
+                if (listOf(top, left, bottom, right).any { it.isNotBlank() } && !bandingEnabled) {
+                    bandingEnabled = true
+                    save(bandingEnabledValue = true)
+                }
+                result = null
+                editingBandingRowIndex = -1
+            }
+        )
+    }
+
     val editingPart = parts.firstOrNull { it.id == editingPartId }
     if (editingPart != null) {
         PartDetailsDialog(
@@ -2060,7 +2095,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         material = changedPart.material,
                         grainDirection = changedPart.grainDirection,
                         bandingType = commonEdgeBandingValue(changedPart).orEmpty(),
-                        bandingEdited = false
+                        bandingEdited = false,
+                        edgeTop = changedPart.edgeTop,
+                        edgeLeft = changedPart.edgeLeft,
+                        edgeBottom = changedPart.edgeBottom,
+                        edgeRight = changedPart.edgeRight,
+                        edgeBandingConfigured = changedPart.edgeBandingConfigured
                     ) else row
                 }
                 save(updated)
