@@ -990,11 +990,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 if (error.isNotBlank()) Text(error, color = Red, modifier = Modifier.padding(12.dp))
                 result?.let { output ->
                     SectionBar(uiText(languageCode, "نتیجه برش", "Cutting results"), true) {}
-                    Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SummaryBox(uiText(languageCode, "تعداد ورق", "Sheets"), output.sheets.size.toString(), Modifier.weight(1f))
-                        SummaryBox(uiText(languageCode, "دورریز", "Waste"), "${"%.1f".format(output.wastePercent)}%", Modifier.weight(1f))
-                        SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
-                    }
                     val totalCutLength = output.sheets.sumOf { sheet ->
                         sheet.cutSteps.sumOf { cut ->
                             val dx = cut.x2Mm - cut.x1Mm
@@ -1025,7 +1020,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
                                 uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
                                 uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
-                            )
+                            ) + if (bandingEnabled) bandingLengthsByType(parts, bandingDirection).map { (type, meters) ->
+                                type to "${String.format("%.2f", meters)} m"
+                            } else emptyList()
                         )
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1074,17 +1071,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text(uiText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
-                    }
-                    if (bandingEnabled) {
-                        val bandingStats = bandingLengthsByType(parts, bandingDirection)
-                        if (bandingStats.isNotEmpty()) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                                Text(uiText(languageCode, "متراژ نوار لبه", "Edge banding totals"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                bandingStats.forEach { (type, meters) ->
-                                    Text("$type: ${String.format("%.2f", meters)} m", fontSize = 12.sp)
-                                }
-                            }
-                        }
                     }
 
                     val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
