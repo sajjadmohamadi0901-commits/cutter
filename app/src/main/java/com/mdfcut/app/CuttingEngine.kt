@@ -85,7 +85,9 @@ object CuttingEngine {
   val usableH = stockH - trim.top - trim.bottom
   require(usableW > 0 && usableH > 0) { "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد." }
   require(input.all { it.width > 0 && it.height > 0 && it.quantity >= 0 }) { "ابعاد قطعات باید مثبت و تعداد غیرمنفی باشد." }
-  val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(id = p.id * 1000003L + it + 1L) } }
+  // Keep the stable source part ID on every repeated placement so inventory reconciliation
+  // and per-part metadata remain tied to the exact source row.
+  val expanded = input.flatMap { p -> (0 until p.quantity).map { p } }
   val placements = mutableListOf<MutableList<Placement>>()
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
