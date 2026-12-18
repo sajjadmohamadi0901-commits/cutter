@@ -175,7 +175,7 @@ class LocalProjectStore(context: Context) {
             widthFirst = value.optBoolean("widthFirst", false),
             decimalPlaces = value.optInt("decimalPlaces", 2).coerceIn(0, 10),
             fractionDenominator = value.optInt("fractionDenominator", 16).let { if (it in listOf(2, 4, 8, 16, 32, 64)) it else 16 },
-            optimizationPriority = value.optInt("optimizationPriority", 0).coerceIn(0, 2),
+            optimizationPriority = value.optInt("optimizationPriority", 0).coerceIn(0, 1),
             cutOrientationPreference = value.optInt("cutOrientationPreference", 0).coerceIn(0, 2),
             minimumTrimDimensionMm = value.optInt("minimumTrimDimensionMm", 0).coerceAtLeast(0),
             stackEqualLayouts = value.optInt("stackEqualLayouts", 0).coerceIn(0, 2),
