@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — Expanded guillotine placement search
+- Added four free-rectangle placement scoring heuristics: short-side fit, area fit, long-side fit and bottom-left.
+- The optimizer compares those scores across deterministic part orderings and allowed guillotine split directions, then selects the best result according to the configured priority.
+- Added adaptive search budgets: small jobs evaluate all four placement heuristics, medium jobs evaluate three and large jobs use two to keep worst-case calculation time bounded.
+- Added regression coverage for search budget boundaries, repeatability, exact quantity accounting and non-overlapping geometry.
+- Increased Android versionCode to 10 and versionName to 0.10.0.
+
 ## 0.9.0 — Four-language UI and protected project transfer
 - Added a centralized translation catalog and wired the whole app interface, settings and detail dialogs for Persian, English, Arabic and Turkish.
 - Added correct right-to-left layout selection for Persian and Arabic, with left-to-right layout for English and Turkish.

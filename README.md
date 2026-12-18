@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.9.0
+## Current version — 0.10.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -16,6 +16,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Options and settings
 - Cutting priority: least wasted area, fewest cuts or smallest stock sheet first.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
+- The optimizer automatically compares short-side fit, area fit, long-side fit and bottom-left placement heuristics in addition to multiple part orderings and guillotine split directions. Large orders use a bounded subset to keep compute time controlled.
 - Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
 - Cut orientation preference: none, horizontal/width, or vertical/length.
 - Units: generic, mm, cm, decimal inches, fractional inches, feet/inches and fractional feet/inches.
@@ -56,7 +57,7 @@ gradle assembleDebug
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
 ## Signed release APK
-The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.9.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.10.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
 
 For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
 
