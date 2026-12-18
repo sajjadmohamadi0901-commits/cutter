@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
+import kotlin.math.sqrt
 
 private val HeaderDark = Color(0xFF263238)
 private val SectionGray = Color(0xFFD6D6D6)
@@ -572,6 +573,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SummaryBox(uiText(languageCode, "دورریز", "Waste"), "${"%.1f".format(output.wastePercent)}%", Modifier.weight(1f))
                         SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
                     }
+                    val totalCutLength = output.sheets.sumOf { sheet ->
+                        sheet.cutSteps.sumOf { cut ->
+                            val dx = cut.x2Mm - cut.x1Mm
+                            val dy = cut.y2Mm - cut.y1Mm
+                            sqrt(dx * dx + dy * dy)
+                        }
+                    }
+                    StatisticsTable(
+                        title = uiText(languageCode, "آمار کلی", "Overall statistics"),
+                        rows = listOf(
+                            uiText(languageCode, "تعداد ورق", "Stock sheets") to output.sheets.size.toString(),
+                            uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces),
+                            uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces),
+                            uiText(languageCode, "تعداد برش‌ها", "Number of cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
+                            uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
+                            uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
+                            uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
+                        )
+                    )
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -639,6 +659,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" + repeatLabel +
                                         " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
                                     fontWeight = FontWeight.Bold
+                                )
+                                val sheetCutLength = sheet.cutSteps.sumOf { cut ->
+                                    val dx = cut.x2Mm - cut.x1Mm
+                                    val dy = cut.y2Mm - cut.y1Mm
+                                    sqrt(dx * dx + dy * dy)
+                                }
+                                StatisticsTable(
+                                    title = uiText(languageCode, "آمار ورق", "Sheet statistics"),
+                                    rows = listOf(
+                                        uiText(languageCode, "قطعات چیده‌شده", "Placed parts") to sheet.placements.size.toString(),
+                                        uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces),
+                                        uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces),
+                                        uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString(),
+                                        uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator)
+                                    )
                                 )
                                 SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels, unitSystem, decimalPlaces, fractionDenominator)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
@@ -1045,6 +1080,26 @@ private fun SummaryBox(label: String, value: String, modifier: Modifier = Modifi
         Text(label, fontSize = 10.sp, color = Color.Gray)
         Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     } }
+}
+
+@Composable
+private fun StatisticsTable(title: String, rows: List<Pair<String, String>>) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = LineGray)
+            rows.forEachIndexed { index, row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(row.first, Modifier.weight(1f), fontSize = 12.sp, color = Color(0xFF555555))
+                    Text(row.second, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                if (index != rows.lastIndex) HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+            }
+        }
+    }
 }
 
 @Composable
