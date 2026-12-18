@@ -415,6 +415,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "ساخت کپی از پروژه فعلی", "Duplicate current project")) },
+                                    onClick = {
+                                        showProjects = false
+                                        val duplicate = active.copy(
+                                            id = java.util.UUID.randomUUID().toString(),
+                                            name = if (languageCode == "en") "${active.name} copy" else "${active.name} - کپی",
+                                            updatedAtEpochMs = System.currentTimeMillis()
+                                        )
+                                        store.saveProject(duplicate)
+                                        projects = store.loadProjects()
+                                        activeId = duplicate.id
+                                        projectReloadKey++
+                                        result = null
+                                        error = ""
+                                    }
+                                )
+                                DropdownMenuItem(
                                     text = { Text(uiText(languageCode, "تغییر نام پروژه فعلی", "Rename current project")) },
                                     onClick = { showProjects = false; projectNameDraft = active.name; showRenameProject = true }
                                 )
