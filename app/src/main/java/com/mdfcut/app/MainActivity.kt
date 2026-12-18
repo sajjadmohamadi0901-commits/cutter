@@ -767,12 +767,9 @@ internal fun optimizeFromInventory(
 }
 
 private fun subtractPlacedParts(parts: List<Part>, sheets: List<SheetResult>): List<Part> {
-    val placed = sheets.flatMap { it.placements }.groupingBy {
-        "${it.part.name}|${it.part.width}|${it.part.height}|${it.part.material}|${it.part.grainDirection}"
-    }.eachCount()
+    val placed = sheets.flatMap { it.placements }.groupingBy { it.part.id }.eachCount()
     return parts.mapNotNull { part ->
-        val key = "${part.name}|${part.width}|${part.height}|${part.material}|${part.grainDirection}"
-        val left = (part.quantity - (placed[key] ?: 0)).coerceAtLeast(0)
+        val left = (part.quantity - (placed[part.id] ?: 0)).coerceAtLeast(0)
         if (left == 0) null else part.copy(quantity = left)
     }
 }
