@@ -136,7 +136,8 @@ class LocalProjectStore(context: Context) {
                     .put("height", part.height).put("quantity", part.quantity).put("canRotate", part.canRotate)
                     .put("label", part.label).put("material", part.material).put("grainDirection", part.grainDirection)
                     .put("edgeTop", part.edgeTop).put("edgeLeft", part.edgeLeft)
-                    .put("edgeBottom", part.edgeBottom).put("edgeRight", part.edgeRight))
+                    .put("edgeBottom", part.edgeBottom).put("edgeRight", part.edgeRight)
+                    .put("edgeBandingConfigured", part.edgeBandingConfigured))
             }
         })
     }
@@ -150,7 +151,8 @@ class LocalProjectStore(context: Context) {
                     part.getInt("quantity"), part.optBoolean("canRotate", true),
                     part.optString("label", ""), part.optString("material", "MDF"),
                     part.optString("grainDirection", "NONE"), part.optString("edgeTop", ""),
-                    part.optString("edgeLeft", ""), part.optString("edgeBottom", ""), part.optString("edgeRight", "")
+                    part.optString("edgeLeft", ""), part.optString("edgeBottom", ""), part.optString("edgeRight", ""),
+                    part.optBoolean("edgeBandingConfigured", false)
                 )
             }
         }
