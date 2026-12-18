@@ -824,7 +824,7 @@ internal fun displaySheetGroups(sheets: List<SheetResult>, mode: Int): List<Shee
             .joinToString(";") { p ->
                 "${p.part.name}:${p.part.label}:${p.part.material}:${p.part.grainDirection}:" +
                     "${p.part.edgeTop},${p.part.edgeLeft},${p.part.edgeBottom},${p.part.edgeRight}:" +
-                    "${p.part.width}x${p.part.height}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
+                    "${p.part.width}x${p.part.height}x${p.part.thicknessMm}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
             }
         val cuts = sheet.cutSteps.joinToString(";") { "${it.axis}:${it.x1Mm},${it.y1Mm},${it.x2Mm},${it.y2Mm}" }
         return "${sheet.sheetWidth}x${sheet.sheetHeight}|${sheet.material}|${sheet.thicknessMm}|${sheet.grainDirection}|$placements|$cuts"
