@@ -206,3 +206,68 @@ private fun ChoiceRow(
         }
     }
 }
+
+
+/** Compact CutList-style editor available directly from an unsaved table row. */
+@Composable
+fun PartBandingDialog(
+    languageCode: String,
+    initialTop: String,
+    initialLeft: String,
+    initialBottom: String,
+    initialRight: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String) -> Unit
+) {
+    var top by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialTop) }
+    var left by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialLeft) }
+    var bottom by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialBottom) }
+    var right by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialRight) }
+    val allValues = listOf(top, left, bottom, right)
+    val common = allValues.firstOrNull()?.takeIf { value -> allValues.all { it == value } } ?: "MIXED"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(appText(languageCode, "بانداژ چهار ضلع قطعه", "Panel edge banding")) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                ChoiceRow(
+                    label = appText(languageCode, "اعمال یکسان به چهار ضلع", "Apply to all four edges"),
+                    value = common,
+                    options = listOf("MIXED") + edgeBandTypes.map { it.first },
+                    labels = listOf(appText(languageCode, "متفاوت", "Mixed")) +
+                        edgeBandTypes.map { appText(languageCode, it.second, it.first.ifBlank { "No band" }) }
+                ) { selected ->
+                    if (selected != "MIXED") {
+                        top = selected
+                        left = selected
+                        bottom = selected
+                        right = selected
+                    }
+                }
+                HorizontalDivider()
+                Text(appText(languageCode, "تنظیم جداگانه هر ضلع", "Set each edge separately"), style = MaterialTheme.typography.titleSmall)
+                BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top, languageCode) { top = it }
+                BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left, languageCode) { left = it }
+                BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom, languageCode) { bottom = it }
+                BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right, languageCode) { right = it }
+                Text(
+                    appText(languageCode, "برای هر ضلع می‌توانی نوع و ضخامت نوار را جدا انتخاب کنی یا یک نوع را به هر چهار ضلع اعمال کنی.", "Choose a band type and thickness for each edge, or apply one type to all four edges."),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(top, left, bottom, right) }) {
+                Text(appText(languageCode, "ذخیره", "Save"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(appText(languageCode, "انصراف", "Cancel")) }
+        }
+    )
+}
