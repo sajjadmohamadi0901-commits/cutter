@@ -542,13 +542,15 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
 }
 
 
-private fun unitLabel(unit: String): String = when (unit) {
-    MeasurementUnits.GENERIC -> "عمومی"
-    MeasurementUnits.MM -> "میلی‌متر"
-    MeasurementUnits.CM -> "سانتی‌متر"
-    MeasurementUnits.INCHES, MeasurementUnits.INCHES_FRAC -> "اینچ"
-    MeasurementUnits.FEET_INCHES, MeasurementUnits.FEET_INCHES_FRAC -> "فوت/اینچ"
-    else -> "میلی‌متر"
+private fun unitLabel(unit: String, languageCode: String = "fa"): String = when (unit) {
+    MeasurementUnits.GENERIC -> uiText(languageCode, "عمومی", "Generic")
+    MeasurementUnits.MM -> uiText(languageCode, "میلی‌متر", "mm")
+    MeasurementUnits.CM -> uiText(languageCode, "سانتی‌متر", "cm")
+    MeasurementUnits.INCHES -> uiText(languageCode, "اینچ", "in")
+    MeasurementUnits.INCHES_FRAC -> uiText(languageCode, "اینچ کسری", "in (fraction)")
+    MeasurementUnits.FEET_INCHES -> uiText(languageCode, "فوت/اینچ", "ft/in")
+    MeasurementUnits.FEET_INCHES_FRAC -> uiText(languageCode, "فوت/اینچ کسری", "ft/in (fraction)")
+    else -> "mm"
 }
 
 @Composable
@@ -589,7 +591,7 @@ internal fun optimizeFromInventory(
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>)
 
     val batches = inventory.groupBy { Triple(it.heightMm, it.widthMm, it.material) }
-        .map { entry -> StockBatch(entry.key.second, entry.key.first, entry.key.third, entry.value.size) }
+        .map { entry -> StockBatch(entry.key.first, entry.key.second, entry.key.third, entry.value.size) }
         .toMutableList()
 
     var remaining = parts
@@ -625,7 +627,6 @@ internal fun optimizeFromInventory(
         chosenSheets += best.sheet.copy(index = chosenSheets.size + 1)
         batches[best.batchIndex].quantity--
         remaining = best.remaining
-        if (onlyOneSheet || chosenSheets.isEmpty()) break
         if (onlyOneSheet) break
     }
 
@@ -634,10 +635,10 @@ internal fun optimizeFromInventory(
 
 private fun subtractPlacedParts(parts: List<Part>, sheets: List<SheetResult>): List<Part> {
     val placed = sheets.flatMap { it.placements }.groupingBy {
-        "${it.part.name}| ${it.part.width}|${it.part.height}"
+        "${it.part.name}|${it.part.width}|${it.part.height}|${it.part.material}|${it.part.grainDirection}"
     }.eachCount()
     return parts.mapNotNull { part ->
-        val key = "${part.name}| ${part.width}|${part.height}"
+        val key = "${part.name}|${part.width}|${part.height}|${part.material}|${part.grainDirection}"
         val left = (part.quantity - (placed[key] ?: 0)).coerceAtLeast(0)
         if (left == 0) null else part.copy(quantity = left)
     }
