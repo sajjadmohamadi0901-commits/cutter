@@ -1,6 +1,10 @@
 package com.mdfcut.app
 
-/** Preserve the cutting-plan coordinate orientation when a reusable offcut returns to stock. */
+/**
+ * Stock rows store their displayed Width in widthMm and displayed Length in heightMm.
+ * The cutting engine's X axis follows displayed Length, so this adapter intentionally
+ * swaps the geometric X/Y sizes when a remnant returns to the inventory table.
+ */
 internal fun Offcut.toStoredOffcut(
     material: String = "MDF",
     thicknessMm: Int = 16,
@@ -8,8 +12,8 @@ internal fun Offcut.toStoredOffcut(
     sourceProjectId: String? = null,
     label: String = ""
 ): StoredOffcut = StoredOffcut(
-    widthMm = width,
-    heightMm = height,
+    widthMm = height,
+    heightMm = width,
     material = material,
     thicknessMm = thicknessMm,
     grainDirection = grainDirection,

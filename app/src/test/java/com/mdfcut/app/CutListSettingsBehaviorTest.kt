@@ -41,8 +41,10 @@ class CutListSettingsBehaviorTest {
 
  
     @Test fun grainMatchingDisablesRotationForPartsWithDefinedGrain() {
+        // Stored widthMm is the UI's displayed Width; heightMm is displayed Length.
+        // The engine maps Length to X, so it receives a 700 × 1000 stock sheet here.
         val inventory = listOf(
-            StoredOffcut(widthMm = 700, heightMm = 1000, grainDirection = "HORIZONTAL")
+            StoredOffcut(widthMm = 1000, heightMm = 700, grainDirection = "HORIZONTAL")
         )
         val grainPart = listOf(
             Part(99, "Long grain panel", 1000, 500, 1, true, grainDirection = "HORIZONTAL")
