@@ -877,21 +877,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     keyboardType = KeyboardType.Number
                                 )
                                 Box(dividerModifier)
-                                TextCell(
-                                    row.bandingType,
-                                    { value ->
-                                        partRows = partRows.toMutableList().also {
-                                            it[index] = row.copy(bandingType = value, bandingEdited = true)
-                                        }
-                                        if (value.isNotBlank() && !bandingEnabled) {
-                                            bandingEnabled = true
-                                        }
-                                        result = null
-                                    },
-                                    Modifier.weight(.95f),
-                                    appText(languageCode, "نوار", "Banding"),
-                                    fontSizeSp = 10
-                                )
+                                TextButton(
+                                    onClick = { editingBandingRowIndex = index },
+                                    modifier = Modifier.weight(.95f).height(32.dp),
+                                    contentPadding = PaddingValues(horizontal = 2.dp)
+                                ) {
+                                    val summary = partRowBandingSummary(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
+                                    Text(
+                                        when (summary) {
+                                            "MIXED" -> appText(languageCode, "متفاوت", "Mixed")
+                                            "" -> appText(languageCode, "—", "—")
+                                            else -> summary
+                                        },
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                                 Box(dividerModifier)
                                 TextCell(
                                     row.label,
@@ -912,34 +914,31 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }
                                 Box(dividerModifier)
                                 Row(Modifier.width(actionWidth), verticalAlignment = Alignment.CenterVertically) {
-                                    if (considerGrainDirection) {
-                                        TextButton(
-                                            onClick = {
-                                                val nextGrain = when (row.grainDirection) {
-                                                    "NONE" -> "HORIZONTAL"
-                                                    "HORIZONTAL" -> "VERTICAL"
-                                                    else -> "NONE"
+                                    TextButton(
+                                        onClick = {
+                                            val nextGrain = nextPartGrainDirection(row.grainDirection)
+                                            partRows = partRows.toMutableList().also { it[index] = row.copy(grainDirection = nextGrain) }
+                                            if (nextGrain != "NONE" && !considerGrainDirection) {
+                                                considerGrainDirection = true
+                                                save(considerGrainDirectionValue = true)
+                                            }
+                                            if (row.id > 0) {
+                                                val updated = parts.map {
+                                                    if (it.id == row.id) it.copy(grainDirection = nextGrain, canRotate = nextGrain == "NONE") else it
                                                 }
-                                                val changedRow = row.copy(grainDirection = nextGrain)
-                                                partRows = partRows.toMutableList().also { it[index] = changedRow }
-                                                if (row.id > 0) {
-                                                    val updated = parts.map {
-                                                        if (it.id == row.id) it.copy(grainDirection = nextGrain, canRotate = nextGrain == "NONE") else it
-                                                    }
-                                                    parts = updated
-                                                    save(updated)
-                                                }
-                                                result = null
-                                            },
-                                            contentPadding = PaddingValues(0.dp),
-                                            modifier = Modifier.width(22.dp).focusProperties { canFocus = false }
-                                        ) {
-                                            Text(when (row.grainDirection) {
-                                                "HORIZONTAL" -> "↔"
-                                                "VERTICAL" -> "↕"
-                                                else -> "✳"
-                                            }, color = Color(0xFF607D8B), fontSize = 16.sp)
-                                        }
+                                                parts = updated
+                                                save(updated, considerGrainDirectionValue = considerGrainDirection)
+                                            }
+                                            result = null
+                                        },
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.width(22.dp).focusProperties { canFocus = false }
+                                    ) {
+                                        Text(when (row.grainDirection) {
+                                            "HORIZONTAL" -> "↔"
+                                            "VERTICAL" -> "↕"
+                                            else -> "✳"
+                                        }, color = Color(0xFF607D8B), fontSize = 16.sp)
                                     }
                                     Box(Modifier.width(30.dp)) {
                                         IconButton(
