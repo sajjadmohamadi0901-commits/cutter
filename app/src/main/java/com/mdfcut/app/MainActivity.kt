@@ -68,6 +68,11 @@ internal data class TableRowDraft(
     val quantity: String = "",
     val bandingType: String = "",
     val bandingEdited: Boolean = false,
+    val edgeTop: String = "",
+    val edgeLeft: String = "",
+    val edgeBottom: String = "",
+    val edgeRight: String = "",
+    val edgeBandingConfigured: Boolean = false,
     val material: String = "MDF",
     val thickness: String = "16",
     val grainDirection: String = "UNKNOWN",
@@ -158,6 +163,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var encryptedBackupPasswordConfirm by remember { mutableStateOf("") }
     var encryptedBackupPayload by remember { mutableStateOf("") }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
+    var editingBandingRowIndex by remember { mutableIntStateOf(-1) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
     var editingOffcutId by remember { mutableStateOf<String?>(null) }
     var showNewProject by remember { mutableStateOf(false) }
@@ -242,7 +248,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             grainDirection = it.grainDirection,
                             enabled = it.enabled,
                             label = it.label,
-                            bandingType = commonEdgeBandingValue(it).orEmpty()
+                            bandingType = commonEdgeBandingValue(it).orEmpty(),
+                            edgeTop = it.edgeTop,
+                            edgeLeft = it.edgeLeft,
+                            edgeBottom = it.edgeBottom,
+                            edgeRight = it.edgeRight,
+                            edgeBandingConfigured = it.edgeBandingConfigured
                         )
                     } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), grainDirection = "NONE") }
                     val updatedProject = active.copy(parts = imported, updatedAtEpochMs = System.currentTimeMillis())
@@ -352,7 +363,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             grainDirection = it.grainDirection,
             enabled = it.enabled,
             label = it.label,
-            bandingType = commonEdgeBandingValue(it).orEmpty()
+            bandingType = commonEdgeBandingValue(it).orEmpty(),
+            edgeTop = it.edgeTop,
+            edgeLeft = it.edgeLeft,
+            edgeBottom = it.edgeBottom,
+            edgeRight = it.edgeRight,
+            edgeBandingConfigured = it.edgeBandingConfigured
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong(), grainDirection = "NONE") }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
@@ -766,10 +782,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         saved?.material ?: row.material,
                                         saved?.thicknessMm?.toString() ?: row.thickness,
                                         saved?.grainDirection ?: row.grainDirection,
-                                        if (row.bandingEdited) row.bandingType else saved?.edgeTop.orEmpty(),
-                                        if (row.bandingEdited) row.bandingType else saved?.edgeLeft.orEmpty(),
-                                        if (row.bandingEdited) row.bandingType else saved?.edgeBottom.orEmpty(),
-                                        if (row.bandingEdited) row.bandingType else saved?.edgeRight.orEmpty(),
+                                        row.edgeTop,
+                                        row.edgeLeft,
+                                        row.edgeBottom,
+                                        row.edgeRight,
                                         row.enabled.toString()
                                     )
                                 }
@@ -790,7 +806,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         // All primary entry fields stay within the phone width; optional material
                         // information shares the available space instead of forcing horizontal scroll.
-                        val actionWidth = if (considerGrainDirection) 54.dp else 32.dp
+                        val actionWidth = 54.dp
                         val materialWeight = if (considerMaterials) 0.62f else 0f
                         val dividerModifier = Modifier.width(1.dp).fillMaxHeight().background(LineGray)
 
