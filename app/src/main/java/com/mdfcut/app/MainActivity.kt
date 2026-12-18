@@ -130,6 +130,114 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
+    var csvContentToExport by remember { mutableStateOf("") }
+    var csvImportTarget by remember { mutableStateOf("parts") }
+    val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(csvContentToExport.toByteArray(Charsets.UTF_8)) }
+                ?: throw IllegalStateException("امکان نوشتن فایل CSV وجود ندارد.")
+            error = "فایل CSV ذخیره شد."
+        }.onFailure { error = it.message ?: "خطا در ذخیره CSV" }
+    }
+    val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val source = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: throw IllegalStateException("امکان خواندن فایل CSV وجود ندارد.")
+            val rows = CsvExchange.decode(source)
+            require(rows.size > 1) { "فایل CSV داده‌ای برای ورود ندارد." }
+            val headers = rows.first().map { it.trim().lowercase() }
+            fun cell(values: List<String>, vararg names: String): String {
+                val index = headers.indexOfFirst { header -> names.any { it == header } }
+                return values.getOrNull(index)?.trim().orEmpty()
+            }
+            fun isEnabled(values: List<String>): Boolean = when (cell(values, "enabled", "active", "فعال").lowercase()) {
+                "false", "0", "no", "disabled", "غیرفعال" -> false
+                else -> true
+            }
+            when (csvImportTarget) {
+                "parts" -> {
+                    val imported = rows.drop(1).mapIndexedNotNull { index, values ->
+                        val length = MeasurementUnits.toMillimetres(cell(values, "length", "height", "طول"), unitSystem, fractionDenominator)
+                        val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
+                        val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
+                        if (length == null || width == null || quantity == null || length <= 0 || width <= 0 || quantity <= 0) {
+                            null
+                        } else {
+                            val top = cell(values, "edgetop", "top")
+                            val left = cell(values, "edgeleft", "left")
+                            val bottom = cell(values, "edgebottom", "bottom")
+                            val right = cell(values, "edgeright", "right")
+                            val grain = cell(values, "graindirection", "grain", "orientation", "جهت رگه")
+                                .uppercase().ifBlank { "NONE" }
+                            val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
+                            Part(
+                                id = System.currentTimeMillis() + index,
+                                name = cell(values, "label", "name", "کد", "برچسب").ifBlank { "قطعه \${index + 1}" },
+                                width = width,
+                                height = length,
+                                quantity = quantity,
+                                label = cell(values, "label", "name", "کد", "برچسب"),
+                                material = cell(values, "material", "جنس").ifBlank { selectedMaterial },
+                                grainDirection = grain,
+                                edgeTop = top,
+                                edgeLeft = left,
+                                edgeBottom = bottom,
+                                edgeRight = right,
+                                edgeBandingConfigured = listOf(top, left, bottom, right).any { it.isNotBlank() },
+                                thicknessMm = thickness,
+                                enabled = isEnabled(values)
+                            )
+                        }
+                    }
+                    require(imported.isNotEmpty()) { "هیچ ردیف معتبر قطعه‌ای در CSV پیدا نشد." }
+                    parts = imported
+                    partRows = imported.map {
+                        TableRowDraft(
+                            id = it.id,
+                            length = MeasurementUnits.fromMillimetres(it.height, unitSystem, decimalPlaces, fractionDenominator),
+                            width = MeasurementUnits.fromMillimetres(it.width, unitSystem, decimalPlaces, fractionDenominator),
+                            quantity = it.quantity.toString(),
+                            material = it.material,
+                            thickness = it.thicknessMm.toString(),
+                            grainDirection = it.grainDirection,
+                            enabled = it.enabled
+                        )
+                    } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                    save(imported)
+                    result = null
+                }
+                "stock" -> {
+                    var added = 0
+                    rows.drop(1).forEach { values ->
+                        val length = MeasurementUnits.toMillimetres(cell(values, "length", "height", "طول"), unitSystem, fractionDenominator)
+                        val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
+                        val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
+                        val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
+                        if (length != null && width != null && quantity != null && length > 0 && width > 0 && quantity > 0) {
+                            repeat(quantity.coerceAtMost(1000)) {
+                                store.saveOffcut(
+                                    StoredOffcut(
+                                        widthMm = width,
+                                        heightMm = length,
+                                        material = cell(values, "material", "جنس").ifBlank { active.material },
+                                        thicknessMm = thickness,
+                                        grainDirection = cell(values, "graindirection", "grain", "orientation").uppercase().ifBlank { "UNKNOWN" },
+                                        sourceProjectId = activeId,
+                                        enabled = isEnabled(values)
+                                    )
+                                )
+                                added++
+                            }
+                        }
+                    }
+                    require(added > 0) { "هیچ ردیف معتبر ورقی در CSV پیدا نشد." }
+                    offcuts = store.loadOffcuts()
+                    result = null
+                }
+            }
+            error = if (csvImportTarget == "parts") "ورود قطعات از CSV با موفقیت انجام شد." else "ورود موجودی از CSV با موفقیت انجام شد."
+        }.onFailure { error = it.message ?: "فایل CSV معتبر نیست." }
+    }
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) }
