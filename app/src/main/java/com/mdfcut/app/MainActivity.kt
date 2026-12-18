@@ -114,6 +114,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showSettingsDialog by remember { mutableStateOf(false) }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
+    var editingOffcutId by remember { mutableStateOf<String?>(null) }
     var showNewProject by remember { mutableStateOf(false) }
     var showRenameProject by remember { mutableStateOf(false) }
     var showDeleteProjectConfirm by remember { mutableStateOf(false) }
@@ -418,7 +419,18 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.75f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TextButton(onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null }, modifier = Modifier.width(62.dp), contentPadding = PaddingValues(0.dp)) { Text("✖", color = Red, fontSize = 17.sp) }
+                            Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text("✖", color = Red, fontSize = 17.sp) }
+                                TextButton(
+                                    onClick = { editingOffcutId = item.id },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
+                            }
                         }
                         Text(
                             "${item.material} · ${item.thicknessMm} mm · ${when (item.grainDirection) { "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain"); "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain"); else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown") }}",
@@ -704,6 +716,32 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             onSave = { updated ->
                 stockRows = stockRows.toMutableList().also { it[rowIndex] = updated }
                 editingStockRowIndex = null
+            }
+        )
+    }
+
+    val editingOffcut = editingOffcutId?.let { id -> offcuts.firstOrNull { it.id == id } }
+    if (editingOffcut != null) {
+        StockDetailsDialog(
+            row = TableRowDraft(
+                id = Long.MIN_VALUE,
+                material = editingOffcut.material,
+                thickness = editingOffcut.thicknessMm.toString(),
+                grainDirection = editingOffcut.grainDirection
+            ),
+            languageCode = languageCode,
+            onDismiss = { editingOffcutId = null },
+            onSave = { updated ->
+                store.saveOffcut(
+                    editingOffcut.copy(
+                        material = updated.material,
+                        thicknessMm = updated.thickness.toInt(),
+                        grainDirection = updated.grainDirection
+                    )
+                )
+                offcuts = store.loadOffcuts()
+                editingOffcutId = null
+                result = null
             }
         )
     }
