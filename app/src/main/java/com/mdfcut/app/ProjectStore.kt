@@ -48,7 +48,8 @@ data class StoredOffcut(
     val grainDirection: String = "UNKNOWN",
     val sourceProjectId: String? = null,
     val createdAtEpochMs: Long = System.currentTimeMillis(),
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val label: String = ""
 ) {
     init {
         require(widthMm > 0 && heightMm > 0) { "ابعاد تکه باقی‌مانده باید مثبت باشند." }
@@ -280,6 +281,7 @@ class LocalProjectStore(context: Context) {
         put("sourceProjectId", offcut.sourceProjectId)
         put("createdAtEpochMs", offcut.createdAtEpochMs)
         put("enabled", offcut.enabled)
+        put("label", offcut.label)
     }
 
     private fun decodeOffcut(value: JSONObject) = StoredOffcut(
@@ -291,7 +293,8 @@ class LocalProjectStore(context: Context) {
         grainDirection = value.optString("grainDirection", "UNKNOWN"),
         sourceProjectId = value.optString("sourceProjectId").takeIf { it.isNotBlank() && it != "null" },
         createdAtEpochMs = value.optLong("createdAtEpochMs", 0L),
-        enabled = value.optBoolean("enabled", true)
+        enabled = value.optBoolean("enabled", true),
+        label = value.optString("label", "")
     )
 
     private companion object {
