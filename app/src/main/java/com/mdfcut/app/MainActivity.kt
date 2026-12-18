@@ -1382,16 +1382,17 @@ private fun SheetPreview(
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
     var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
-    var coloredPanels by remember(sheet.index) { mutableStateOf(true) }
+    var paletteIndex by remember(sheet.index) { mutableIntStateOf(0) }
     var dimensionsVisible by remember(sheet.index) { mutableStateOf(true) }
     var cutOrderVisible by remember(sheet.index) { mutableStateOf(false) }
     var rotated90 by remember(sheet.index) { mutableStateOf(false) }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
 
-    val palette = listOf(
-        Color(0xFFF8F8FF), Color(0xFFFFF8F8), Color(0xFFF8FFF8),
-        Color(0xFFF8FFFF), Color(0xFFFFFFF0), Color(0xFFFFF8FF)
+    val palettes = listOf(
+        listOf(Color(0xFFE9E1EB), Color(0xFFDDE8F0), Color(0xFFE8E8E8), Color(0xFFE2E9E0), Color(0xFFF0E5D8)),
+        listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5)),
+        listOf(Color(0xFFE8D7C3), Color(0xFFD7E4D5), Color(0xFFD9DFEA), Color(0xFFF0D8D8), Color(0xFFE5E0D2))
     )
     val baseTextSize = 12.sp
     val resetEnabled = zoom != 1f || labelScale != 1f || panX != 0f || panY != 0f
@@ -1431,8 +1432,8 @@ private fun SheetPreview(
                 IconButton(onClick = { labelScale = (labelScale - 0.2f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { coloredPanels = !coloredPanels }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Palette, contentDescription = "رنگی‌کردن قطعات", tint = if (coloredPanels) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Green, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
@@ -1511,7 +1512,7 @@ private fun SheetPreview(
 
                 sheet.placements.forEachIndexed { index, part ->
                     val (origin, rectSize) = mappedRect(part.x, part.y, part.width, part.height)
-                    val fill = if (coloredPanels) palette[index % palette.size] else Color.White
+                    val fill = palettes[paletteIndex][index % palettes[paletteIndex].size]
                     drawRect(fill, origin, rectSize)
                     drawRect(Color(0xFF455A64), origin, rectSize, style = Stroke(1f))
 
