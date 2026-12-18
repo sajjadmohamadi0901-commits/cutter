@@ -5,6 +5,8 @@ import android.graphics.Typeface
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,6 +107,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) }
+                ?: error("امکان نوشتن فایل پشتیبان وجود ندارد.")
+        }.onFailure { error = it.message ?: "خطا در تهیه پشتیبان" }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: error("امکان خواندن فایل پشتیبان وجود ندارد.")
+            store.importBackup(json)
+            projects = store.loadProjects()
+            activeId = projects.first().id
+            offcuts = store.loadOffcuts()
+            result = null
+            error = "بازیابی پشتیبان با موفقیت انجام شد."
+        }.onFailure { error = it.message ?: "فایل پشتیبان معتبر نیست." }
+    }
     var offW by remember { mutableStateOf("") }
     var offH by remember { mutableStateOf("") }
     var offT by remember { mutableStateOf("16") }
@@ -214,6 +234,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }
                                 HorizontalDivider()
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "پروژه جدید", "New project")) }, onClick = { showProjects = false; newName = ""; showNewProject = true })
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "تهیه نسخه پشتیبان", "Export backup")) },
+                                    onClick = { showProjects = false; backupExportLauncher.launch("MDFCut-backup.json") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "بازیابی نسخه پشتیبان", "Restore backup")) },
+                                    onClick = { showProjects = false; backupImportLauncher.launch(arrayOf("application/json", "text/json")) }
+                                )
                             }
                         }
                         IconButton(onClick = { showSettingsDialog = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
