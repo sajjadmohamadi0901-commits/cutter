@@ -62,6 +62,51 @@ data class StoredOffcut(
  */
 class LocalProjectStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("mdfcut_data_v1", Context.MODE_PRIVATE)
+    private val safetyPreferences = context.applicationContext.getSharedPreferences("mdfcut_safety_backup_v1", Context.MODE_PRIVATE)
+
+    init {
+        // Preserve the data already on the phone before this app version starts editing it.
+        // The safety copy lives in a separate preferences file and is never overwritten by reads.
+        if (safetyPreferences.getString(KEY_PROJECTS, null) == null) {
+            snapshotCurrentState()
+        }
+    }
+
+    private fun snapshotCurrentState() {
+        safetyPreferences.edit()
+            .putString(KEY_PROJECTS, preferences.getString(KEY_PROJECTS, "[]") ?: "[]")
+            .putString(KEY_OFFCUTS, preferences.getString(KEY_OFFCUTS, "[]") ?: "[]")
+            .putLong(KEY_SNAPSHOT_TIME, System.currentTimeMillis())
+            .commit()
+    }
+
+    /** Export the last locally preserved state, before the most recent write. */
+    fun exportSafetyBackup(): String {
+        val projects = safetyPreferences.getString(KEY_PROJECTS, "[]") ?: "[]"
+        val offcuts = safetyPreferences.getString(KEY_OFFCUTS, "[]") ?: "[]"
+        return JSONObject().apply {
+            put("format", "MDFCutBackup")
+            put("formatVersion", 1)
+            put("createdAtEpochMs", safetyPreferences.getLong(KEY_SNAPSHOT_TIME, 0L))
+            put("projects", JSONArray(projects))
+            put("offcuts", JSONArray(offcuts))
+            put("safetySnapshot", true)
+        }.toString(2)
+    }
+
+    /** Restore the safety snapshot without deleting it. */
+    fun restoreSafetyBackup(): Int {
+        val projectArray = JSONArray(safetyPreferences.getString(KEY_PROJECTS, "[]") ?: "[]")
+        val offcutArray = JSONArray(safetyPreferences.getString(KEY_OFFCUTS, "[]") ?: "[]")
+        val restoredProjects = (0 until projectArray.length()).map { decodeProject(projectArray.getJSONObject(it)) }
+        val restoredOffcuts = (0 until offcutArray.length()).map { decodeOffcut(offcutArray.getJSONObject(it)) }
+        require(restoredProjects.isNotEmpty()) { "نسخه پشتیبان خودکار پروژه‌ای ندارد." }
+        preferences.edit()
+            .putString(KEY_PROJECTS, JSONArray().apply { restoredProjects.forEach { put(encodeProject(it)) } }.toString())
+            .putString(KEY_OFFCUTS, JSONArray().apply { restoredOffcuts.forEach { put(encodeOffcut(it)) } }.toString())
+            .commit()
+        return restoredProjects.size
+    }
 
     fun loadProjects(): List<MdfProject> = runCatching {
         val array = JSONArray(preferences.getString(KEY_PROJECTS, "[]") ?: "[]")
@@ -71,6 +116,7 @@ class LocalProjectStore(context: Context) {
 
     fun saveProject(project: MdfProject) {
         require(project.name.isNotBlank()) { "نام پروژه نمی‌تواند خالی باشد." }
+        snapshotCurrentState()
         require(project.stockWidthMm > 0 && project.stockHeightMm > 0 && project.kerfMm >= 0)
         val projects = loadProjects().filterNot { it.id == project.id } + project.copy(updatedAtEpochMs = System.currentTimeMillis())
         preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).apply()
@@ -78,6 +124,7 @@ class LocalProjectStore(context: Context) {
 
     fun deleteProject(projectId: String) {
         val projects = loadProjects().filterNot { it.id == projectId }
+        snapshotCurrentState()
         preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).apply()
     }
 
@@ -89,11 +136,13 @@ class LocalProjectStore(context: Context) {
 
     fun saveOffcut(offcut: StoredOffcut) {
         val items = loadOffcuts().filterNot { it.id == offcut.id } + offcut
+        snapshotCurrentState()
         preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).apply()
     }
 
     fun deleteOffcut(offcutId: String) {
         val items = loadOffcuts().filterNot { it.id == offcutId }
+        snapshotCurrentState()
         preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).apply()
     }
 
@@ -107,6 +156,7 @@ class LocalProjectStore(context: Context) {
 
     fun importBackup(json: String): Int {
         val root = JSONObject(json)
+        snapshotCurrentState()
         require(root.optString("format") == "MDFCutBackup") { "فایل انتخاب‌شده پشتیبان MDFCut نیست." }
         require(root.optInt("formatVersion", 0) in 1..1) { "نسخه فایل پشتیبان پشتیبانی نمی‌شود." }
         val projectArray = root.optJSONArray("projects") ?: JSONArray()
@@ -241,5 +291,6 @@ class LocalProjectStore(context: Context) {
     private companion object {
         const val KEY_PROJECTS = "projects_json"
         const val KEY_OFFCUTS = "offcuts_json"
+        const val KEY_SNAPSHOT_TIME = "snapshot_created_at"
     }
 }
