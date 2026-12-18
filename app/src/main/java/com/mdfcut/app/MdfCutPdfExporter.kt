@@ -78,7 +78,13 @@ object MdfCutPdfExporter {
             document.finishPage(summary)
 
             result.sheets.forEach { sheet ->
-                val cutsPerPage = sheet.cutSteps.chunked(30).ifEmpty { listOf(emptyList()) }
+                val cutsPerPage = if (sheet.cutSteps.isEmpty()) {
+                    listOf(emptyList())
+                } else if (sheet.cutSteps.size <= 18) {
+                    listOf(sheet.cutSteps)
+                } else {
+                    listOf(sheet.cutSteps.take(18)) + sheet.cutSteps.drop(18).chunked(35)
+                }
                 cutsPerPage.forEachIndexed { cutPage, cutChunk ->
                     val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
                     drawHeader(page.canvas, "نقشه ورق ${sheet.index}", projectName)
