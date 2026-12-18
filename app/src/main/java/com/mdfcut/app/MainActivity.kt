@@ -206,7 +206,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             material = it.material,
                             thickness = it.thicknessMm.toString(),
                             grainDirection = it.grainDirection,
-                            enabled = it.enabled
+                            enabled = it.enabled,
+                            label = it.label
                         )
                     } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
                     val updatedProject = active.copy(parts = imported, updatedAtEpochMs = System.currentTimeMillis())
@@ -834,12 +835,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        Text(
-                            "${item.material} · ${item.thicknessMm} mm · ${when (item.grainDirection) { "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain"); "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain"); else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown") }}",
-                            Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 10.dp, bottom = 5.dp),
-                            fontSize = 11.sp,
-                            color = Color.Gray
-                        )
+                        if (considerMaterials || considerGrainDirection) {
+                            Text(
+                                listOfNotNull(
+                                    if (considerMaterials) item.material else null,
+                                    if (considerGrainDirection) when (item.grainDirection) {
+                                        "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain")
+                                        "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
+                                        else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown")
+                                    } else null
+                                ).joinToString(" · "),
+                                Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 10.dp, bottom = 5.dp),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
                         HorizontalDivider(color = LineGray)
                     }
                     stockRows.forEachIndexed { index, row ->
@@ -906,12 +916,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        Text(
-                            "${row.material} · ${row.thickness} mm · $stockGrainLabel",
-                            Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
-                            fontSize = 10.sp,
-                            color = Color.Gray
-                        )
+                        if (considerMaterials || considerGrainDirection) {
+                            Text(
+                                listOfNotNull(
+                                    if (considerMaterials) row.material else null,
+                                    if (considerGrainDirection) stockGrainLabel else null
+                                ).joinToString(" · "),
+                                Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
+                                fontSize = 10.sp,
+                                color = Color.Gray
+                            )
+                        }
                     }
                     Text(uiText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
