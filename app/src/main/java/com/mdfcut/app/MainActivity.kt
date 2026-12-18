@@ -158,12 +158,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         fractionDenominatorValue: Int = fractionDenominator,
         optimizationPriorityValue: Int = optimizationPriority,
         cutOrientationPreferenceValue: Int = cutOrientationPreference,
-        minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: active.minimumTrimDimensionMm,
+        minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue) ?: active.minimumTrimDimensionMm,
         stackEqualLayoutsValue: Int = stackEqualLayouts,
-        edgeTrimTopValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: active.edgeTrimTopMm,
-        edgeTrimRightValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: active.edgeTrimRightMm,
-        edgeTrimBottomValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: active.edgeTrimBottomMm,
-        edgeTrimLeftValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: active.edgeTrimLeftMm
+        edgeTrimTopValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimTopMm,
+        edgeTrimRightValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimRightMm,
+        edgeTrimBottomValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimBottomMm,
+        edgeTrimLeftValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystemValue, fractionDenominatorValue) ?: active.edgeTrimLeftMm
     ) {
         val updated = active.copy(
             kerfMm = MeasurementUnits.parseKerfToMillimetres(kerfValue, unitSystemValue, fractionDenominatorValue) ?: active.kerfMm,
@@ -295,10 +295,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(62.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
-                                    val w = row.length.toIntOrNull(); val h = row.width.toIntOrNull(); val q = row.quantity.toIntOrNull()
+                                    val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                                    val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                                    val q = row.quantity.toIntOrNull()
                                     if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
                                     else {
-                                        val updated = parts.filterNot { it.id == row.id } + Part(if (row.id > 0) row.id else System.currentTimeMillis(), "قطعه ${parts.size+1}", w, h, q, true)
+                                        val id = if (row.id > 0) row.id else System.currentTimeMillis()
+                                        val updated = parts.filterNot { it.id == row.id } + Part(id, "قطعه ${parts.size+1}", w, h, q, true, material = selectedMaterial, grainDirection = if (considerGrainDirection) grainOrientation else "NONE")
                                         parts = updated; save(updated); partRows = partRows.toMutableList().also { it[index] = row.copy(id = updated.last().id) }; result = null; error = ""
                                     }
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✓", color = Green, fontSize = 20.sp) }
@@ -327,9 +330,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     offcuts.forEach { item ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFE0E5E8)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.heightMm.toString(), Modifier.weight(1f), fontSize = 14.sp)
+                            Text(MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(item.widthMm.toString(), Modifier.weight(1f), fontSize = 14.sp)
+                            Text(MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.75f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -346,7 +349,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TextButton(onClick = {
-                                val w = row.length.toIntOrNull(); val h = row.width.toIntOrNull(); val q = row.quantity.toIntOrNull()
+                                val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                                val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                                val q = row.quantity.toIntOrNull()
                                 if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "ابعاد و تعداد تکه موجودی را کامل وارد کنید."
                                 else {
                                     repeat(q) { store.saveOffcut(StoredOffcut(widthMm = h, heightMm = w, material = selectedMaterial, thicknessMm = 16, grainDirection = grainOrientation, sourceProjectId = activeId)) }
