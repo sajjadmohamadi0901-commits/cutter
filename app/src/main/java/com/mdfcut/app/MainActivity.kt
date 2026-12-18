@@ -705,7 +705,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         HorizontalDivider(color = LineGray)
                     }
-                    TextButton(onClick = { partRows = partRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف") }
                     Text(uiText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
@@ -871,36 +870,39 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
-                                    val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
-                                    val q = row.quantity.toIntOrNull()
-                                    val thickness = row.thickness.toIntOrNull()
-                                    if (w == null || h == null || q == null || thickness == null || w <= 0 || h <= 0 || q <= 0 || thickness <= 0 || row.material.isBlank()) {
-                                        error = "ابعاد، تعداد، جنس و ضخامت موجودی را کامل و درست وارد کنید."
-                                    } else {
-                                        repeat(q) {
-                                            store.saveOffcut(
-                                                StoredOffcut(
-                                                    widthMm = h, heightMm = w, material = row.material,
-                                                    thicknessMm = thickness, grainDirection = row.grainDirection,
-                                                    sourceProjectId = activeId,
-                                                    label = row.label
-                                                )
-                                            )
-                                        }
-                                        offcuts = store.loadOffcuts()
-                                        stockRows = stockRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index, material = active.material) }
-                                        result = null
-                                        error = ""
-                                    }
-                                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✓", color = Green, fontSize = 21.sp) }
+                            Row(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (considerGrainDirection) {
+                                    TextButton(
+                                        onClick = {
+                                            val nextGrain = when (row.grainDirection) {
+                                                "UNKNOWN", "NONE" -> "HORIZONTAL"
+                                                "HORIZONTAL" -> "VERTICAL"
+                                                else -> "UNKNOWN"
+                                            }
+                                            stockRows = stockRows.toMutableList().also { it[index] = row.copy(grainDirection = nextGrain) }
+                                        },
+                                        modifier = Modifier.width(24.dp),
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
+                                }
                                 TextButton(
-                                    onClick = { editingStockRowIndex = index },
+                                    onClick = {
+                                        stockRows = stockRows.toMutableList().also { it[index] = row.copy(enabled = !row.enabled) }
+                                        result = null
+                                    },
                                     contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
+                                ) { Text(if (row.enabled) "✓" else "□", color = Green, fontSize = 20.sp) }
+                                TextButton(
+                                    onClick = {
+                                        stockRows = stockRows.toMutableList().also {
+                                            it[index] = TableRowDraft(-System.currentTimeMillis() - index, material = active.material)
+                                        }
+                                        result = null
+                                    },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("✖", color = Red, fontSize = 18.sp) }
                             }
                         }
                         }
@@ -911,7 +913,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             color = Color.Gray
                         )
                     }
-                    TextButton(onClick = { stockRows = stockRows + TableRowDraft(-System.currentTimeMillis(), material = active.material) }, modifier = Modifier.align(Alignment.End)) { Text("+ " + uiText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }
                     Text(uiText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
