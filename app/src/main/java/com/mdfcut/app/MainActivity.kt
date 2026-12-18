@@ -433,10 +433,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
                         if (bandingEnabled) SummaryBox("نوار PVC", String.format("%.2f m", bandingLengthMeters(parts, bandingDirection)), Modifier.weight(1f))
                     }
-                    output.sheets.forEach { sheet ->
+                    displaySheetGroups(output.sheets, stackEqualLayouts).forEach { group ->
+                        val sheet = group.sheet
                         Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(uiText(languageCode, "ورق", "Sheet") + " ${sheet.index} · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}", fontWeight = FontWeight.Bold)
+                                Text(
+                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" +
+                                        if (group.count > 1) "  × ${group.count}" else "" +
+                                        " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
+                                    fontWeight = FontWeight.Bold
+                                )
                                 SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp), showPanelLabels)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
@@ -562,6 +568,24 @@ private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Bo
         Text(label, Modifier.weight(1f), fontSize = 14.sp)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
+}
+
+internal data class SheetDisplayGroup(val sheet: SheetResult, val count: Int)
+
+internal fun displaySheetGroups(sheets: List<SheetResult>, mode: Int): List<SheetDisplayGroup> {
+    if (sheets.isEmpty() || mode == 2) return sheets.map { SheetDisplayGroup(it, 1) }
+    fun signature(sheet: SheetResult): String {
+        val placements = sheet.placements.sortedWith(compareBy<Placement> { it.y }.thenBy { it.x })
+            .joinToString(";") { p ->
+                "${p.part.name}:${p.part.width}x${p.part.height}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
+            }
+        val cuts = sheet.cutSteps.joinToString(";") { "${it.axis}:${it.x1Mm},${it.y1Mm},${it.x2Mm},${it.y2Mm}" }
+        return "${sheet.sheetWidth}x${sheet.sheetHeight}|$placements|$cuts"
+    }
+    val grouped = sheets.groupBy(::signature)
+    val shouldStack = mode == 1 || (mode == 0 && sheets.size > 5 && grouped.values.any { it.size > 2 })
+    if (!shouldStack) return sheets.map { SheetDisplayGroup(it, 1) }
+    return grouped.values.map { group -> SheetDisplayGroup(group.first(), group.size) }
 }
 
 internal fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
