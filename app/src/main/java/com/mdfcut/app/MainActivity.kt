@@ -1108,23 +1108,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.65f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (considerGrainDirection) {
-                                    TextButton(
-                                        onClick = {
-                                            val nextGrain = when (item.grainDirection) {
-                                                "UNKNOWN", "NONE" -> "HORIZONTAL"
-                                                "HORIZONTAL" -> "VERTICAL"
-                                                else -> "UNKNOWN"
-                                            }
-                                            store.saveOffcut(item.copy(grainDirection = nextGrain))
-                                            offcuts = store.loadOffcuts()
-                                            result = null
-                                        },
-                                        modifier = Modifier.width(24.dp),
-                                        contentPadding = PaddingValues(0.dp)
-                                    ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
-                                }
+                            Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        val nextGrain = nextStockGrainDirection(item.grainDirection)
+                                        store.saveOffcut(item.copy(grainDirection = nextGrain))
+                                        offcuts = store.loadOffcuts()
+                                        if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
+                                            considerGrainDirection = true
+                                            save(considerGrainDirectionValue = true)
+                                        }
+                                        result = null
+                                    },
+                                    modifier = Modifier.width(24.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
                                 TextButton(
                                     onClick = {
                                         store.saveOffcut(item.copy(enabled = !item.enabled))
@@ -1147,12 +1145,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        if (considerMaterials || considerGrainDirection || considerThickness) {
+                        if (considerMaterials || considerThickness || item.grainDirection != "UNKNOWN") {
                             Text(
                                 listOfNotNull(
                                     if (considerMaterials) item.material else null,
                                     if (considerThickness) "${item.thicknessMm} mm" else null,
-                                    if (considerGrainDirection) when (item.grainDirection) {
+                                    if (item.grainDirection != "UNKNOWN") when (item.grainDirection) {
                                         "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
                                         "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
                                         else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
