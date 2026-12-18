@@ -834,20 +834,27 @@ private fun uiText(languageCode: String, fa: String, en: String): String =
 
 @Composable
 private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
-    Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-        BasicTextField(
-            value = value,
-            onValueChange = { next -> if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Start, color = Color(0xFF222222)),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.Center) {
-                    if (value.isEmpty()) Text(hint, fontSize = 11.sp, color = Color.Gray)
-                    inner()
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+            BasicTextField(
+                value = value,
+                onValueChange = { next -> if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 14.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    color = Color(0xFF222222)
+                ),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(hint, fontSize = 11.sp, color = Color.Gray)
+                        inner()
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 }
 
