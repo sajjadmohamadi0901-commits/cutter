@@ -4,6 +4,17 @@ plugins {
  id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseKeystorePath = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+val releaseSigningConfigured = listOf(
+ releaseKeystorePath,
+ releaseStorePassword,
+ releaseKeyAlias,
+ releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
  namespace = "com.mdfcut.app"
  compileSdk = 35
@@ -14,6 +25,24 @@ android {
   versionCode = 6
   versionName = "0.6.0"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+ }
+ signingConfigs {
+  create("release") {
+   if (releaseSigningConfigured) {
+    storeFile = file(requireNotNull(releaseKeystorePath))
+    storePassword = requireNotNull(releaseStorePassword)
+    keyAlias = requireNotNull(releaseKeyAlias)
+    keyPassword = requireNotNull(releaseKeyPassword)
+   }
+  }
+ }
+ buildTypes {
+  getByName("release") {
+   isMinifyEnabled = false
+   if (releaseSigningConfigured) {
+    signingConfig = signingConfigs.getByName("release")
+   }
+  }
  }
  compileOptions {
   sourceCompatibility = JavaVersion.VERSION_17
