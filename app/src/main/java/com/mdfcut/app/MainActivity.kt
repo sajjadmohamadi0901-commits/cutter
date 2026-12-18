@@ -1037,7 +1037,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(text = { Text(appText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
                                     store.deleteAllOffcuts()
                                     offcuts = store.loadOffcuts()
-                                    stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
+                                    stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                     result = null
                                     showInventoryMenu = false
                                 })
