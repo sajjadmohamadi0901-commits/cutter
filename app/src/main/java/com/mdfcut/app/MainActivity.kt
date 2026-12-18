@@ -925,6 +925,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator)
                                     )
                                 )
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            MdfCutPdfExporter.shareSheetImage(
+                                                context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator
+                                            )
+                                        }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(uiText(languageCode, "خروجی تصویر ورق", "Export sheet image")) }
                                 SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels, unitSystem, decimalPlaces, fractionDenominator)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
@@ -935,7 +945,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     val start = if (cut.axis == CutAxis.VERTICAL) cut.y1Mm else cut.x1Mm
                                     val end = if (cut.axis == CutAxis.VERTICAL) cut.y2Mm else cut.x2Mm
                                     Text(
-                                        "${cut.number}. $axisLabel · ${MeasurementUnits.fromMillimetres(start, unitSystem, decimalPlaces, fractionDenominator)} → ${MeasurementUnits.fromMillimetres(end, unitSystem, decimalPlaces, fractionDenominator)}",
+                                        "${cut.number}. $axisLabel · ${MeasurementUnits.fromMillimetres(start, unitSystem, decimalPlaces, fractionDenominator)} → ${MeasurementUnits.fromMillimetres(end, unitSystem, decimalPlaces, fractionDenominator)} · ${cut.partName}",
                                         fontSize = 11.sp
                                     )
                                 }
