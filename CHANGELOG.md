@@ -21,3 +21,15 @@
 
 ## 0.1.0 — MDFCut initial Android MVP
 - Added Persian offline-first Android interface and guillotine cutting engine.
+
+## 0.5.0 — Workshop-ready exports, backup and optimizer improvements
+- Added printable PDF cutting reports with sheet diagrams, cut sequences, offcut summaries and banding totals.
+- Added printable part-label PDF sheets.
+- Added complete JSON backup and restore for projects and reusable inventory.
+- Added project rename and delete controls.
+- Added saving generated reusable offcuts back into inventory with material, grain and thickness metadata.
+- Improved cutting optimizer by testing multiple deterministic part orderings and comparing candidates by selected optimization priority.
+- Corrected waste reporting so reusable offcuts are not counted as unrecoverable waste.
+- Corrected length/width entry mapping and added one-time migration for existing 0.4.0 project data.
+- Preserved stable part IDs across repeated placements and fixed stock selection to maximize fitted parts before tie-breaking by waste or cut count.
+- Added regression tests for inventory selection, duplicate-looking part rows and reusable offcut accounting.
