@@ -497,7 +497,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Text("${uiText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
                     Box {
                         TextButton(onClick = { showPartsMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                            Text("⋮", fontSize = 23.sp, color = Color(0xFF455A64))
+                            Icon(Icons.Default.Menu, contentDescription = uiText(languageCode, "منوی جدول", "Grid menu"), tint = Color(0xFF455A64))
                         }
                         DropdownMenu(expanded = showPartsMenu, onDismissRequest = { showPartsMenu = false }) {
                             DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف", "Add row")) }, onClick = {
@@ -838,7 +838,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
                         SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
                         SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
-                        SettingsToggle(uiText(languageCode, "ضخامت قطعه و ورق را تطبیق بدهد", "Match part and stock thickness"), considerThickness) { considerThickness = it; save(considerThicknessValue = it) }
                         if (considerMaterials) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(uiText(languageCode, "جنس موردنظر", "Material"), Modifier.weight(1f), fontSize = 13.sp)
@@ -856,22 +855,22 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
-                            Text(uiText(languageCode, "جهت بانداژ", "Banding edges"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                FilterChip(selected = bandingDirection == "ALL_EDGES", onClick = { bandingDirection = "ALL_EDGES"; save(bandingDirectionValue = "ALL_EDGES") }, label = { Text(uiText(languageCode, "چهار لبه", "All four edges")) })
-                                FilterChip(selected = bandingDirection == "LONG_EDGES", onClick = { bandingDirection = "LONG_EDGES"; save(bandingDirectionValue = "LONG_EDGES") }, label = { Text(uiText(languageCode, "لبه‌های طولی", "Long edges")) })
-                                FilterChip(selected = bandingDirection == "SHORT_EDGES", onClick = { bandingDirection = "SHORT_EDGES"; save(bandingDirectionValue = "SHORT_EDGES") }, label = { Text(uiText(languageCode, "لبه‌های عرضی", "Short edges")) })
-                            }
+                            Text(
+                                uiText(languageCode, "نوع نوار لبه هر قطعه را از دکمه لبه در همان ردیف تعیین کنید.", "Choose the edge-banding type for each part from its row action."),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
                         }
-                        SettingsToggle(uiText(languageCode, "جهت رگه را در نظر بگیرد", "Consider grain direction"), considerGrainDirection) { considerGrainDirection = it; save(considerGrainDirectionValue = it) }
+                        SettingsToggle(uiText(languageCode, "جهت رگه را در نظر بگیرد", "Orientation matters"), considerGrainDirection) {
+                            considerGrainDirection = it
+                            save(considerGrainDirectionValue = it)
+                        }
                         if (considerGrainDirection) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(uiText(languageCode, "جهت رگه ورق", "Stock grain"), Modifier.weight(1f), fontSize = 13.sp)
-                                FilterChip(selected = grainOrientation == "HORIZONTAL", onClick = { grainOrientation = "HORIZONTAL"; save(grainOrientationValue = "HORIZONTAL") }, label = { Text(uiText(languageCode, "افقی ↔", "Horizontal ↔")) })
-                                Spacer(Modifier.width(5.dp))
-                                FilterChip(selected = grainOrientation == "VERTICAL", onClick = { grainOrientation = "VERTICAL"; save(grainOrientationValue = "VERTICAL") }, label = { Text(uiText(languageCode, "عمودی ↕", "Vertical ↕")) })
-                            }
-                            Text(uiText(languageCode, "با فعال‌بودن این گزینه، چرخش ۹۰ درجه قطعات غیرفعال می‌شود.", "When enabled, 90-degree rotation is disabled for grain-sensitive parts."), fontSize = 11.sp, color = Color.Gray)
+                            Text(
+                                uiText(languageCode, "جهت رگه هر قطعه و هر ورق را با دکمه جهت در همان ردیف تغییر دهید.", "Set the grain direction for each part and stock sheet from its row action."),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
                         }
                         Text(uiText(languageCode, "ابعاد ورق‌ها از جدول موجودی خوانده می‌شود. واحد اندازه‌ها میلی‌متر است.", "Stock dimensions are read from the inventory table; values use the selected unit."), fontSize = 11.sp, color = Color.Gray)
                     }
