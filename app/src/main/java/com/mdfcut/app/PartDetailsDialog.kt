@@ -47,7 +47,7 @@ fun PartDetailsDialog(
     val en = languageCode == "en"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (en) "Part details" else "مشخصات قطعه") },
+        title = { Text(appText(languageCode, "مشخصات قطعه", "Part details")) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
@@ -58,7 +58,7 @@ fun PartDetailsDialog(
                     value = label,
                     onValueChange = { label = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (en) "Panel label / code" else "برچسب یا کد قطعه") },
+                    label = { Text(appText(languageCode, "برچسب یا کد قطعه", "Panel label / code")) },
                     singleLine = true
                 )
 
@@ -72,7 +72,7 @@ fun PartDetailsDialog(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (en) "Panel thickness (mm)" else "ضخامت ورق قطعه (میلی‌متر)") },
+                        label = { Text(appText(languageCode, "ضخامت ورق قطعه (میلی‌متر)", "Panel thickness (mm)")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
@@ -82,24 +82,24 @@ fun PartDetailsDialog(
                 }
 
                 if (considerMaterials) {
-                    Text(if (en) "Material" else "جنس قطعه", style = MaterialTheme.typography.titleSmall)
+                    Text(appText(languageCode, "جنس قطعه", "Material"), style = MaterialTheme.typography.titleSmall)
                     ChoiceRow(
-                        label = if (en) "Material type" else "نوع متریال",
+                        label = appText(languageCode, "نوع متریال", "Material type"),
                         value = material,
                         options = listOf("MDF", "HDF", "نئوپان", "پلای‌وود", "PVC", "Other")
                     ) { material = it }
                 }
 
                 if (considerGrainDirection) {
-                    Text(if (en) "Grain direction" else "جهت رگه قطعه", style = MaterialTheme.typography.titleSmall)
+                    Text(appText(languageCode, "جهت رگه قطعه", "Grain direction"), style = MaterialTheme.typography.titleSmall)
                     ChoiceRow(
-                        label = if (en) "Direction" else "جهت",
+                        label = appText(languageCode, "جهت", "Direction"),
                         value = grain,
                         options = listOf("NONE", "HORIZONTAL", "VERTICAL"),
                         labels = listOf(
-                            if (en) "No grain" else "بدون رگه",
-                            if (en) "Horizontal" else "افقی",
-                            if (en) "Vertical" else "عمودی"
+                            appText(languageCode, "بدون رگه", "No grain"),
+                            appText(languageCode, "افقی", "Horizontal"),
+                            appText(languageCode, "عمودی", "Vertical")
                         )
                     ) { grain = it }
                 }
@@ -111,11 +111,11 @@ fun PartDetailsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (en) "Allow 90° rotation" else "اجازه چرخش ۹۰ درجه", fontSize = 13.sp)
+                        Text(appText(languageCode, "اجازه چرخش ۹۰ درجه", "Allow 90° rotation"), fontSize = 13.sp)
                         Text(
                             if (rotationLockedByGrain)
-                                if (en) "Locked while grain direction is active." else "به‌دلیل فعال بودن جهت رگه، چرخش قفل است."
-                            else if (en) "Allow this part to rotate during layout." else "اجازه بده قطعه هنگام چیدمان ۹۰ درجه بچرخد.",
+                                appText(languageCode, "به‌دلیل فعال بودن جهت رگه، چرخش قفل است.", "Locked while grain direction is active.")
+                            else appText(languageCode, "اجازه بده قطعه هنگام چیدمان ۹۰ درجه بچرخد.", "Allow this part to rotate during layout."),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -129,14 +129,13 @@ fun PartDetailsDialog(
 
                 if (bandingEnabled) {
                     HorizontalDivider()
-                    Text(if (en) "Edge banding by side" else "نوار لبه به تفکیک ضلع", style = MaterialTheme.typography.titleSmall)
-                    BandingEdgeChoice(if (en) "Top edge" else "لبه بالا", top, en) { top = it }
-                    BandingEdgeChoice(if (en) "Left edge" else "لبه چپ", left, en) { left = it }
-                    BandingEdgeChoice(if (en) "Bottom edge" else "لبه پایین", bottom, en) { bottom = it }
-                    BandingEdgeChoice(if (en) "Right edge" else "لبه راست", right, en) { right = it }
+                    Text(appText(languageCode, "نوار لبه به تفکیک ضلع", "Edge banding by side"), style = MaterialTheme.typography.titleSmall)
+                    BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top, languageCode) { top = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left, languageCode) { left = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom, languageCode) { bottom = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right, languageCode) { right = it }
                     Text(
-                        if (en) "Choose a banding type for each edge. Choose No band for edges that remain unbanded."
-                        else "برای هر ضلع نوع نوار را انتخاب کن؛ برای ضلع بدون نوار، گزینه «بدون نوار» را بزن.",
+                        appText(languageCode, "برای هر ضلع نوع نوار را انتخاب کن؛ برای ضلع بدون نوار، گزینه «بدون نوار» را بزن.", "Choose a banding type for each edge. Choose No band for edges that remain unbanded."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -147,7 +146,7 @@ fun PartDetailsDialog(
             TextButton(onClick = {
                 val parsedThickness = thickness.toIntOrNull()
                 if (considerThickness && (parsedThickness == null || parsedThickness !in 1..100)) {
-                    thicknessError = if (en) "Enter a thickness from 1 to 100 mm." else "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد."
+                    thicknessError = appText(languageCode, "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد.", "Enter a thickness from 1 to 100 mm.")
                 } else {
                     onSave(part.copy(
                         label = label.trim(),
@@ -162,21 +161,21 @@ fun PartDetailsDialog(
                         thicknessMm = if (considerThickness) parsedThickness!! else part.thicknessMm
                     ))
                 }
-            }) { Text(if (en) "Save" else "ذخیره") }
+            }) { Text(appText(languageCode, "ذخیره", "Save")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(if (en) "Cancel" else "انصراف") }
+            TextButton(onClick = onDismiss) { Text(appText(languageCode, "انصراف", "Cancel")) }
         }
     )
 }
 
 @Composable
-private fun BandingEdgeChoice(label: String, value: String, english: Boolean, onChange: (String) -> Unit) {
+private fun BandingEdgeChoice(label: String, value: String, languageCode: String, onChange: (String) -> Unit) {
     ChoiceRow(
         label = label,
         value = value,
         options = edgeBandTypes.map { it.first },
-        labels = edgeBandTypes.map { if (english) it.first.ifBlank { "No band" } else it.second },
+        labels = edgeBandTypes.map { appText(languageCode, it.second, it.first.ifBlank { "No band" }) },
         onChange = onChange
     )
 }

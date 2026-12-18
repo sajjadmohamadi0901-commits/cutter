@@ -33,51 +33,51 @@ fun MdfSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (language == "en") "Settings" else "تنظیمات") },
+        title = { Text(appText(language, "تنظیمات", "Settings")) },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 SettingDropdownRow(
-                    label = if (language == "en") "Language" else "زبان",
+                    label = appText(language, "زبان", "Language"),
                     value = language,
-                    options = listOf("fa" to "فارسی", "en" to "English")
+                    options = listOf("fa" to "فارسی", "en" to "English", "ar" to "العربية", "tr" to "Türkçe")
                 ) { language = it }
 
                 HorizontalDivider()
-                Text(if (language == "en") "Optimization" else "بهینه‌سازی", style = MaterialTheme.typography.titleSmall)
+                Text(appText(language, "بهینه‌سازی", "Optimization"), style = MaterialTheme.typography.titleSmall)
                 SettingDropdownRow(
-                    if (language == "en") "Optimization priority" else "اولویت بهینه‌سازی",
+                    appText(language, "اولویت بهینه‌سازی", "Optimization priority"),
                     priority.toString(),
                     listOf(
-                        "0" to if (language == "en") "Least wasted area" else "کمترین پرت ورق",
-                        "1" to if (language == "en") "Fewest cuts" else "کمترین تعداد برش",
-                        "2" to if (language == "en") "Smallest stock sheet first" else "اولویت ورق کوچک‌تر"
+                        "0" to appText(language, "کمترین پرت ورق", "Least wasted area"),
+                        "1" to appText(language, "کمترین تعداد برش", "Fewest cuts"),
+                        "2" to appText(language, "اولویت ورق کوچک‌تر", "Smallest stock sheet first")
                     )
                 ) { priority = (it.toIntOrNull() ?: 0).coerceIn(0, 2) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (language == "en") "Reduce panel rotations" else "کاهش چرخش قطعات",
+                        appText(language, "کاهش چرخش قطعات", "Reduce panel rotations"),
                         Modifier.weight(1f),
                         fontSize = 13.sp
                     )
                     Switch(checked = minimizeRotations, onCheckedChange = { minimizeRotations = it })
                 }
                 SettingDropdownRow(
-                    if (language == "en") "Cut orientation preference" else "ترجیح جهت برش",
+                    appText(language, "ترجیح جهت برش", "Cut orientation preference"),
                     cutOrientation.toString(),
                     listOf(
-                        "0" to if (language == "en") "Optimal / no preference" else "بهینه / بدون ترجیح",
-                        "1" to if (language == "en") "Along sheet width (horizontal)" else "در امتداد عرض ورق (افقی)",
-                        "2" to if (language == "en") "Along sheet length (vertical)" else "در امتداد طول ورق (عمودی)"
+                        "0" to appText(language, "بهینه / بدون ترجیح", "Optimal / no preference"),
+                        "1" to appText(language, "در امتداد عرض ورق (افقی)", "Along sheet width (horizontal)"),
+                        "2" to appText(language, "در امتداد طول ورق (عمودی)", "Along sheet length (vertical)")
                     )
                 ) { cutOrientation = it.toIntOrNull() ?: 0 }
 
                 HorizontalDivider()
-                Text(if (language == "en") "Dimensions and units" else "اندازه‌ها و واحدها", style = MaterialTheme.typography.titleSmall)
+                Text(appText(language, "اندازه‌ها و واحدها", "Dimensions and units"), style = MaterialTheme.typography.titleSmall)
                 SettingDropdownRow(
-                    if (language == "en") "Units" else "واحدها",
+                    appText(language, "واحدها", "Units"),
                     units,
                     MeasurementUnits.options.map { it.id to if (language == "en") it.titleEn else it.titleFa }
                 ) { newUnit ->
@@ -88,20 +88,20 @@ fun MdfSettingsDialog(
                     }
                 }
                 SettingDropdownRow(
-                    if (language == "en") "Width first" else "ابتدا عرض",
+                    appText(language, "ابتدا عرض", "Width first"),
                     if (widthFirst) "width" else "length",
                     listOf(
-                        "width" to if (language == "en") "Width × Length" else "عرض × طول",
-                        "length" to if (language == "en") "Length × Width" else "طول × عرض"
+                        "width" to appText(language, "عرض × طول", "Width × Length"),
+                        "length" to appText(language, "طول × عرض", "Length × Width")
                     )
                 ) { widthFirst = it == "width" }
                 SettingNumberRow(
-                    if (language == "en") "Decimal places (0–10)" else "تعداد رقم اعشار (۰ تا ۱۰)",
+                    appText(language, "تعداد رقم اعشار (۰ تا ۱۰)", "Decimal places (0–10)"),
                     decimals.toString(),
                     onChange = { decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10) }
                 )
                 SettingDropdownRow(
-                    if (language == "en") "Fraction precision" else "دقت کسر اینچ",
+                    appText(language, "دقت کسر اینچ", "Fraction precision"),
                     fractionDenominator.toString(),
                     listOf(2, 4, 8, 16, 32, 64).map { it.toString() to ("1/" + it) }
                 ) {
@@ -109,19 +109,19 @@ fun MdfSettingsDialog(
                 }
 
                 HorizontalDivider()
-                Text(if (language == "en") "Cutting and offcuts" else "برش و دورریز", style = MaterialTheme.typography.titleSmall)
+                Text(appText(language, "برش و دورریز", "Cutting and offcuts"), style = MaterialTheme.typography.titleSmall)
                 SettingNumberRow(
-                    if (language == "en") "Minimum trim dimension" else "حداقل اندازه دورریز",
+                    appText(language, "حداقل اندازه دورریز", "Minimum trim dimension"),
                     minTrim,
                     onChange = { minTrim = it }
                 )
                 SettingDropdownRow(
-                    if (language == "en") "Group identical sheet layouts" else "گروه‌بندی چیدمان‌های یکسان",
+                    appText(language, "گروه‌بندی چیدمان‌های یکسان", "Group identical sheet layouts"),
                     stackMode.toString(),
                     listOf(
-                        "0" to if (language == "en") "Auto" else "خودکار",
-                        "1" to if (language == "en") "Always" else "همیشه",
-                        "2" to if (language == "en") "Never" else "هرگز"
+                        "0" to appText(language, "خودکار", "Auto"),
+                        "1" to appText(language, "همیشه", "Always"),
+                        "2" to appText(language, "هرگز", "Never")
                     )
                 ) { stackMode = it.toIntOrNull() ?: 0 }
 
@@ -144,10 +144,10 @@ fun MdfSettingsDialog(
                         stackEqualLayouts = stackMode
                     )
                 )
-            }) { Text(if (language == "en") "Save" else "ذخیره") }
+            }) { Text(appText(language, "ذخیره", "Save")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(if (language == "en") "Cancel" else "انصراف") }
+            TextButton(onClick = onDismiss) { Text(appText(language, "انصراف", "Cancel")) }
         }
     )
 }

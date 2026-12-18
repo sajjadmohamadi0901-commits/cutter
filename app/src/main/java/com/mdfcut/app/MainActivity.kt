@@ -424,7 +424,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         projects = projects.map { if (it.id == updated.id) updated else it }
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides if (languageCode == "en") LayoutDirection.Ltr else LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides if (isRightToLeftLanguage(languageCode)) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -438,27 +438,27 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     DropdownMenuItem(text = { Text(p.name) }, onClick = { activeId = p.id; showProjects = false })
                                 }
                                 HorizontalDivider()
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "پروژه جدید", "New project")) }, onClick = { showProjects = false; newName = ""; showNewProject = true })
+                                DropdownMenuItem(text = { Text(appText(languageCode, "پروژه جدید", "New project")) }, onClick = { showProjects = false; newName = ""; showNewProject = true })
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "تهیه نسخه پشتیبان", "Export backup")) },
+                                    text = { Text(appText(languageCode, "تهیه نسخه پشتیبان", "Export backup")) },
                                     onClick = { showProjects = false; backupExportLauncher.launch("MDFCut-backup.json") }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "بازیابی نسخه پشتیبان", "Restore backup")) },
+                                    text = { Text(appText(languageCode, "بازیابی نسخه پشتیبان", "Restore backup")) },
                                     onClick = { showProjects = false; backupImportLauncher.launch(arrayOf("application/json", "text/json")) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "خروجی نسخه ایمن خودکار", "Export safety snapshot")) },
+                                    text = { Text(appText(languageCode, "خروجی نسخه ایمن خودکار", "Export safety snapshot")) },
                                     onClick = { showProjects = false; safetyBackupExportLauncher.launch("MDFCut-safety-backup.json") }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "بازگردانی نسخه ایمن خودکار", "Restore safety snapshot")) },
+                                    text = { Text(appText(languageCode, "بازگردانی نسخه ایمن خودکار", "Restore safety snapshot")) },
                                     onClick = { showProjects = false; showSafetyRestoreConfirm = true }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "پشتیبان رمزگذاری‌شده", "Encrypted backup")) },
+                                    text = { Text(appText(languageCode, "پشتیبان رمزگذاری‌شده", "Encrypted backup")) },
                                     onClick = {
                                         showProjects = false
                                         encryptedBackupPassword = ""
@@ -467,7 +467,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
+                                    text = { Text(appText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
                                     onClick = {
                                         showProjects = false
                                         encryptedBackupImportLauncher.launch(arrayOf("application/octet-stream", "text/plain"))
@@ -475,12 +475,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "ساخت کپی از پروژه فعلی", "Duplicate current project")) },
+                                    text = { Text(appText(languageCode, "ساخت کپی از پروژه فعلی", "Duplicate current project")) },
                                     onClick = {
                                         showProjects = false
                                         val duplicate = active.copy(
                                             id = java.util.UUID.randomUUID().toString(),
-                                            name = if (languageCode == "en") "${active.name} copy" else "${active.name} - کپی",
+                                            name = "${active.name} - ${appText(languageCode, "کپی", "copy")}",
                                             updatedAtEpochMs = System.currentTimeMillis()
                                         )
                                         store.saveProject(duplicate)
@@ -492,11 +492,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "تغییر نام پروژه فعلی", "Rename current project")) },
+                                    text = { Text(appText(languageCode, "تغییر نام پروژه فعلی", "Rename current project")) },
                                     onClick = { showProjects = false; projectNameDraft = active.name; showRenameProject = true }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(uiText(languageCode, "حذف پروژه فعلی", "Delete current project")) },
+                                    text = { Text(appText(languageCode, "حذف پروژه فعلی", "Delete current project")) },
                                     enabled = projects.size > 1,
                                     onClick = { showProjects = false; showDeleteProjectConfirm = true }
                                 )
@@ -647,17 +647,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Modifier.fillMaxWidth().background(SectionGray).clickable { pagesExpanded = !pagesExpanded }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${uiText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
+                    Text("${appText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
                     Box {
                         TextButton(onClick = { showPartsMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                            Icon(Icons.Default.Menu, contentDescription = uiText(languageCode, "منوی جدول", "Grid menu"), tint = Color(0xFF455A64))
+                            Icon(Icons.Default.Menu, contentDescription = appText(languageCode, "منوی جدول", "Grid menu"), tint = Color(0xFF455A64))
                         }
                         DropdownMenu(expanded = showPartsMenu, onDismissRequest = { showPartsMenu = false }) {
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف", "Add row")) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "افزودن ردیف", "Add row")) }, onClick = {
                                 partRows = partRows + TableRowDraft(-System.currentTimeMillis(), grainDirection = "NONE")
                                 showPartsMenu = false
                             })
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
                                 val enableAll = partRows.any { !it.enabled }
                                 partRows = partRows.map { it.copy(enabled = enableAll) }
                                 val updated = parts.map { it.copy(enabled = enableAll) }
@@ -666,7 +666,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 result = null
                                 showPartsMenu = false
                             })
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "تبدیل ابعاد به برچسب", "Dimensions to labels")) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "تبدیل ابعاد به برچسب", "Dimensions to labels")) }, onClick = {
                                 val updated = parts.map { part ->
                                     part.copy(label = MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator) + " × " +
                                         MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator))
@@ -677,14 +677,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 result = null
                                 showPartsMenu = false
                             })
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه قطعات", "Delete all parts"), color = Red) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "حذف همه قطعات", "Delete all parts"), color = Red) }, onClick = {
                                 parts = emptyList()
                                 save(emptyList())
                                 partRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), grainDirection = "NONE") }
                                 result = null
                                 showPartsMenu = false
                             })
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "خروجی CSV قطعات", "Export parts CSV")) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "خروجی CSV قطعات", "Export parts CSV")) }, onClick = {
                                 val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "edgeTop", "edgeLeft", "edgeBottom", "edgeRight", "enabled")
                                 val data = partRows.filter { it.length.isNotBlank() || it.width.isNotBlank() }.map { row ->
                                     val saved = parts.firstOrNull { it.id == row.id }
@@ -703,7 +703,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 showPartsMenu = false
                                 csvExportLauncher.launch("MDFCut-parts.csv")
                             })
-                            DropdownMenuItem(text = { Text(uiText(languageCode, "ورود CSV قطعات", "Import parts CSV")) }, onClick = {
+                            DropdownMenuItem(text = { Text(appText(languageCode, "ورود CSV قطعات", "Import parts CSV")) }, onClick = {
                                 csvImportTarget = "parts"
                                 showPartsMenu = false
                                 csvImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "text/*"))
@@ -716,19 +716,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     val partGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24.dp else 0.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(partGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             if (showPanelLabels) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(uiText(languageCode, "برچسب", "Label"), Modifier.weight(.9f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.9f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(uiText(languageCode, "جنس", "Material"), Modifier.weight(.8f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.8f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Box(Modifier.width((88 + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp))
                         }
@@ -737,24 +737,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(partGridWidth).height(32.dp).background(if (!row.enabled) Color(0xFFE7E7E7) else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                             } else {
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                             }
                             if (showPanelLabels) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.label, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), uiText(languageCode, "برچسب", "Label"))
+                                TextCell(row.label, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
                             }
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.material, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), uiText(languageCode, "جنس", "Material"))
+                                TextCell(row.material, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
+                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width((88 + (if (bandingEnabled) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (bandingEnabled) {
@@ -817,11 +817,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         HorizontalDivider(color = LineGray)
                     }
-                    Text(uiText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text(appText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar(
-                    uiText(languageCode, "موجودی", "Stock inventory"),
+                    appText(languageCode, "موجودی", "Stock inventory"),
                     inventoryExpanded,
                     onClick = { inventoryExpanded = !inventoryExpanded },
                     actions = {
@@ -830,11 +830,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Text("⋮", fontSize = 23.sp, color = Color(0xFF455A64))
                             }
                             DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }, onClick = {
+                                DropdownMenuItem(text = { Text(appText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }, onClick = {
                                     stockRows = stockRows + TableRowDraft(-System.currentTimeMillis(), material = active.material)
                                     showInventoryMenu = false
                                 })
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
+                                DropdownMenuItem(text = { Text(appText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
                                     val enableAll = offcuts.any { !it.enabled } || stockRows.any { !it.enabled }
                                     store.saveOffcuts(offcuts.map { it.copy(enabled = enableAll) })
                                     stockRows = stockRows.map { it.copy(enabled = enableAll) }
@@ -842,14 +842,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     result = null
                                     showInventoryMenu = false
                                 })
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
+                                DropdownMenuItem(text = { Text(appText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
                                     store.deleteAllOffcuts()
                                     offcuts = store.loadOffcuts()
                                     stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                     result = null
                                     showInventoryMenu = false
                                 })
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
+                                DropdownMenuItem(text = { Text(appText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
                                     val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "enabled")
                                     val data = offcuts.map { item ->
                                         listOf(
@@ -862,7 +862,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     showInventoryMenu = false
                                     csvExportLauncher.launch("MDFCut-stock.csv")
                                 })
-                                DropdownMenuItem(text = { Text(uiText(languageCode, "ورود CSV موجودی", "Import stock CSV")) }, onClick = {
+                                DropdownMenuItem(text = { Text(appText(languageCode, "ورود CSV موجودی", "Import stock CSV")) }, onClick = {
                                     csvImportTarget = "stock"
                                     showInventoryMenu = false
                                     csvImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "text/*"))
@@ -875,23 +875,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (considerGrainDirection) 24.dp else 0.dp) + (if (considerThickness) 68.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(if (widthFirst) uiText(languageCode, "طول", "Length") else uiText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             if (showPanelLabels) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(uiText(languageCode, "برچسب", "Label"), Modifier.weight(.9f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.9f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(uiText(languageCode, "جنس", "Material"), Modifier.weight(.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                             if (considerThickness) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(uiText(languageCode, "ضخامت mm", "Thickness mm"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text(appText(languageCode, "ضخامت mm", "Thickness mm"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Box(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp))
                         }
@@ -962,9 +962,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     if (considerMaterials) item.material else null,
                                     if (considerThickness) "${item.thicknessMm} mm" else null,
                                     if (considerGrainDirection) when (item.grainDirection) {
-                                        "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain")
-                                        "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
-                                        else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown")
+                                        "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
+                                        "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
+                                        else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
                                     } else null
                                 ).joinToString(" · "),
                                 Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 10.dp, bottom = 5.dp),
@@ -976,35 +976,35 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     stockRows.forEachIndexed { index, row ->
                         val stockGrainLabel = when (row.grainDirection) {
-                            "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain")
-                            "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
-                            else -> uiText(languageCode, "رگه نامشخص", "Grain unknown")
+                            "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
+                            "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
+                            else -> appText(languageCode, "رگه نامشخص", "Grain unknown")
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                             } else {
-                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), uiText(languageCode, "طول", "Length"))
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                             }
                             if (showPanelLabels) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.label, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), uiText(languageCode, "برچسب", "Label"))
+                                TextCell(row.label, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
                             }
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.material, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), uiText(languageCode, "جنس", "Material"))
+                                TextCell(row.material, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
                             }
                             if (considerThickness) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TableCell(row.thickness, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(thickness = v) } }, Modifier.weight(.65f), "mm")
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
+                            TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Row(Modifier.width(92.dp + if (considerGrainDirection) 24.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (considerGrainDirection) {
@@ -1055,17 +1055,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             )
                         }
                     }
-                    Text(uiText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text(appText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
-                SectionBar(uiText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
+                SectionBar(appText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
                 if (optionsExpanded) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(uiText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
+                            Text(appText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
                             SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(92.dp))
                         }
-                        SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
+                        SettingsToggle(appText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
                             showPanelLabels = enabled
                             if (enabled) {
                                 val labeledParts = parts.mapIndexed { index, part ->
@@ -1087,34 +1087,34 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 save(showPanelLabelsValue = false)
                             }
                         }
-                        SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
-                        SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
-                        SettingsToggle(uiText(languageCode, "ضخامت را در نظر بگیرد", "Consider thickness"), considerThickness) {
+                        SettingsToggle(appText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
+                        SettingsToggle(appText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
+                        SettingsToggle(appText(languageCode, "ضخامت را در نظر بگیرد", "Consider thickness"), considerThickness) {
                             considerThickness = it
                             save(considerThicknessValue = it)
                         }
                         if (considerThickness) {
                             Text(
-                                uiText(languageCode, "ضخامت هر قطعه را از مشخصات همان قطعه و ضخامت هر ورق را در ستون ضخامت موجودی (میلی‌متر) وارد کنید.", "Set each part thickness in its details and each stock-sheet thickness in the inventory Thickness (mm) column."),
+                                appText(languageCode, "ضخامت هر قطعه را از مشخصات همان قطعه و ضخامت هر ورق را در ستون ضخامت موجودی (میلی‌متر) وارد کنید.", "Set each part thickness in its details and each stock-sheet thickness in the inventory Thickness (mm) column."),
                                 fontSize = 11.sp,
                                 color = Color.Gray
                             )
                         }
-                        SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
+                        SettingsToggle(appText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
                             Text(
-                                uiText(languageCode, "نوع نوار لبه هر قطعه را از دکمه لبه در همان ردیف تعیین کنید.", "Choose the edge-banding type for each part from its row action."),
+                                appText(languageCode, "نوع نوار لبه هر قطعه را از دکمه لبه در همان ردیف تعیین کنید.", "Choose the edge-banding type for each part from its row action."),
                                 fontSize = 11.sp,
                                 color = Color.Gray
                             )
                         }
-                        SettingsToggle(uiText(languageCode, "جهت رگه را در نظر بگیرد", "Orientation matters"), considerGrainDirection) {
+                        SettingsToggle(appText(languageCode, "جهت رگه را در نظر بگیرد", "Orientation matters"), considerGrainDirection) {
                             considerGrainDirection = it
                             save(considerGrainDirectionValue = it)
                         }
                         if (considerGrainDirection) {
                             Text(
-                                uiText(languageCode, "جهت رگه هر قطعه و هر ورق را با دکمه جهت در همان ردیف تغییر دهید.", "Set the grain direction for each part and stock sheet from its row action."),
+                                appText(languageCode, "جهت رگه هر قطعه و هر ورق را با دکمه جهت در همان ردیف تغییر دهید.", "Set the grain direction for each part and stock sheet from its row action."),
                                 fontSize = 11.sp,
                                 color = Color.Gray
                             )
@@ -1124,7 +1124,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                 if (error.isNotBlank()) Text(error, color = Red, modifier = Modifier.padding(12.dp))
                 result?.let { output ->
-                    SectionBar(uiText(languageCode, "نتیجه برش", "Cutting results"), true) {}
+                    SectionBar(appText(languageCode, "نتیجه برش", "Cutting results"), true) {}
                     val totalCutLength = output.sheets.sumOf { sheet ->
                         sheet.cutSteps.sumOf { cut ->
                             val dx = cut.x2Mm - cut.x1Mm
@@ -1133,7 +1133,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                     SectionBar(
-                        uiText(languageCode, "آمار کلی", "Overall statistics"),
+                        appText(languageCode, "آمار کلی", "Overall statistics"),
                         overallStatsExpanded,
                         onClick = { overallStatsExpanded = !overallStatsExpanded }
                     )
@@ -1148,19 +1148,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val usedPartsForBanding = output.sheets.flatMap { it.placements }.map { it.part.copy(quantity = 1) }
                         val globalBandingStats = if (bandingEnabled) bandingLengthsByType(usedPartsForBanding, bandingDirection) else emptyMap()
                         StatisticsTable(
-                            title = uiText(languageCode, "آمار", "Statistics"),
+                            title = appText(languageCode, "آمار", "Statistics"),
                             rows = listOf(
-                                uiText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
-                                uiText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
-                                uiText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
-                                uiText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.reusableOffcutArea, unitSystem, decimalPlaces),
-                                uiText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.sheets.sumOf { it.trimmedAreaMm2 }, unitSystem, decimalPlaces),
-                                uiText(languageCode, "تعداد قطعات برش‌خورده", "Placed panels") to output.sheets.sumOf { it.placements.size }.toString(),
-                                uiText(languageCode, "تعداد تکه‌های باقی‌مانده", "Reusable offcut pieces") to output.sheets.sumOf { it.offcuts.size }.toString(),
-                                uiText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
-                                uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
-                                uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
-                                uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
+                                appText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
+                                appText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
+                                appText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
+                                appText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.reusableOffcutArea, unitSystem, decimalPlaces),
+                                appText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.sheets.sumOf { it.trimmedAreaMm2 }, unitSystem, decimalPlaces),
+                                appText(languageCode, "تعداد قطعات برش‌خورده", "Placed panels") to output.sheets.sumOf { it.placements.size }.toString(),
+                                appText(languageCode, "تعداد تکه‌های باقی‌مانده", "Reusable offcut pieces") to output.sheets.sumOf { it.offcuts.size }.toString(),
+                                appText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
+                                appText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
+                                appText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
+                                appText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) appText(languageCode, "کمترین تعداد برش", "Fewest cuts") else appText(languageCode, "کمترین پرت", "Least waste")
                             ) + globalBandingStats.map { (type, meters) ->
                                 type to "${String.format("%.2f", meters)} m"
                             }
@@ -1178,7 +1178,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }.onFailure { error = it.message ?: "خطا در ساخت گزارش PDF" }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text(uiText(languageCode, "گزارش PDF", "PDF report"), fontSize = 12.sp) }
+                        ) { Text(appText(languageCode, "گزارش PDF", "PDF report"), fontSize = 12.sp) }
                         OutlinedButton(
                             onClick = {
                                 runCatching {
@@ -1189,7 +1189,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }.onFailure { error = it.message ?: "خطا در ساخت لیبل‌ها" }
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text(uiText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
+                        ) { Text(appText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
                         OutlinedButton(
                             enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
                             onClick = {
@@ -1208,7 +1208,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 offcutsSavedForResult = true
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text(uiText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
+                        ) { Text(appText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
                     }
 
                     val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
@@ -1226,7 +1226,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             sqrt(dx * dx + dy * dy)
                         }
                         SectionBar(
-                            uiText(languageCode, "آمار ورق", "Sheet statistics"),
+                            appText(languageCode, "آمار ورق", "Sheet statistics"),
                             sheetStatsExpanded,
                             actions = {
                                 if (sheetGroups.size > 1) {
@@ -1253,7 +1253,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         if (sheetStatsExpanded) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(
-                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" +
+                                    appText(languageCode, "ورق", "Sheet") + " ${sheet.index}" +
                                         (if (selectedGroup.count > 1) "  × ${selectedGroup.count}" else ""),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
@@ -1265,21 +1265,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     bandingDirection
                                 ) else emptyMap()
                                 StatisticsTable(
-                                    title = uiText(languageCode, "مشخصات و آمار", "Details and statistics"),
+                                    title = appText(languageCode, "مشخصات و آمار", "Details and statistics"),
                                     rows = buildList {
-                                        add(uiText(languageCode, "ابعاد ورق", "Stock sheet") to
+                                        add(appText(languageCode, "ابعاد ورق", "Stock sheet") to
                                             "${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}")
-                                        if (considerMaterials) add(uiText(languageCode, "جنس", "Material") to sheet.material)
-                                        add(uiText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
-                                        if (selectedGroup.count > 1) add(uiText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
-                                        add(uiText(languageCode, "تعداد قطعات", "Placed parts") to sheet.placements.size.toString())
-                                        add(uiText(languageCode, "مساحت مصرفی", "Used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces)} · $sheetUsedRatio%")
-                                        add(uiText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces)} · $sheetWasteRatio%")
-                                        add(uiText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.offcutArea, unitSystem, decimalPlaces))
-                                        add(uiText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.trimmedAreaMm2, unitSystem, decimalPlaces))
-                                        add(uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString())
-                                        add(uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
-                                        add(uiText(languageCode, "قطعات دورریز/باقی‌مانده", "Remaining panels") to sheet.offcuts.size.toString())
+                                        if (considerMaterials) add(appText(languageCode, "جنس", "Material") to sheet.material)
+                                        add(appText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
+                                        if (selectedGroup.count > 1) add(appText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
+                                        add(appText(languageCode, "تعداد قطعات", "Placed parts") to sheet.placements.size.toString())
+                                        add(appText(languageCode, "مساحت مصرفی", "Used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces)} · $sheetUsedRatio%")
+                                        add(appText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces)} · $sheetWasteRatio%")
+                                        add(appText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.offcutArea, unitSystem, decimalPlaces))
+                                        add(appText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.trimmedAreaMm2, unitSystem, decimalPlaces))
+                                        add(appText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString())
+                                        add(appText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
+                                        add(appText(languageCode, "قطعات دورریز/باقی‌مانده", "Remaining panels") to sheet.offcuts.size.toString())
                                         sheetBandingStats.forEach { (type, meters) ->
                                             add(type to "${String.format("%.2f", meters)} m")
                                         }
@@ -1295,7 +1295,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text(uiText(languageCode, "خروجی تصویر", "Export image"), fontSize = 12.sp) }
+                                    ) { Text(appText(languageCode, "خروجی تصویر", "Export image"), fontSize = 12.sp) }
                                     OutlinedButton(
                                         enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
                                         onClick = {
@@ -1306,7 +1306,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                         thicknessMm = sourceSheet.thicknessMm,
                                                         grainDirection = sourceSheet.grainDirection,
                                                         sourceProjectId = activeId,
-                                                        label = uiText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
+                                                        label = appText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
                                                     )
                                                 }
                                             }
@@ -1315,7 +1315,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             offcutsSavedForResult = true
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text(uiText(languageCode, "ذخیره پرت‌ها", "Save offcuts"), fontSize = 12.sp) }
+                                    ) { Text(appText(languageCode, "ذخیره پرت‌ها", "Save offcuts"), fontSize = 12.sp) }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
@@ -1354,7 +1354,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                     if (output.unplaced.isNotEmpty()) {
                         SectionBar(
-                            uiText(languageCode, "قطعات جا نشده", "Unable to fit"),
+                            appText(languageCode, "قطعات جا نشده", "Unable to fit"),
                             noFitExpanded,
                             onClick = { noFitExpanded = !noFitExpanded }
                         )
@@ -1382,7 +1382,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                     if (output.sheets.any { it.cutSteps.isNotEmpty() }) {
                         SectionBar(
-                            uiText(languageCode, "ترتیب برش", "Cuts"),
+                            appText(languageCode, "ترتیب برش", "Cuts"),
                             cutListExpanded,
                             onClick = { cutListExpanded = !cutListExpanded }
                         )
@@ -1408,17 +1408,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(uiText(languageCode, "شروع راهنمای برش مرحله‌به‌مرحله", "Start step-by-step cutting guide"))
+                                            Text(appText(languageCode, "شروع راهنمای برش مرحله‌به‌مرحله", "Start step-by-step cutting guide"))
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth().background(Color(0xFFEAEAEA)).padding(vertical = 5.dp)) {
                                         Text("#", Modifier.width(28.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(uiText(languageCode, "قطعه", "Part"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(uiText(languageCode, "برش", "Cut"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(uiText(languageCode, "نتیجه", "Result"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(appText(languageCode, "قطعه", "Part"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(appText(languageCode, "برش", "Cut"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(appText(languageCode, "نتیجه", "Result"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                     sheetForCuts.cutSteps.forEach { cut ->
-                                        val axisLabel = if (cut.axis == CutAxis.VERTICAL) uiText(languageCode, "عمودی", "Vertical") else uiText(languageCode, "افقی", "Horizontal")
+                                        val axisLabel = if (cut.axis == CutAxis.VERTICAL) appText(languageCode, "عمودی", "Vertical") else appText(languageCode, "افقی", "Horizontal")
                                         val coordinate = if (cut.axis == CutAxis.VERTICAL) cut.x1Mm else cut.y1Mm
                                         val part = sheetForCuts.placements.firstOrNull { it.part.name == cut.partName }?.part
                                         val panelDimension = part?.let {
@@ -1444,19 +1444,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val activeCutCompleted = workshopCutKey?.let { it in completedWorkshopCuts } == true
                         AlertDialog(
                             onDismissRequest = { showWorkshopMode = false },
-                            title = { Text(uiText(languageCode, "راهنمای برش کارگاهی", "Workshop cutting guide")) },
+                            title = { Text(appText(languageCode, "راهنمای برش کارگاهی", "Workshop cutting guide")) },
                             text = {
                                 Column(
                                     Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        uiText(languageCode, "ورق", "Sheet") + " ${workshopSheet.index} · " +
-                                            uiText(languageCode, "برش", "Cut") + " ${workshopCutIndex + 1} / ${workshopSheet.cutSteps.size}",
+                                        appText(languageCode, "ورق", "Sheet") + " ${workshopSheet.index} · " +
+                                            appText(languageCode, "برش", "Cut") + " ${workshopCutIndex + 1} / ${workshopSheet.cutSteps.size}",
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        uiText(languageCode, "پیشرفت کل", "Overall progress") +
+                                        appText(languageCode, "پیشرفت کل", "Overall progress") +
                                             ": $completedWorkshopCutCount / $totalWorkshopCuts  ·  " +
                                             "${if (totalWorkshopCuts == 0) 100 else (completedWorkshopCutCount * 100 / totalWorkshopCuts)}%",
                                         fontSize = 12.sp,
@@ -1468,7 +1468,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     )
                                     if (activeCutCompleted) {
                                         Text(
-                                            uiText(languageCode, "این برش قبلاً انجام و ثبت شده است.", "This cut has already been marked complete."),
+                                            appText(languageCode, "این برش قبلاً انجام و ثبت شده است.", "This cut has already been marked complete."),
                                             color = Green,
                                             fontSize = 12.sp
                                         )
@@ -1484,25 +1484,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     )
                                     if (workshopCut != null) {
                                         val axisLabel = if (workshopCut.axis == CutAxis.VERTICAL)
-                                            uiText(languageCode, "برش عمودی", "Vertical cut")
-                                        else uiText(languageCode, "برش افقی", "Horizontal cut")
+                                            appText(languageCode, "برش عمودی", "Vertical cut")
+                                        else appText(languageCode, "برش افقی", "Horizontal cut")
                                         val coordinate = if (workshopCut.axis == CutAxis.VERTICAL) workshopCut.x1Mm else workshopCut.y1Mm
                                         val cutLength = sqrt(
                                             (workshopCut.x2Mm - workshopCut.x1Mm) * (workshopCut.x2Mm - workshopCut.x1Mm) +
                                                 (workshopCut.y2Mm - workshopCut.y1Mm) * (workshopCut.y2Mm - workshopCut.y1Mm)
                                         )
                                         StatisticsTable(
-                                            uiText(languageCode, "دستور برش فعلی", "Current cut instruction"),
+                                            appText(languageCode, "دستور برش فعلی", "Current cut instruction"),
                                             listOf(
-                                                uiText(languageCode, "قطعه", "Part") to workshopCut.partName,
-                                                uiText(languageCode, "جهت", "Direction") to axisLabel,
-                                                uiText(languageCode, "محل تیغ", "Blade position") to MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator),
-                                                uiText(languageCode, "طول حرکت", "Cut length") to MeasurementUnits.fromMillimetres(cutLength, unitSystem, decimalPlaces, fractionDenominator)
+                                                appText(languageCode, "قطعه", "Part") to workshopCut.partName,
+                                                appText(languageCode, "جهت", "Direction") to axisLabel,
+                                                appText(languageCode, "محل تیغ", "Blade position") to MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator),
+                                                appText(languageCode, "طول حرکت", "Cut length") to MeasurementUnits.fromMillimetres(cutLength, unitSystem, decimalPlaces, fractionDenominator)
                                             )
                                         )
                                     }
                                     Text(
-                                        uiText(languageCode, "خط نارنجی، برش فعال را نشان می‌دهد. قبل از اجرا، اندازه و وضعیت گیره‌ها و حفاظ دستگاه را بررسی کنید.", "The orange line marks the active cut. Verify dimensions, clamps and machine guards before cutting."),
+                                        appText(languageCode, "خط نارنجی، برش فعال را نشان می‌دهد. قبل از اجرا، اندازه و وضعیت گیره‌ها و حفاظ دستگاه را بررسی کنید.", "The orange line marks the active cut. Verify dimensions, clamps and machine guards before cutting."),
                                         fontSize = 11.sp,
                                         color = Color(0xFF8A5A16)
                                     )
@@ -1532,8 +1532,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }) {
                                     Text(
                                         if ((completedWorkshopCutCount + (if (activeCutCompleted) 0 else 1)) >= totalWorkshopCuts)
-                                            uiText(languageCode, "ثبت و پایان", "Mark done & finish")
-                                        else uiText(languageCode, "ثبت برش و بعدی", "Mark done & next")
+                                            appText(languageCode, "ثبت و پایان", "Mark done & finish")
+                                        else appText(languageCode, "ثبت برش و بعدی", "Mark done & next")
                                     )
                                 }
                             },
@@ -1549,9 +1549,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 workshopCutIndex = cuttingGroups[safeWorkshopPosition - 1].sheet.cutSteps.lastIndex
                                             }
                                         }
-                                    ) { Text(uiText(languageCode, "قبلی", "Previous")) }
+                                    ) { Text(appText(languageCode, "قبلی", "Previous")) }
                                     TextButton(onClick = { showWorkshopMode = false }) {
-                                        Text(uiText(languageCode, "بستن", "Close"))
+                                        Text(appText(languageCode, "بستن", "Close"))
                                     }
                                 }
                             }
@@ -1571,7 +1571,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 encryptedBackupPassword = ""
                 encryptedBackupPasswordConfirm = ""
             },
-            title = { Text(uiText(languageCode, "ساخت پشتیبان رمزگذاری‌شده", "Create encrypted backup")) },
+            title = { Text(appText(languageCode, "ساخت پشتیبان رمزگذاری‌شده", "Create encrypted backup")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1585,21 +1585,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     OutlinedTextField(
                         value = encryptedBackupPassword,
                         onValueChange = { encryptedBackupPassword = it },
-                        label = { Text(uiText(languageCode, "گذرواژه", "Password")) },
+                        label = { Text(appText(languageCode, "گذرواژه", "Password")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation()
                     )
                     OutlinedTextField(
                         value = encryptedBackupPasswordConfirm,
                         onValueChange = { encryptedBackupPasswordConfirm = it },
-                        label = { Text(uiText(languageCode, "تکرار گذرواژه", "Confirm password")) },
+                        label = { Text(appText(languageCode, "تکرار گذرواژه", "Confirm password")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation()
                     )
                     if (encryptedBackupPasswordConfirm.isNotEmpty() &&
                         encryptedBackupPassword != encryptedBackupPasswordConfirm
                     ) {
-                        Text(uiText(languageCode, "گذرواژه‌ها یکسان نیستند.", "Passwords do not match."), color = Red, fontSize = 11.sp)
+                        Text(appText(languageCode, "گذرواژه‌ها یکسان نیستند.", "Passwords do not match."), color = Red, fontSize = 11.sp)
                     }
                 }
             },
@@ -1611,14 +1611,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         showEncryptedBackupExportDialog = false
                         encryptedBackupExportLauncher.launch("MDFCut-encrypted-backup.mdfcut.enc")
                     }
-                ) { Text(uiText(languageCode, "ذخیره فایل", "Save file")) }
+                ) { Text(appText(languageCode, "ذخیره فایل", "Save file")) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showEncryptedBackupExportDialog = false
                     encryptedBackupPassword = ""
                     encryptedBackupPasswordConfirm = ""
-                }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+                }) { Text(appText(languageCode, "انصراف", "Cancel")) }
             }
         )
     }
@@ -1630,7 +1630,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 encryptedBackupPassword = ""
                 encryptedBackupPayload = ""
             },
-            title = { Text(uiText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
+            title = { Text(appText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1644,7 +1644,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     OutlinedTextField(
                         value = encryptedBackupPassword,
                         onValueChange = { encryptedBackupPassword = it },
-                        label = { Text(uiText(languageCode, "گذرواژه پشتیبان", "Backup password")) },
+                        label = { Text(appText(languageCode, "گذرواژه پشتیبان", "Backup password")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation()
                     )
@@ -1662,20 +1662,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             projectReloadKey++
                             offcuts = store.loadOffcuts()
                             result = null
-                            error = uiText(languageCode, "پشتیبان رمزگذاری‌شده بازیابی شد.", "Encrypted backup restored.")
+                            error = appText(languageCode, "پشتیبان رمزگذاری‌شده بازیابی شد.", "Encrypted backup restored.")
                             showEncryptedBackupImportDialog = false
                             encryptedBackupPayload = ""
                             encryptedBackupPassword = ""
-                        }.onFailure { error = it.message ?: uiText(languageCode, "گذرواژه نادرست است یا فایل آسیب دیده.", "Wrong password or damaged backup.") }
+                        }.onFailure { error = it.message ?: appText(languageCode, "گذرواژه نادرست است یا فایل آسیب دیده.", "Wrong password or damaged backup.") }
                     }
-                ) { Text(uiText(languageCode, "بازیابی", "Restore")) }
+                ) { Text(appText(languageCode, "بازیابی", "Restore")) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showEncryptedBackupImportDialog = false
                     encryptedBackupPayload = ""
                     encryptedBackupPassword = ""
-                }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+                }) { Text(appText(languageCode, "انصراف", "Cancel")) }
             }
         )
     }
@@ -1683,8 +1683,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     if (showSafetyRestoreConfirm) {
         AlertDialog(
             onDismissRequest = { showSafetyRestoreConfirm = false },
-            title = { Text(uiText(languageCode, "بازگردانی نسخه ایمن", "Restore safety snapshot")) },
-            text = { Text(uiText(languageCode, "اطلاعات فعلی پروژه‌ها و موجودی با نسخه ذخیره‌شده قبل از آخرین تغییر جایگزین می‌شود. ادامه می‌دهید؟", "Current projects and stock inventory will be replaced with the saved pre-change snapshot. Continue?")) },
+            title = { Text(appText(languageCode, "بازگردانی نسخه ایمن", "Restore safety snapshot")) },
+            text = { Text(appText(languageCode, "اطلاعات فعلی پروژه‌ها و موجودی با نسخه ذخیره‌شده قبل از آخرین تغییر جایگزین می‌شود. ادامه می‌دهید؟", "Current projects and stock inventory will be replaced with the saved pre-change snapshot. Continue?")) },
             confirmButton = {
                 TextButton(onClick = {
                     runCatching {
@@ -1694,13 +1694,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         projectReloadKey++
                         offcuts = store.loadOffcuts()
                         result = null
-                        error = uiText(languageCode, "نسخه ایمن بازیابی شد.", "Safety snapshot restored.")
+                        error = appText(languageCode, "نسخه ایمن بازیابی شد.", "Safety snapshot restored.")
                     }.onFailure { error = it.message ?: "خطا در بازیابی نسخه ایمن" }
                     showSafetyRestoreConfirm = false
-                }) { Text(uiText(languageCode, "بازیابی", "Restore")) }
+                }) { Text(appText(languageCode, "بازیابی", "Restore")) }
             },
             dismissButton = {
-                TextButton(onClick = { showSafetyRestoreConfirm = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+                TextButton(onClick = { showSafetyRestoreConfirm = false }) { Text(appText(languageCode, "انصراف", "Cancel")) }
             }
         )
     }
@@ -1827,12 +1827,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     if (showRenameProject) {
         AlertDialog(
             onDismissRequest = { showRenameProject = false },
-            title = { Text(uiText(languageCode, "تغییر نام پروژه", "Rename project")) },
+            title = { Text(appText(languageCode, "تغییر نام پروژه", "Rename project")) },
             text = {
                 OutlinedTextField(
                     value = projectNameDraft,
                     onValueChange = { projectNameDraft = it },
-                    label = { Text(uiText(languageCode, "نام پروژه", "Project name")) },
+                    label = { Text(appText(languageCode, "نام پروژه", "Project name")) },
                     singleLine = true
                 )
             },
@@ -1842,17 +1842,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     store.saveProject(renamed)
                     projects = store.loadProjects()
                     showRenameProject = false
-                }) { Text(uiText(languageCode, "ذخیره", "Save")) }
+                }) { Text(appText(languageCode, "ذخیره", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { showRenameProject = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { showRenameProject = false }) { Text(appText(languageCode, "انصراف", "Cancel")) } }
         )
     }
 
     if (showDeleteProjectConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteProjectConfirm = false },
-            title = { Text(uiText(languageCode, "حذف پروژه", "Delete project")) },
-            text = { Text(uiText(languageCode, "پروژه «${active.name}» حذف شود؟ این کار قابل بازگشت نیست.", "Delete project “${active.name}”? This cannot be undone.")) },
+            title = { Text(appText(languageCode, "حذف پروژه", "Delete project")) },
+            text = { Text(appText(languageCode, "پروژه «${active.name}» حذف شود؟ این کار قابل بازگشت نیست.", "Delete project “${active.name}”? This cannot be undone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     store.deleteProject(activeId)
@@ -1860,9 +1860,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     activeId = projects.first().id
                     showDeleteProjectConfirm = false
                     result = null
-                }) { Text(uiText(languageCode, "حذف", "Delete"), color = Red) }
+                }) { Text(appText(languageCode, "حذف", "Delete"), color = Red) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteProjectConfirm = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { showDeleteProjectConfirm = false }) { Text(appText(languageCode, "انصراف", "Cancel")) } }
         )
     }
 
@@ -1876,9 +1876,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     }
 
 }
-
-private fun uiText(languageCode: String, fa: String, en: String): String =
-    if (languageCode == "en") en else fa
 
 @Composable
 private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
@@ -1933,13 +1930,13 @@ private fun TextCell(value: String, onValueChange: (String) -> Unit, modifier: M
 
 
 private fun unitLabel(unit: String, languageCode: String = "fa"): String = when (unit) {
-    MeasurementUnits.GENERIC -> uiText(languageCode, "عمومی", "Generic")
-    MeasurementUnits.MM -> uiText(languageCode, "میلی‌متر", "mm")
-    MeasurementUnits.CM -> uiText(languageCode, "سانتی‌متر", "cm")
-    MeasurementUnits.INCHES -> uiText(languageCode, "اینچ", "in")
-    MeasurementUnits.INCHES_FRAC -> uiText(languageCode, "اینچ کسری", "in (fraction)")
-    MeasurementUnits.FEET_INCHES -> uiText(languageCode, "فوت/اینچ", "ft/in")
-    MeasurementUnits.FEET_INCHES_FRAC -> uiText(languageCode, "فوت/اینچ کسری", "ft/in (fraction)")
+    MeasurementUnits.GENERIC -> appText(languageCode, "عمومی", "Generic")
+    MeasurementUnits.MM -> appText(languageCode, "میلی‌متر", "mm")
+    MeasurementUnits.CM -> appText(languageCode, "سانتی‌متر", "cm")
+    MeasurementUnits.INCHES -> appText(languageCode, "اینچ", "in")
+    MeasurementUnits.INCHES_FRAC -> appText(languageCode, "اینچ کسری", "in (fraction)")
+    MeasurementUnits.FEET_INCHES -> appText(languageCode, "فوت/اینچ", "ft/in")
+    MeasurementUnits.FEET_INCHES_FRAC -> appText(languageCode, "فوت/اینچ کسری", "ft/in (fraction)")
     else -> "mm"
 }
 

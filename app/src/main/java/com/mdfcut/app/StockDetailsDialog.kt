@@ -37,14 +37,14 @@ internal fun StockDetailsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (en) "Stock sheet details" else "مشخصات ورق موجودی") },
+        title = { Text(appText(languageCode, "مشخصات ورق موجودی", "Stock sheet details")) },
         text = {
             Column(
                 Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StockChoiceRow(
-                    label = if (en) "Material" else "جنس ورق",
+                    label = appText(languageCode, "جنس ورق", "Material"),
                     value = material,
                     options = listOf("MDF", "HDF", "نئوپان", "پلای‌وود", "PVC", "Other"),
                     onSelect = { material = it }
@@ -58,18 +58,18 @@ internal fun StockDetailsDialog(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (en) "Thickness (mm)" else "ضخامت (میلی‌متر)") },
+                    label = { Text(appText(languageCode, "ضخامت (میلی‌متر)", "Thickness (mm)")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 StockChoiceRow(
-                    label = if (en) "Grain direction" else "جهت رگه",
+                    label = appText(languageCode, "جهت رگه", "Grain direction"),
                     value = grain,
                     options = listOf("UNKNOWN", "HORIZONTAL", "VERTICAL"),
                     labels = listOf(
-                        if (en) "Unknown / no record" else "نامشخص",
-                        if (en) "Horizontal" else "افقی",
-                        if (en) "Vertical" else "عمودی"
+                        appText(languageCode, "نامشخص", "Unknown / no record"),
+                        appText(languageCode, "افقی", "Horizontal"),
+                        appText(languageCode, "عمودی", "Vertical")
                     ),
                     onSelect = { grain = it }
                 )
@@ -77,8 +77,7 @@ internal fun StockDetailsDialog(
                     Text(validationError, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 11.sp)
                 }
                 Text(
-                    if (en) "These details are saved with this stock row and are used by material, thickness and grain filters."
-                    else "این مشخصات همراه همین ردیف موجودی ذخیره می‌شوند و در فیلتر جنس، ضخامت و جهت رگه استفاده خواهند شد.",
+                    appText(languageCode, "این مشخصات همراه همین ردیف موجودی ذخیره می‌شوند و در فیلتر جنس، ضخامت و جهت رگه استفاده خواهند شد.", "These details are saved with this stock row and are used by material, thickness and grain filters."),
                     fontSize = 11.sp,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -88,14 +87,14 @@ internal fun StockDetailsDialog(
             TextButton(onClick = {
                 val parsed = thickness.toIntOrNull()
                 if (parsed == null || parsed !in 1..100) {
-                    validationError = if (en) "Enter a thickness from 1 to 100 mm." else "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد."
+                    validationError = appText(languageCode, "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد.", "Enter a thickness from 1 to 100 mm.")
                 } else {
                     onSave(row.copy(material = material, thickness = parsed.toString(), grainDirection = grain))
                 }
-            }) { Text(if (en) "Save" else "ذخیره") }
+            }) { Text(appText(languageCode, "ذخیره", "Save")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(if (en) "Cancel" else "انصراف") }
+            TextButton(onClick = onDismiss) { Text(appText(languageCode, "انصراف", "Cancel")) }
         }
     )
 }
