@@ -865,6 +865,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         partRows = partRows.toMutableList().also {
                                             it[index] = row.copy(bandingType = value, bandingEdited = true)
                                         }
+                                        if (value.isNotBlank() && !bandingEnabled) {
+                                            bandingEnabled = true
+                                        }
+                                        result = null
                                     },
                                     Modifier.weight(.95f),
                                     appText(languageCode, "نوار", "Banding"),
