@@ -174,14 +174,22 @@ class LocalProjectStore(context: Context) {
 
     /** Persist a group of newly entered or generated sheets in one durable write. */
     fun saveOffcuts(newOffcuts: List<StoredOffcut>) {
-        if (newOffcuts.isEmpty()) return
-        val merged = loadOffcuts().associateBy { it.id }.toMutableMap()
+        replaceConsumedOffcuts(emptySet(), newOffcuts)
+    }
+
+    /**
+     * Atomically removes the physical sheets used by a confirmed cutting plan and
+     * adds the reusable remnants produced from those sheets.
+     */
+    fun replaceConsumedOffcuts(consumedIds: Set<String>, newOffcuts: List<StoredOffcut>) {
+        if (consumedIds.isEmpty() && newOffcuts.isEmpty()) return
+        val merged = loadOffcuts().filterNot { it.id in consumedIds }.associateBy { it.id }.toMutableMap()
         newOffcuts.forEach { merged[it.id] = it }
         snapshotCurrentState()
         check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply {
             merged.values.forEach { put(encodeOffcut(it)) }
         }.toString()).commit()) {
-            "ذخیره تکه‌های باقی‌مانده روی حافظه انجام نشد."
+            "به‌روزرسانی موجودی ورق‌ها روی حافظه انجام نشد."
         }
     }
 
