@@ -100,6 +100,15 @@ class CutListSettingsBehaviorTest {
         assertEquals(1, result.unplaced.sumOf { it.quantity })
     }
 
+    @Test fun explicitNoBandOnEveryEdgeOverridesGlobalBandingDefault() {
+        val part = Part(
+            1, "No band", 500, 300, 1, false,
+            edgeBandingConfigured = true
+        )
+        val totals = bandingLengthsByType(listOf(part), "ALL_EDGES")
+        assertTrue(totals.isEmpty())
+    }
+
     @Test fun identicalLayoutsAreGroupedOnlyWhenRequested() {
         val one = CuttingEngine.optimize(
             1000, 800, 3, singlePart()
