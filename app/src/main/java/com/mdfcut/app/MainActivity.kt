@@ -231,31 +231,33 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     result = null
                 }
                 "stock" -> {
-                    var added = 0
-                    rows.drop(1).forEach { values ->
-                        val length = MeasurementUnits.toMillimetres(cell(values, "length", "height", "طول"), unitSystem, fractionDenominator)
-                        val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
-                        val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
-                        val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
-                        if (length != null && width != null && quantity != null && length > 0 && width > 0 && quantity in 1..1000) {
-                            repeat(quantity.coerceAtMost(1000)) {
-                                store.saveOffcut(
-                                    StoredOffcut(
-                                        widthMm = width,
-                                        heightMm = length,
-                                        material = cell(values, "material", "جنس").ifBlank { active.material },
-                                        thicknessMm = thickness,
-                                        grainDirection = cell(values, "graindirection", "grain", "orientation").uppercase().ifBlank { "UNKNOWN" },
-                                        sourceProjectId = activeId,
-                                        enabled = isEnabled(values),
-                                        label = cell(values, "label", "name", "برچسب", "کد")
+                    val importedStock = buildList {
+                        rows.drop(1).forEach { values ->
+                            val length = MeasurementUnits.toMillimetres(cell(values, "length", "height", "طول"), unitSystem, fractionDenominator)
+                            val width = MeasurementUnits.toMillimetres(cell(values, "width", "عرض"), unitSystem, fractionDenominator)
+                            val quantity = cell(values, "quantity", "count", "qty", "تعداد").toIntOrNull()
+                            val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
+                            if (length != null && width != null && quantity != null && length > 0 && width > 0 && quantity in 1..1000) {
+                                require(size + quantity <= 10_000) { "تعداد کل ورق‌های CSV از سقف مجاز ۱۰٬۰۰۰ عدد بیشتر است." }
+                                repeat(quantity) {
+                                    add(
+                                        StoredOffcut(
+                                            widthMm = width,
+                                            heightMm = length,
+                                            material = cell(values, "material", "جنس").ifBlank { active.material },
+                                            thicknessMm = thickness,
+                                            grainDirection = cell(values, "graindirection", "grain", "orientation").uppercase().ifBlank { "UNKNOWN" },
+                                            sourceProjectId = activeId,
+                                            enabled = isEnabled(values),
+                                            label = cell(values, "label", "name", "برچسب", "کد")
+                                        )
                                     )
-                                )
-                                added++
+                                }
                             }
                         }
                     }
-                    require(added > 0) { "هیچ ردیف معتبر ورقی در CSV پیدا نشد." }
+                    require(importedStock.isNotEmpty()) { "هیچ ردیف معتبر ورقی در CSV پیدا نشد." }
+                    store.saveOffcuts(importedStock)
                     offcuts = store.loadOffcuts()
                     result = null
                 }
@@ -522,23 +524,26 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 return@FloatingActionButton
                             }
                             if (validStockRows.isNotEmpty()) {
-                                validStockRows.forEach { (row, dimensions) ->
-                                    val (widthMm, lengthMm, quantity, thickness) = dimensions
-                                    repeat(quantity) {
-                                        store.saveOffcut(
-                                            StoredOffcut(
-                                                widthMm = widthMm,
-                                                heightMm = lengthMm,
-                                                material = row.material,
-                                                thicknessMm = thickness,
-                                                grainDirection = row.grainDirection,
-                                                sourceProjectId = activeId,
-                                                enabled = row.enabled,
-                                                label = row.label
+                                val newStockSheets = buildList {
+                                    validStockRows.forEach { (row, dimensions) ->
+                                        val (widthMm, lengthMm, quantity, thickness) = dimensions
+                                        repeat(quantity) {
+                                            add(
+                                                StoredOffcut(
+                                                    widthMm = widthMm,
+                                                    heightMm = lengthMm,
+                                                    material = row.material,
+                                                    thicknessMm = thickness,
+                                                    grainDirection = row.grainDirection,
+                                                    sourceProjectId = activeId,
+                                                    enabled = row.enabled,
+                                                    label = row.label
+                                                )
                                             )
-                                        )
+                                        }
                                     }
                                 }
+                                store.saveOffcuts(newStockSheets)
                                 stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                 offcuts = store.loadOffcuts()
                             }
@@ -787,14 +792,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 })
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
                                     val enableAll = offcuts.any { !it.enabled } || stockRows.any { !it.enabled }
-                                    offcuts.forEach { store.saveOffcut(it.copy(enabled = enableAll)) }
+                                    store.saveOffcuts(offcuts.map { it.copy(enabled = enableAll) })
                                     stockRows = stockRows.map { it.copy(enabled = enableAll) }
                                     offcuts = store.loadOffcuts()
                                     result = null
                                     showInventoryMenu = false
                                 })
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
-                                    offcuts.forEach { store.deleteOffcut(it.id) }
+                                    store.deleteAllOffcuts()
                                     offcuts = store.loadOffcuts()
                                     stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                     result = null
@@ -1026,9 +1031,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 partRows = partRows.mapIndexed { index, row ->
                                     if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "P${index + 1}") else row
                                 }
-                                offcuts.forEachIndexed { index, item ->
-                                    if (item.label.isBlank()) store.saveOffcut(item.copy(label = "S${index + 1}"))
-                                }
+                                store.saveOffcuts(offcuts.mapIndexed { index, item ->
+                                    if (item.label.isBlank()) item.copy(label = "S${index + 1}") else item
+                                })
                                 offcuts = store.loadOffcuts()
                                 stockRows = stockRows.mapIndexed { index, row ->
                                     if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "S${index + 1}") else row
@@ -1144,20 +1149,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         OutlinedButton(
                             enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
                             onClick = {
-                                output.sheets.forEach { sheet ->
-                                    sheet.offcuts.forEach { offcut ->
-                                        store.saveOffcut(
-                                            StoredOffcut(
-                                                widthMm = offcut.height,
-                                                heightMm = offcut.width,
-                                                material = sheet.material,
-                                                thicknessMm = sheet.thicknessMm,
-                                                grainDirection = sheet.grainDirection,
-                                                sourceProjectId = activeId
-                                            )
+                                val newOffcuts = output.sheets.flatMap { sheet ->
+                                    sheet.offcuts.map { offcut ->
+                                        StoredOffcut(
+                                            widthMm = offcut.height,
+                                            heightMm = offcut.width,
+                                            material = sheet.material,
+                                            thicknessMm = sheet.thicknessMm,
+                                            grainDirection = sheet.grainDirection,
+                                            sourceProjectId = activeId
                                         )
                                     }
                                 }
+                                store.saveOffcuts(newOffcuts)
                                 offcuts = store.loadOffcuts()
                                 offcutsSavedForResult = true
                             },
@@ -1253,21 +1257,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     OutlinedButton(
                                         enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
                                         onClick = {
-                                            output.sheets.forEach { sourceSheet ->
-                                                sourceSheet.offcuts.forEach { offcut ->
-                                                    store.saveOffcut(
-                                                        StoredOffcut(
-                                                            widthMm = offcut.height,
-                                                            heightMm = offcut.width,
-                                                            material = sourceSheet.material,
-                                                            thicknessMm = sourceSheet.thicknessMm,
-                                                            grainDirection = sourceSheet.grainDirection,
-                                                            sourceProjectId = activeId,
-                                                            label = uiText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
-                                                        )
+                                            val newOffcuts = output.sheets.flatMap { sourceSheet ->
+                                                sourceSheet.offcuts.map { offcut ->
+                                                    StoredOffcut(
+                                                        widthMm = offcut.height,
+                                                        heightMm = offcut.width,
+                                                        material = sourceSheet.material,
+                                                        thicknessMm = sourceSheet.thicknessMm,
+                                                        grainDirection = sourceSheet.grainDirection,
+                                                        sourceProjectId = activeId,
+                                                        label = uiText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
                                                     )
                                                 }
                                             }
+                                            store.saveOffcuts(newOffcuts)
                                             offcuts = store.loadOffcuts()
                                             offcutsSavedForResult = true
                                         },
