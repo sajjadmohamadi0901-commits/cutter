@@ -74,4 +74,40 @@ class PartTableBehaviorTest {
         assertTrue(changed.edgeBandingConfigured)
         assertFalse(bandingLengthsByType(listOf(changed), "ALL_EDGES").isNotEmpty())
     }
+
+    @Test
+    fun tableStartsWithAtLeastFiveRowsAndGrowsWhenLastRowIsCompleted() {
+        val initial = (0 until 5).map { TableRowDraft(-it.toLong() - 1, grainDirection = "NONE") }
+        val completed = initial.last().copy(length = "200", width = "100", quantity = "2")
+
+        val updated = updatePartTableRow(initial, 4, completed)
+
+        assertEquals(6, updated.size)
+        assertEquals(completed, updated[4])
+        assertTrue(updated[5].length.isBlank())
+        assertTrue(updated[5].width.isBlank())
+        assertTrue(updated[5].quantity.isBlank())
+    }
+
+    @Test
+    fun tableDoesNotGrowUntilAllRequiredFieldsAreEntered() {
+        val initial = (0 until 5).map { TableRowDraft(-it.toLong() - 1, grainDirection = "NONE") }
+        val partial = initial.last().copy(length = "200", width = "100")
+
+        val updated = updatePartTableRow(initial, 4, partial)
+
+        assertEquals(5, updated.size)
+    }
+
+    @Test
+    fun tableKeepsFiveRowsWhenAnEarlierRowIsCompleted() {
+        val initial = (0 until 5).map { TableRowDraft(-it.toLong() - 1, grainDirection = "NONE") }
+        val completed = initial.first().copy(length = "200", width = "100", quantity = "1")
+
+        val updated = updatePartTableRow(initial, 0, completed)
+
+        assertEquals(5, updated.size)
+        assertEquals(completed, updated.first())
+    }
+
 }
