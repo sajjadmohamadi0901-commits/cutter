@@ -522,8 +522,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     sheet.offcuts.forEach { offcut ->
                                         store.saveOffcut(
                                             StoredOffcut(
-                                                widthMm = offcut.width,
-                                                heightMm = offcut.height,
+                                                widthMm = offcut.height,
+                                                heightMm = offcut.width,
                                                 material = sheet.material,
                                                 thicknessMm = sheet.thicknessMm,
                                                 grainDirection = sheet.grainDirection,
