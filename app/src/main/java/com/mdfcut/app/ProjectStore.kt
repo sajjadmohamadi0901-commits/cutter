@@ -114,40 +114,50 @@ class LocalProjectStore(context: Context) {
 
     fun loadProjects(): List<MdfProject> = runCatching {
         val array = JSONArray(preferences.getString(KEY_PROJECTS, "[]") ?: "[]")
-        (0 until array.length()).map { index -> decodeProject(array.getJSONObject(index)) }
-            .sortedByDescending { it.updatedAtEpochMs }
+        (0 until array.length()).mapNotNull { index ->
+            runCatching { decodeProject(array.getJSONObject(index)) }.getOrNull()
+        }.sortedByDescending { it.updatedAtEpochMs }
     }.getOrDefault(emptyList())
 
     fun saveProject(project: MdfProject) {
         require(project.name.isNotBlank()) { "نام پروژه نمی‌تواند خالی باشد." }
+        require(project.stockWidthMm in 1..100_000 && project.stockHeightMm in 1..100_000 && project.kerfMm in 0 until 100)
         snapshotCurrentState()
-        require(project.stockWidthMm > 0 && project.stockHeightMm > 0 && project.kerfMm >= 0)
         val projects = loadProjects().filterNot { it.id == project.id } + project.copy(updatedAtEpochMs = System.currentTimeMillis())
-        preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).apply()
+        check(preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).commit()) {
+            "ذخیره پروژه روی حافظه انجام نشد."
+        }
     }
 
     fun deleteProject(projectId: String) {
         val projects = loadProjects().filterNot { it.id == projectId }
         snapshotCurrentState()
-        preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).apply()
+        check(preferences.edit().putString(KEY_PROJECTS, JSONArray().apply { projects.forEach { put(encodeProject(it)) } }.toString()).commit()) {
+            "حذف پروژه روی حافظه ثبت نشد."
+        }
     }
 
     fun loadOffcuts(): List<StoredOffcut> = runCatching {
         val array = JSONArray(preferences.getString(KEY_OFFCUTS, "[]") ?: "[]")
-        (0 until array.length()).map { index -> decodeOffcut(array.getJSONObject(index)) }
-            .sortedByDescending { it.createdAtEpochMs }
+        (0 until array.length()).mapNotNull { index ->
+            runCatching { decodeOffcut(array.getJSONObject(index)) }.getOrNull()
+        }.sortedByDescending { it.createdAtEpochMs }
     }.getOrDefault(emptyList())
 
     fun saveOffcut(offcut: StoredOffcut) {
         val items = loadOffcuts().filterNot { it.id == offcut.id } + offcut
         snapshotCurrentState()
-        preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).apply()
+        check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).commit()) {
+            "ذخیره تکه باقی‌مانده روی حافظه انجام نشد."
+        }
     }
 
     fun deleteOffcut(offcutId: String) {
         val items = loadOffcuts().filterNot { it.id == offcutId }
         snapshotCurrentState()
-        preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).apply()
+        check(preferences.edit().putString(KEY_OFFCUTS, JSONArray().apply { items.forEach { put(encodeOffcut(it)) } }.toString()).commit()) {
+            "حذف تکه باقی‌مانده روی حافظه ثبت نشد."
+        }
     }
 
     fun exportBackup(): String = JSONObject().apply {
@@ -160,7 +170,6 @@ class LocalProjectStore(context: Context) {
 
     fun importBackup(json: String): Int {
         val root = JSONObject(json)
-        snapshotCurrentState()
         require(root.optString("format") == "MDFCutBackup") { "فایل انتخاب‌شده پشتیبان MDFCut نیست." }
         require(root.optInt("formatVersion", 0) in 1..1) { "نسخه فایل پشتیبان پشتیبانی نمی‌شود." }
         val projectArray = root.optJSONArray("projects") ?: JSONArray()
@@ -168,10 +177,13 @@ class LocalProjectStore(context: Context) {
         val restoredProjects = (0 until projectArray.length()).map { decodeProject(projectArray.getJSONObject(it)) }
         val restoredOffcuts = (0 until offcutArray.length()).map { decodeOffcut(offcutArray.getJSONObject(it)) }
         require(restoredProjects.isNotEmpty()) { "فایل پشتیبان هیچ پروژه‌ای ندارد." }
-        preferences.edit()
+        snapshotCurrentState()
+        check(preferences.edit()
             .putString(KEY_PROJECTS, JSONArray().apply { restoredProjects.forEach { put(encodeProject(it)) } }.toString())
             .putString(KEY_OFFCUTS, JSONArray().apply { restoredOffcuts.forEach { put(encodeOffcut(it)) } }.toString())
-            .apply()
+            .commit()) {
+            "بازیابی پشتیبان روی حافظه ثبت نشد."
+        }
         return restoredProjects.size
     }
 
