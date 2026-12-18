@@ -556,43 +556,55 @@ internal fun optimizeFromInventory(
     inventory: List<StoredOffcut>,
     parts: List<Part>,
     kerfMm: Int,
-    onlyOneSheet: Boolean
+    onlyOneSheet: Boolean,
+    optimizationPriority: Int = 0,
+    cuttingOptions: CuttingOptions = CuttingOptions()
 ): CuttingResult {
     require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
-    val grouped = inventory.groupBy { Triple(it.heightMm, it.widthMm, it.material) }
-        .entries.sortedBy { it.key.first.toLong() * it.key.second }
+    data class StockBatch(val width: Int, val height: Int, val material: String, var quantity: Int)
+    data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>)
 
-    if (onlyOneSheet) {
-        val candidates = grouped.mapNotNull { entry ->
-            val stockLength = entry.key.first
-            val stockWidth = entry.key.second
-            val packed = CuttingEngine.optimize(stockLength, stockWidth, kerfMm, parts)
-            val sheet = packed.sheets.firstOrNull() ?: return@mapNotNull null
-            val remaining = subtractPlacedParts(parts, listOf(sheet))
-            Triple(sheet, remaining, sheet.sheetArea - sheet.usedArea)
-        }
-        val best = candidates.minWithOrNull(
-            compareBy<Triple<SheetResult, List<Part>, Long>> { it.second.sumOf { p -> p.quantity } }
-                .thenBy { it.third }
-        )
-        return if (best == null) CuttingResult(emptyList(), parts, kerfMm)
-        else CuttingResult(listOf(best.first.copy(index = 1)), best.second, kerfMm)
-    }
+    val batches = inventory.groupBy { Triple(it.heightMm, it.widthMm, it.material) }
+        .map { entry -> StockBatch(entry.key.second, entry.key.first, entry.key.third, entry.value.size) }
+        .toMutableList()
 
     var remaining = parts
     val chosenSheets = mutableListOf<SheetResult>()
-    for (entry in grouped) {
-        if (remaining.isEmpty()) break
-        val stockLength = entry.key.first
-        val stockWidth = entry.key.second
-        val packed = CuttingEngine.optimize(stockLength, stockWidth, kerfMm, remaining)
-        val selected = packed.sheets.take(entry.value.size)
-        for (sheet in selected) {
-            if (remaining.isEmpty()) break
-            chosenSheets += sheet.copy(index = chosenSheets.size + 1)
-            remaining = subtractPlacedParts(remaining, listOf(sheet))
+    val priority = optimizationPriority.coerceIn(0, 2)
+
+    while (remaining.isNotEmpty()) {
+        val candidates = batches.mapIndexedNotNull { index, batch ->
+            if (batch.quantity <= 0) return@mapIndexedNotNull null
+            val packed = runCatching {
+                CuttingEngine.optimize(batch.width, batch.height, kerfMm, remaining, cuttingOptions)
+            }.getOrNull() ?: return@mapIndexedNotNull null
+            val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
+            val after = subtractPlacedParts(remaining, listOf(firstSheet))
+            val beforeCount = remaining.sumOf { it.quantity }
+            val afterCount = after.sumOf { it.quantity }
+            if (afterCount >= beforeCount) return@mapIndexedNotNull null
+            Candidate(index, firstSheet, after)
         }
+
+        val best = candidates.minWithOrNull(
+            compareBy<Candidate> {
+                when (priority) {
+                    1 -> it.sheet.cutSteps.size.toLong() * 1_000_000L + it.sheet.wasteArea
+                    2 -> it.sheet.sheetArea * 1_000_000L + it.sheet.wasteArea
+                    else -> it.sheet.wasteArea * 1_000_000L / it.sheet.sheetArea.coerceAtLeast(1L) +
+                        it.sheet.wasteArea
+                }
+            }.thenBy { it.sheet.cutSteps.size }
+                .thenBy { it.sheet.sheetArea }
+        ) ?: break
+
+        chosenSheets += best.sheet.copy(index = chosenSheets.size + 1)
+        batches[best.batchIndex].quantity--
+        remaining = best.remaining
+        if (onlyOneSheet || chosenSheets.isEmpty()) break
+        if (onlyOneSheet) break
     }
+
     return CuttingResult(chosenSheets, remaining, kerfMm)
 }
 
