@@ -3,12 +3,14 @@ package com.mdfcut.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.KeyboardType
 
 private val edgeBandTypes = listOf(
     "" to "بدون نوار",
@@ -26,11 +28,14 @@ fun PartDetailsDialog(
     languageCode: String,
     considerMaterials: Boolean,
     considerGrainDirection: Boolean,
+    considerThickness: Boolean,
     bandingEnabled: Boolean,
     onDismiss: () -> Unit,
     onSave: (Part) -> Unit
 ) {
     var label by remember(part.id) { mutableStateOf(part.label) }
+    var thickness by remember(part.id) { mutableStateOf(part.thicknessMm.toString()) }
+    var thicknessError by remember(part.id) { mutableStateOf("") }
     var material by remember(part.id) { mutableStateOf(part.material) }
     var grain by remember(part.id) { mutableStateOf(part.grainDirection) }
     var top by remember(part.id) { mutableStateOf(part.edgeTop) }
@@ -55,6 +60,25 @@ fun PartDetailsDialog(
                     label = { Text(if (en) "Panel label / code" else "برچسب یا کد قطعه") },
                     singleLine = true
                 )
+
+                if (considerThickness) {
+                    OutlinedTextField(
+                        value = thickness,
+                        onValueChange = { next ->
+                            if (next.all(Char::isDigit)) {
+                                thickness = next
+                                thicknessError = ""
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (en) "Panel thickness (mm)" else "ضخامت ورق قطعه (میلی‌متر)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    if (thicknessError.isNotBlank()) {
+                        Text(thicknessError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                    }
+                }
 
                 if (considerMaterials) {
                     Text(if (en) "Material" else "جنس قطعه", style = MaterialTheme.typography.titleSmall)
@@ -97,17 +121,23 @@ fun PartDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(part.copy(
-                    label = label.trim(),
-                    material = material,
-                    grainDirection = grain,
-                    edgeTop = top,
-                    edgeLeft = left,
-                    edgeBottom = bottom,
-                    edgeRight = right,
-                    edgeBandingConfigured = bandingEnabled || part.edgeBandingConfigured,
-                    canRotate = if (considerGrainDirection) grain == "NONE" else part.canRotate
-                ))
+                val parsedThickness = thickness.toIntOrNull()
+                if (considerThickness && (parsedThickness == null || parsedThickness !in 1..100)) {
+                    thicknessError = if (en) "Enter a thickness from 1 to 100 mm." else "ضخامت باید بین ۱ تا ۱۰۰ میلی‌متر باشد."
+                } else {
+                    onSave(part.copy(
+                        label = label.trim(),
+                        material = material,
+                        grainDirection = grain,
+                        edgeTop = top,
+                        edgeLeft = left,
+                        edgeBottom = bottom,
+                        edgeRight = right,
+                        edgeBandingConfigured = bandingEnabled || part.edgeBandingConfigured,
+                        canRotate = if (considerGrainDirection) grain == "NONE" else part.canRotate,
+                        thicknessMm = if (considerThickness) parsedThickness!! else part.thicknessMm
+                    ))
+                }
             }) { Text(if (en) "Save" else "ذخیره") }
         },
         dismissButton = {
