@@ -1909,6 +1909,11 @@ internal fun optimizeFromInventory(
                     batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
                 val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
                 materialMatches && grainMatches && thicknessMatches
+            }.map { part ->
+                // When a part has a defined grain direction, rotating it by 90° would
+                // violate the matching stock grain even if its dimensions still fit.
+                if (considerGrainDirection && part.grainDirection != "NONE") part.copy(canRotate = false)
+                else part
             }
             if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {

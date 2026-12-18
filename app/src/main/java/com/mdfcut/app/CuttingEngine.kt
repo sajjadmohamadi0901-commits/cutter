@@ -129,21 +129,21 @@ object CuttingEngine {
    }
   }
   val priority = options.optimizationPriority.coerceIn(0, 2)
-  return if (priority == 1) {
-   results.minWithOrNull(
-    compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-     .thenBy { it.sheets.size }
-     .thenBy { it.wasteArea }
-   )!!
-  } else {
-   results.minWithOrNull(
-    compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-     .thenBy { it.wasteArea }
-     .thenBy { it.sheets.size }
-     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-   )!!
+  val comparator = when (priority) {
+   1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+    .thenBy { it.sheets.size }
+    .thenBy { it.wasteArea }
+   2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+    .thenBy { result -> result.sheets.sumOf { it.sheetArea } }
+    .thenBy { it.wasteArea }
+    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+   else -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+    .thenBy { it.wasteArea }
+    .thenBy { it.sheets.size }
+    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
   }
+  results.minWithOrNull(comparator)!!
  }
 
  private fun optimizeSingleOrder(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions): CuttingResult {

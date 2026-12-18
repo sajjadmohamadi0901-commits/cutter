@@ -39,6 +39,26 @@ class CutListSettingsBehaviorTest {
         assertTrue(unrestricted.sheets.single().placements.single().rotated)
     }
 
+ 
+    @Test fun grainMatchingDisablesRotationForPartsWithDefinedGrain() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 700, heightMm = 1000, grainDirection = "HORIZONTAL")
+        )
+        val grainPart = listOf(
+            Part(99, "Long grain panel", 1000, 500, 1, true, grainDirection = "HORIZONTAL")
+        )
+        val grainAware = optimizeFromInventory(
+            inventory, grainPart, 3, true, considerGrainDirection = true
+        )
+        val grainIgnored = optimizeFromInventory(
+            inventory, grainPart, 3, true, considerGrainDirection = false
+        )
+        assertTrue(grainAware.sheets.isEmpty())
+        assertEquals(1, grainAware.unplaced.sumOf { it.quantity })
+        assertEquals(1, grainIgnored.sheets.sumOf { it.placements.size })
+        assertTrue(grainIgnored.sheets.single().placements.single().rotated)
+    }
+
     @Test fun automaticSearchPlacesAtLeastAsManyPartsAsEitherFixedSplitDirection() {
         val stockW = 1000
         val stockH = 800

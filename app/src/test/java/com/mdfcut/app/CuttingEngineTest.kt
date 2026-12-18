@@ -74,6 +74,20 @@ class CuttingEngineTest {
   }
  }
 
+ 
+ @Test fun thirdPriorityIsAcceptedByDirectOptimizerAndPreservesAllParts() {
+  val parts = listOf(
+   Part(1, "A", 400, 400, 2, false),
+   Part(2, "B", 600, 200, 2, false)
+  )
+  val result = CuttingEngine.optimize(
+   1000, 800, 3, parts,
+   CuttingOptions(optimizationPriority = 2)
+  )
+  assertEquals(4, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  validate(result)
+ }
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())
