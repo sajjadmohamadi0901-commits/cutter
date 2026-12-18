@@ -101,9 +101,11 @@ fun MdfSettingsDialog(
                     if (language == "en") "Show width before length" else "نمایش عرض قبل از طول",
                     widthFirst
                 ) { widthFirst = it }
-                SettingNumberRow(if (language == "en") "Decimal places (0–10)" else "تعداد رقم اعشار (۰ تا ۱۰)", decimals.toString()) {
-                    decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10)
-                }
+                SettingNumberRow(
+                    if (language == "en") "Decimal places (0–10)" else "تعداد رقم اعشار (۰ تا ۱۰)",
+                    decimals.toString(),
+                    onChange = { decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10) }
+                )
                 SettingDropdownRow(
                     if (language == "en") "Fraction precision" else "دقت کسر اینچ",
                     fractionDenominator.toString(),
@@ -116,8 +118,9 @@ fun MdfSettingsDialog(
                 Text(if (language == "en") "Cutting and offcuts" else "برش و دورریز", style = MaterialTheme.typography.titleSmall)
                 SettingNumberRow(
                     if (language == "en") "Minimum trim dimension" else "حداقل اندازه دورریز",
-                    minTrim
-                ) { minTrim = it }
+                    minTrim,
+                    onChange = { minTrim = it }
+                )
                 SettingDropdownRow(
                     if (language == "en") "Group identical sheet layouts" else "گروه‌بندی چیدمان‌های یکسان",
                     stackMode.toString(),
