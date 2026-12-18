@@ -111,6 +111,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1) }) }
     var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it, material = active.material) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
+    var visibleSheetIndex by remember { mutableIntStateOf(0) }
+    var overallStatsExpanded by remember { mutableStateOf(true) }
+    var sheetStatsExpanded by remember { mutableStateOf(true) }
+    var noFitExpanded by remember { mutableStateOf(true) }
+    var cutListExpanded by remember { mutableStateOf(true) }
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -1000,59 +1005,178 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                     }
-                    displaySheetGroups(output.sheets, stackEqualLayouts).forEach { group ->
-                        val sheet = group.sheet
-                        Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val repeatLabel = if (group.count > 1) "  × ${group.count}" else ""
-                                Text(
-                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" + repeatLabel +
-                                        " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
-                                    fontWeight = FontWeight.Bold
-                                )
-                                val sheetCutLength = sheet.cutSteps.sumOf { cut ->
-                                    val dx = cut.x2Mm - cut.x1Mm
-                                    val dy = cut.y2Mm - cut.y1Mm
-                                    sqrt(dx * dx + dy * dy)
-                                }
-                                StatisticsTable(
-                                    title = uiText(languageCode, "آمار ورق", "Sheet statistics"),
-                                    rows = listOf(
-                                        uiText(languageCode, "قطعات چیده‌شده", "Placed parts") to sheet.placements.size.toString(),
-                                        uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces),
-                                        uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces),
-                                        uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString(),
-                                        uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator)
-                                    )
-                                )
-                                OutlinedButton(
-                                    onClick = {
-                                        runCatching {
-                                            MdfCutPdfExporter.shareSheetImage(
-                                                context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator
-                                            )
-                                        }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(uiText(languageCode, "خروجی تصویر ورق", "Export sheet image")) }
-                                SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels, unitSystem, decimalPlaces, fractionDenominator)
-                                Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
-                                sheet.cutSteps.forEach { cut ->
-                                    val axisLabel = when (cut.axis) {
-                                        CutAxis.VERTICAL -> uiText(languageCode, "عمودی", "Vertical")
-                                        CutAxis.HORIZONTAL -> uiText(languageCode, "افقی", "Horizontal")
-                                    }
-                                    val start = if (cut.axis == CutAxis.VERTICAL) cut.y1Mm else cut.x1Mm
-                                    val end = if (cut.axis == CutAxis.VERTICAL) cut.y2Mm else cut.x2Mm
+
+                    val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
+                    val selectedGroupIndex = visibleSheetIndex.coerceIn(0, (sheetGroups.size - 1).coerceAtLeast(0))
+                    val selectedGroup = sheetGroups.getOrNull(selectedGroupIndex)
+                    if (selectedGroup != null) {
+                        val sheet = selectedGroup.sheet
+                        val sheetCutLength = sheet.cutSteps.sumOf { cut ->
+                            val dx = cut.x2Mm - cut.x1Mm
+                            val dy = cut.y2Mm - cut.y1Mm
+                            sqrt(dx * dx + dy * dy)
+                        }
+                        SectionBar(
+                            uiText(languageCode, "آمار ورق", "Sheet statistics"),
+                            sheetStatsExpanded,
+                            actions = {
+                                if (sheetGroups.size > 1) {
+                                    TextButton(
+                                        onClick = { visibleSheetIndex = (selectedGroupIndex - 1).coerceAtLeast(0) },
+                                        enabled = selectedGroupIndex > 0,
+                                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                    ) { Text("‹", fontSize = 23.sp) }
                                     Text(
-                                        "${cut.number}. $axisLabel · ${MeasurementUnits.fromMillimetres(start, unitSystem, decimalPlaces, fractionDenominator)} → ${MeasurementUnits.fromMillimetres(end, unitSystem, decimalPlaces, fractionDenominator)} · ${cut.partName}",
-                                        fontSize = 11.sp
+                                        "${selectedGroupIndex + 1} / ${sheetGroups.size}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 3.dp)
                                     )
+                                    TextButton(
+                                        onClick = { visibleSheetIndex = (selectedGroupIndex + 1).coerceAtMost(sheetGroups.lastIndex) },
+                                        enabled = selectedGroupIndex < sheetGroups.lastIndex,
+                                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)
+                                    ) { Text("›", fontSize = 23.sp) }
+                                }
+                            },
+                            onClick = { sheetStatsExpanded = !sheetStatsExpanded }
+                        )
+                        if (sheetStatsExpanded) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" +
+                                        (if (selectedGroup.count > 1) "  × ${selectedGroup.count}" else ""),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                                StatisticsTable(
+                                    title = uiText(languageCode, "مشخصات و آمار", "Details and statistics"),
+                                    rows = buildList {
+                                        add(uiText(languageCode, "ابعاد ورق", "Stock sheet") to
+                                            "${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}")
+                                        if (considerMaterials) add(uiText(languageCode, "جنس", "Material") to sheet.material)
+                                        add(uiText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
+                                        add(uiText(languageCode, "تعداد قطعات", "Placed parts") to sheet.placements.size.toString())
+                                        add(uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces))
+                                        add(uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces))
+                                        add(uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString())
+                                        add(uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
+                                        add(uiText(languageCode, "تکه‌های باقی‌مانده", "Reusable offcuts") to sheet.offcuts.size.toString())
+                                    }
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                MdfCutPdfExporter.shareSheetImage(
+                                                    context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator
+                                                )
+                                            }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(uiText(languageCode, "خروجی تصویر", "Export image"), fontSize = 12.sp) }
+                                    OutlinedButton(
+                                        enabled = !offcutsSavedForResult && sheet.offcuts.isNotEmpty(),
+                                        onClick = {
+                                            sheet.offcuts.forEach { offcut ->
+                                                store.saveOffcut(
+                                                    StoredOffcut(
+                                                        widthMm = offcut.height,
+                                                        heightMm = offcut.width,
+                                                        material = sheet.material,
+                                                        thicknessMm = sheet.thicknessMm,
+                                                        grainDirection = sheet.grainDirection,
+                                                        sourceProjectId = activeId,
+                                                        label = uiText(languageCode, "پرت ورق ${sheet.index}", "Offcut sheet ${sheet.index}")
+                                                    )
+                                                )
+                                            }
+                                            offcuts = store.loadOffcuts()
+                                            offcutsSavedForResult = true
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(uiText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 12.sp) }
+                                }
+                            }
+                        }
+
+                        Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
+                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                SheetPreview(
+                                    sheet,
+                                    Modifier.fillMaxWidth().height(300.dp),
+                                    showPanelLabels,
+                                    unitSystem,
+                                    decimalPlaces,
+                                    fractionDenominator
+                                )
+                            }
+                        }
+                    }
+
+                    if (output.unplaced.isNotEmpty()) {
+                        SectionBar(
+                            uiText(languageCode, "قطعات جا نشده", "Unable to fit"),
+                            noFitExpanded,
+                            onClick = { noFitExpanded = !noFitExpanded }
+                        )
+                        if (noFitExpanded) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
+                                output.unplaced.forEach { part ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "${MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator)}",
+                                            Modifier.weight(1f),
+                                            fontSize = 12.sp
+                                        )
+                                        if (showPanelLabels) Text(part.label.ifBlank { "—" }, Modifier.weight(1f), fontSize = 12.sp)
+                                        if (considerMaterials) Text(part.material, Modifier.weight(1f), fontSize = 12.sp)
+                                        Text("× ${part.quantity}", fontSize = 12.sp, color = Red)
+                                    }
+                                    HorizontalDivider(color = Color(0xFFE6E6E6))
                                 }
                             }
                         }
                     }
-                    if (output.unplaced.isNotEmpty()) Text("قطعات جا نشده: ${output.unplaced.joinToString { it.name }}", color = Red, modifier = Modifier.padding(12.dp))
+
+                    if (output.sheets.any { it.cutSteps.isNotEmpty() }) {
+                        SectionBar(
+                            uiText(languageCode, "ترتیب برش", "Cuts"),
+                            cutListExpanded,
+                            onClick = { cutListExpanded = !cutListExpanded }
+                        )
+                        if (cutListExpanded) {
+                            val sheetForCuts = selectedGroup?.sheet
+                            if (sheetForCuts != null) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                    Row(Modifier.fillMaxWidth().background(Color(0xFFEAEAEA)).padding(vertical = 5.dp)) {
+                                        Text("#", Modifier.width(28.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(uiText(languageCode, "قطعه", "Part"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(uiText(languageCode, "برش", "Cut"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(uiText(languageCode, "نتیجه", "Result"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                    sheetForCuts.cutSteps.forEach { cut ->
+                                        val axisLabel = if (cut.axis == CutAxis.VERTICAL) uiText(languageCode, "عمودی", "Vertical") else uiText(languageCode, "افقی", "Horizontal")
+                                        val coordinate = if (cut.axis == CutAxis.VERTICAL) cut.x1Mm else cut.y1Mm
+                                        val part = sheetForCuts.placements.firstOrNull { it.part.name == cut.partName }?.part
+                                        val panelDimension = part?.let {
+                                            "${MeasurementUnits.fromMillimetres(it.width, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(it.height, unitSystem, decimalPlaces, fractionDenominator)}"
+                                        } ?: cut.partName
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(cut.number.toString(), Modifier.width(28.dp), fontSize = 11.sp)
+                                            Text(panelDimension, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
+                                            Text("$axisLabel · ${MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator)}", Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
+                                            Text(cut.partName, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
+                                        }
+                                        HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("این نقشه قبل از برش واقعی باید با شرایط دستگاه و اپراتور بررسی شود.", color = Color(0xFF8A5A16), fontSize = 11.sp, modifier = Modifier.padding(12.dp))
                 }
                 Spacer(Modifier.height(85.dp))
