@@ -56,6 +56,20 @@ class CutListSettingsBehaviorTest {
         assertEquals(0.6, totals["ABS 2 mm"] ?: 0.0, 0.0001)
     }
 
+    @Test fun inventoryChoiceFitsMorePartsBeforeApplyingFewestCutsPriority() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 1000, heightMm = 1000, material = "MDF"),
+            StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF")
+        )
+        val parts = listOf(Part(1, "Shelf", 400, 400, 2, false))
+        val result = optimizeFromInventory(
+            inventory, parts, 3, true,
+            optimizationPriority = 1
+        )
+        assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertTrue(result.unplaced.isEmpty())
+    }
+
     @Test fun materialFilterMatchesPartsToTheCorrectStockType() {
         val inventory = listOf(
             StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"),
