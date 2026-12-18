@@ -837,25 +837,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             ) {
                                 if (widthFirst) {
                                     TableCell(row.width, { value ->
-                                        partRows = partRows.toMutableList().also { it[index] = row.copy(width = value) }
+                                        partRows = updatePartTableRow(partRows, index, row.copy(width = value))
                                     }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                     Box(dividerModifier)
                                     TableCell(row.length, { value ->
-                                        partRows = partRows.toMutableList().also { it[index] = row.copy(length = value) }
+                                        partRows = updatePartTableRow(partRows, index, row.copy(length = value))
                                     }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                                 } else {
                                     TableCell(row.length, { value ->
-                                        partRows = partRows.toMutableList().also { it[index] = row.copy(length = value) }
+                                        partRows = updatePartTableRow(partRows, index, row.copy(length = value))
                                     }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
                                     Box(dividerModifier)
                                     TableCell(row.width, { value ->
-                                        partRows = partRows.toMutableList().also { it[index] = row.copy(width = value) }
+                                        partRows = updatePartTableRow(partRows, index, row.copy(width = value))
                                     }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                 }
                                 Box(dividerModifier)
                                 TableCell(
                                     row.quantity,
-                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = value) } },
+                                    { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value)) },
                                     Modifier.weight(.55f),
                                     appText(languageCode, "تعداد", "Qty"),
                                     keyboardType = KeyboardType.Number
