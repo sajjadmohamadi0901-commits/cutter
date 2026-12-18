@@ -133,7 +133,10 @@ class LocalProjectStore(context: Context) {
         put("parts", JSONArray().apply {
             project.parts.forEach { part ->
                 put(JSONObject().put("id", part.id).put("name", part.name).put("width", part.width)
-                    .put("height", part.height).put("quantity", part.quantity).put("canRotate", part.canRotate))
+                    .put("height", part.height).put("quantity", part.quantity).put("canRotate", part.canRotate)
+                    .put("label", part.label).put("material", part.material).put("grainDirection", part.grainDirection)
+                    .put("edgeTop", part.edgeTop).put("edgeLeft", part.edgeLeft)
+                    .put("edgeBottom", part.edgeBottom).put("edgeRight", part.edgeRight))
             }
         })
     }
@@ -142,8 +145,13 @@ class LocalProjectStore(context: Context) {
         val array = value.optJSONArray("parts") ?: JSONArray()
         val parts = (0 until array.length()).map { index ->
             array.getJSONObject(index).let { part ->
-                Part(part.getLong("id"), part.getString("name"), part.getInt("width"), part.getInt("height"),
-                    part.getInt("quantity"), part.optBoolean("canRotate", true))
+                Part(
+                    part.getLong("id"), part.getString("name"), part.getInt("width"), part.getInt("height"),
+                    part.getInt("quantity"), part.optBoolean("canRotate", true),
+                    part.optString("label", ""), part.optString("material", "MDF"),
+                    part.optString("grainDirection", "NONE"), part.optString("edgeTop", ""),
+                    part.optString("edgeLeft", ""), part.optString("edgeBottom", ""), part.optString("edgeRight", "")
+                )
             }
         }
         return MdfProject(
