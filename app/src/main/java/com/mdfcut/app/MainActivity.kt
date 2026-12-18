@@ -846,7 +846,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Text(appText(languageCode, "جنس", "Material"), Modifier.weight(materialWeight).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                             }
-                            Box(Modifier.width(actionWidth))
+                            Text(appText(languageCode, "رگه", "Grain"), Modifier.width(actionWidth).padding(horizontal = 2.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                         }
 
                         partRows.forEachIndexed { index, row ->
@@ -1008,7 +1009,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             HorizontalDivider(color = LineGray)
                         }
                     }
-                    Text(appText(languageCode, "طول، عرض، تعداد، نوع نوار و برچسب را در همان ردیف وارد کن. برای تنظیم نوار هر ضلع، از منوی ردیف وارد مشخصات شو.", "Enter length, width, quantity, banding and label in the same row. Use row details to configure each edge separately."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text(appText(languageCode, "طول، عرض، تعداد و برچسب را در ردیف وارد کن؛ روی خانه نوار بزن تا بانداژ چهار ضلع را یکسان یا جداگانه تنظیم کنی. علامت رگه بین بدون رگه، افقی و عمودی جابه‌جا می‌شود.", "Enter dimensions, quantity and label in each row. Tap Banding to set all four edges together or separately. Tap the grain icon to cycle through none, horizontal and vertical."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar(
@@ -1084,7 +1085,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Box(Modifier.width(116.dp))
+                            Text(appText(languageCode, "رگه / عملیات", "Grain / actions"), Modifier.width(116.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                     offcuts.forEach { item ->
