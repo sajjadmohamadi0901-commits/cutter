@@ -2,6 +2,7 @@ package com.mdfcut.app
 
 /** Central app localization catalog. UI strings are keyed by the English source phrase. */
 private val arabicStrings = mapOf(
+    "Banding" to "شريط الحواف",
     "New project" to "مشروع جديد",
     "Export backup" to "تصدير نسخة احتياطية",
     "Restore backup" to "استعادة النسخة الاحتياطية",
@@ -184,6 +185,7 @@ private val arabicStrings = mapOf(
 )
 
 private val turkishStrings = mapOf(
+    "Banding" to "Kenar bandı",
     "New project" to "Yeni proje",
     "Export backup" to "Yedeği dışa aktar",
     "Restore backup" to "Yedeği geri yükle",

@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,6 +45,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -59,7 +64,9 @@ internal data class TableRowDraft(
     val id: Long,
     val length: String = "",
     val width: String = "",
-    val quantity: String = "1",
+    val quantity: String = "",
+    val bandingType: String = "",
+    val bandingEdited: Boolean = false,
     val material: String = "MDF",
     val thickness: String = "16",
     val grainDirection: String = "UNKNOWN",
@@ -233,7 +240,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             thickness = it.thicknessMm.toString(),
                             grainDirection = it.grainDirection,
                             enabled = it.enabled,
-                            label = it.label
+                            label = it.label,
+                            bandingType = commonEdgeBandingValue(it).orEmpty()
                         )
                     } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), grainDirection = "NONE") }
                     val updatedProject = active.copy(parts = imported, updatedAtEpochMs = System.currentTimeMillis())
@@ -341,7 +349,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             thickness = it.thicknessMm.toString(),
             grainDirection = it.grainDirection,
             enabled = it.enabled,
-            label = it.label
+            label = it.label,
+            bandingType = commonEdgeBandingValue(it).orEmpty()
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong(), grainDirection = "NONE") }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
@@ -527,13 +536,22 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                             val existing = parts.firstOrNull { it.id == row.id }
                             val id = existing?.id ?: (maxOf(parts.maxOfOrNull { it.id } ?: 0L, System.currentTimeMillis()) + index)
-                            index to (existing?.copy(width = w, height = h, quantity = q, enabled = row.enabled, label = row.label, material = row.material) ?: Part(
+                            val basePart = existing?.copy(
+                                width = w,
+                                height = h,
+                                quantity = q,
+                                enabled = row.enabled,
+                                label = row.label,
+                                material = row.material
+                            ) ?: Part(
                                 id, "قطعه ${index + 1}", w, h, q, true,
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
                                 grainDirection = if (considerGrainDirection) row.grainDirection else "NONE",
                                 enabled = row.enabled
-                            ))
+                            )
+                            val savedPart = if (row.bandingEdited) applyUniformEdgeBanding(basePart, row.bandingType) else basePart
+                            index to savedPart
                         }
                         val enteredParts = parsedRows.map { it.second }
                         if (enteredParts.sumOf { it.quantity.toLong() } > CuttingEngine.MAX_TOTAL_PARTS) {
@@ -543,7 +561,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         if (enteredParts.isNotEmpty()) {
                             parts = enteredParts
                             partRows = partRows.mapIndexed { index, row ->
-                                parsedRows.firstOrNull { it.first == index }?.second?.let { row.copy(id = it.id) } ?: row
+                                parsedRows.firstOrNull { it.first == index }?.second?.let { savedPart ->
+                                    row.copy(
+                                        id = savedPart.id,
+                                        bandingType = commonEdgeBandingValue(savedPart).orEmpty(),
+                                        bandingEdited = false
+                                    )
+                                } ?: row
                             }
                             save(enteredParts)
                         }
@@ -740,8 +764,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         saved?.material ?: row.material,
                                         saved?.thicknessMm?.toString() ?: row.thickness,
                                         saved?.grainDirection ?: row.grainDirection,
-                                        saved?.edgeTop.orEmpty(), saved?.edgeLeft.orEmpty(),
-                                        saved?.edgeBottom.orEmpty(), saved?.edgeRight.orEmpty(),
+                                        if (row.bandingEdited) row.bandingType else saved?.edgeTop.orEmpty(),
+                                        if (row.bandingEdited) row.bandingType else saved?.edgeLeft.orEmpty(),
+                                        if (row.bandingEdited) row.bandingType else saved?.edgeBottom.orEmpty(),
+                                        if (row.bandingEdited) row.bandingType else saved?.edgeRight.orEmpty(),
                                         row.enabled.toString()
                                     )
                                 }
@@ -759,111 +785,203 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    val partGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24.dp else 0.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        Row(Modifier.width(partGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            if (showPanelLabels) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.9f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // All primary entry fields stay within the phone width; optional material
+                        // information shares the available space instead of forcing horizontal scroll.
+                        val actionWidth = if (considerGrainDirection) 54.dp else 32.dp
+                        val materialWeight = if (considerMaterials) 0.62f else 0f
+                        val dividerModifier = Modifier.width(1.dp).fillMaxHeight().background(LineGray)
+
+                        Row(
+                            Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"),
+                                Modifier.weight(1f).padding(horizontal = 3.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false
+                            )
+                            Box(dividerModifier)
+                            Text(
+                                if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"),
+                                Modifier.weight(1f).padding(horizontal = 3.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false
+                            )
+                            Box(dividerModifier)
+                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.55f).padding(horizontal = 2.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Box(dividerModifier)
+                            Text(appText(languageCode, "نوار", "Banding"), Modifier.weight(.95f).padding(horizontal = 2.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Box(dividerModifier)
+                            Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.85f).padding(horizontal = 2.dp),
+                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             if (considerMaterials) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.8f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Box(dividerModifier)
+                                Text(appText(languageCode, "جنس", "Material"), Modifier.weight(materialWeight).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                             }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Box(Modifier.width((88 + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp))
+                            Box(Modifier.width(actionWidth))
                         }
-                    }
-                    partRows.forEachIndexed { index, row ->
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        Row(Modifier.width(partGridWidth).height(32.dp).background(if (!row.enabled) Color(0xFFE7E7E7) else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
-                            if (widthFirst) {
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
-                            } else {
-                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
-                            }
-                            if (showPanelLabels) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.label, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = v) } }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
-                            }
-                            if (considerMaterials) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.material, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
-                            }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width((88 + (if (bandingEnabled) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (bandingEnabled) {
-                                    TextButton(
-                                        onClick = { if (row.id > 0) editingPartId = row.id },
-                                        enabled = row.id > 0,
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.width(24.dp)
-                                    ) { Text("▧", color = Color(0xFF607D8B), fontSize = 17.sp) }
-                                } else if (considerThickness) {
-                                    TextButton(
-                                        onClick = { if (row.id > 0) editingPartId = row.id },
-                                        enabled = row.id > 0,
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.width(24.dp)
-                                    ) { Text("⚙", color = Color(0xFF607D8B), fontSize = 16.sp) }
+
+                        partRows.forEachIndexed { index, row ->
+                            var rowMenuExpanded by remember(row.id) { mutableStateOf(false) }
+                            Row(
+                                Modifier.fillMaxWidth().height(34.dp).background(
+                                    if (!row.enabled) Color(0xFFE7E7E7)
+                                    else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)
+                                ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (widthFirst) {
+                                    TableCell(row.width, { value ->
+                                        partRows = partRows.toMutableList().also { it[index] = row.copy(width = value) }
+                                    }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
+                                    Box(dividerModifier)
+                                    TableCell(row.length, { value ->
+                                        partRows = partRows.toMutableList().also { it[index] = row.copy(length = value) }
+                                    }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                } else {
+                                    TableCell(row.length, { value ->
+                                        partRows = partRows.toMutableList().also { it[index] = row.copy(length = value) }
+                                    }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                    Box(dividerModifier)
+                                    TableCell(row.width, { value ->
+                                        partRows = partRows.toMutableList().also { it[index] = row.copy(width = value) }
+                                    }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
                                 }
-                                if (considerGrainDirection) {
-                                    TextButton(
-                                        onClick = {
-                                            val nextGrain = when (row.grainDirection) {
-                                                "NONE" -> "HORIZONTAL"
-                                                "HORIZONTAL" -> "VERTICAL"
-                                                else -> "NONE"
-                                            }
-                                            val changedRow = row.copy(grainDirection = nextGrain)
-                                            partRows = partRows.toMutableList().also { it[index] = changedRow }
-                                            if (row.id > 0) {
-                                                val updated = parts.map { if (it.id == row.id) it.copy(grainDirection = nextGrain, canRotate = nextGrain == "NONE") else it }
-                                                parts = updated
-                                                save(updated)
-                                            }
-                                            result = null
-                                        },
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.width(24.dp)
-                                    ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 17.sp) }
-                                }
-                                TextButton(
-                                    onClick = {
-                                        val changedRow = row.copy(enabled = !row.enabled)
-                                        partRows = partRows.toMutableList().also { it[index] = changedRow }
-                                        if (row.id > 0) {
-                                            val updated = parts.map { if (it.id == row.id) it.copy(enabled = changedRow.enabled) else it }
-                                            parts = updated
-                                            save(updated)
+                                Box(dividerModifier)
+                                TableCell(
+                                    row.quantity,
+                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = value) } },
+                                    Modifier.weight(.55f),
+                                    appText(languageCode, "تعداد", "Qty"),
+                                    keyboardType = KeyboardType.Number
+                                )
+                                Box(dividerModifier)
+                                TextCell(
+                                    row.bandingType,
+                                    { value ->
+                                        partRows = partRows.toMutableList().also {
+                                            it[index] = row.copy(bandingType = value, bandingEdited = true)
                                         }
-                                        result = null
                                     },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(if (row.enabled) "✓" else "□", color = Green, fontSize = 20.sp) }
-                                TextButton(onClick = {
-                                    if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
-                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index, grainDirection = "NONE") }
-                                    result = null
-                                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
-                            }
+                                    Modifier.weight(.95f),
+                                    appText(languageCode, "نوار", "Banding"),
+                                    fontSizeSp = 10
+                                )
+                                Box(dividerModifier)
+                                TextCell(
+                                    row.label,
+                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) } },
+                                    Modifier.weight(.85f),
+                                    appText(languageCode, "برچسب", "Label"),
+                                    fontSizeSp = 10
+                                )
+                                if (considerMaterials) {
+                                    Box(dividerModifier)
+                                    TextCell(
+                                        row.material,
+                                        { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = value) } },
+                                        Modifier.weight(materialWeight),
+                                        appText(languageCode, "جنس", "Material"),
+                                        fontSizeSp = 9
+                                    )
+                                }
+                                Box(dividerModifier)
+                                Row(Modifier.width(actionWidth), verticalAlignment = Alignment.CenterVertically) {
+                                    if (considerGrainDirection) {
+                                        TextButton(
+                                            onClick = {
+                                                val nextGrain = when (row.grainDirection) {
+                                                    "NONE" -> "HORIZONTAL"
+                                                    "HORIZONTAL" -> "VERTICAL"
+                                                    else -> "NONE"
+                                                }
+                                                val changedRow = row.copy(grainDirection = nextGrain)
+                                                partRows = partRows.toMutableList().also { it[index] = changedRow }
+                                                if (row.id > 0) {
+                                                    val updated = parts.map {
+                                                        if (it.id == row.id) it.copy(grainDirection = nextGrain, canRotate = nextGrain == "NONE") else it
+                                                    }
+                                                    parts = updated
+                                                    save(updated)
+                                                }
+                                                result = null
+                                            },
+                                            contentPadding = PaddingValues(0.dp),
+                                            modifier = Modifier.width(22.dp).focusProperties { canFocus = false }
+                                        ) {
+                                            Text(when (row.grainDirection) {
+                                                "HORIZONTAL" -> "↔"
+                                                "VERTICAL" -> "↕"
+                                                else -> "✳"
+                                            }, color = Color(0xFF607D8B), fontSize = 16.sp)
+                                        }
+                                    }
+                                    Box(Modifier.width(30.dp)) {
+                                        IconButton(
+                                            onClick = { rowMenuExpanded = true },
+                                            modifier = Modifier.size(28.dp).focusProperties { canFocus = false }
+                                        ) {
+                                            Icon(Icons.Default.MoreVert, contentDescription = appText(languageCode, "عملیات ردیف", "Row actions"),
+                                                tint = Color(0xFF455A64), modifier = Modifier.size(19.dp))
+                                        }
+                                        DropdownMenu(
+                                            expanded = rowMenuExpanded,
+                                            onDismissRequest = { rowMenuExpanded = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(appText(languageCode, "مشخصات قطعه و اضلاع نوار", "Part details / edge banding")) },
+                                                enabled = row.id > 0,
+                                                onClick = {
+                                                    rowMenuExpanded = false
+                                                    editingPartId = row.id.takeIf { it > 0 }
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        if (row.enabled) appText(languageCode, "غیرفعال کردن ردیف", "Disable row")
+                                                        else appText(languageCode, "فعال کردن ردیف", "Enable row")
+                                                    )
+                                                },
+                                                onClick = {
+                                                    rowMenuExpanded = false
+                                                    val changedRow = row.copy(enabled = !row.enabled)
+                                                    partRows = partRows.toMutableList().also { it[index] = changedRow }
+                                                    if (row.id > 0) {
+                                                        val updated = parts.map { if (it.id == row.id) it.copy(enabled = changedRow.enabled) else it }
+                                                        parts = updated
+                                                        save(updated)
+                                                    }
+                                                    result = null
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(appText(languageCode, "حذف ردیف", "Delete row"), color = Red) },
+                                                onClick = {
+                                                    rowMenuExpanded = false
+                                                    if (row.id > 0) {
+                                                        val updated = parts.filterNot { it.id == row.id }
+                                                        parts = updated
+                                                        save(updated)
+                                                    }
+                                                    partRows = partRows.toMutableList().also {
+                                                        it[index] = TableRowDraft(-System.currentTimeMillis() - index, grainDirection = "NONE")
+                                                    }
+                                                    result = null
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+                            HorizontalDivider(color = LineGray)
                         }
-                        }
-                        HorizontalDivider(color = LineGray)
                     }
-                    Text(appText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+                    Text(appText(languageCode, "طول، عرض، تعداد، نوع نوار و برچسب را در همان ردیف وارد کن. برای تنظیم نوار هر ضلع، از منوی ردیف وارد مشخصات شو.", "Enter length, width, quantity, banding and label in the same row. Use row details to configure each edge separately."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar(
@@ -1903,6 +2021,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             onSave = { changedPart ->
                 val updated = parts.map { if (it.id == changedPart.id) changedPart else it }
                 parts = updated
+                partRows = partRows.map { row ->
+                    if (row.id == changedPart.id) row.copy(
+                        label = changedPart.label,
+                        material = changedPart.material,
+                        grainDirection = changedPart.grainDirection,
+                        bandingType = commonEdgeBandingValue(changedPart).orEmpty(),
+                        bandingEdited = false
+                    ) else row
+                }
                 save(updated)
                 editingPartId = null
                 result = null
@@ -1964,23 +2091,33 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 }
 
 @Composable
-private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
+private fun TableCell(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String,
+    keyboardType: KeyboardType = KeyboardType.Decimal
+) {
+    val focusManager = LocalFocusManager.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
                 value = value,
-                onValueChange = { next -> if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next) },
+                onValueChange = { next ->
+                    if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next)
+                },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
                     color = Color(0xFF222222)
                 ),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) Text(hint, fontSize = 11.sp, color = Color.Gray)
+                        if (value.isEmpty()) Text(hint, fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false)
                         inner()
                     }
                 }
@@ -1990,22 +2127,31 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
 }
 
 @Composable
-private fun TextCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
+private fun TextCell(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String,
+    fontSizeSp: Int = 12
+) {
+    val focusManager = LocalFocusManager.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 12.sp,
+                    fontSize = fontSizeSp.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                     textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
                     color = Color(0xFF222222)
                 ),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) Text(hint, fontSize = 10.sp, color = Color.Gray, maxLines = 1)
+                        if (value.isEmpty()) Text(hint, fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false)
                         inner()
                     }
                 }
@@ -2280,7 +2426,7 @@ private fun SheetPreview(
     highlightedCutNumber: Int? = null
 ) {
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
-    var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
+    var labelScale by remember(sheet.index) { mutableFloatStateOf(1.15f) }
     var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
     var paletteIndex by remember(sheet.index) { mutableIntStateOf(0) }
     var dimensionsVisible by remember(sheet.index) { mutableStateOf(true) }
@@ -2365,7 +2511,7 @@ private fun SheetPreview(
             Canvas(Modifier.fillMaxSize()) {
                 val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
                 val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
-                val dimensionMargin = if (dimensionsVisible) 42f else 10f
+                val dimensionMargin = if (dimensionsVisible) 52f else 10f
                 val baseScale = min(
                     (size.width - dimensionMargin).coerceAtLeast(1f) / displayWidth.coerceAtLeast(1),
                     (size.height - dimensionMargin).coerceAtLeast(1f) / displayHeight.coerceAtLeast(1)
@@ -2417,7 +2563,8 @@ private fun SheetPreview(
                     drawRect(Color(0xFF455A64), origin, rectSize, style = Stroke(1f))
 
                     if (dimensionsVisible && rectSize.width > 22f && rectSize.height > 22f) {
-                        textPaint.textSize = (maxOf(8f, min(rectSize.width, rectSize.height) * 0.12f) * labelScale / zoom).coerceIn(7f, 20f)
+                        textPaint.textSize = (maxOf(12f, min(rectSize.width, rectSize.height) * 0.16f) * labelScale).coerceIn(12f, 24f)
+                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         val widthValue = if (rotated90) part.height else part.width
                         val heightValue = if (rotated90) part.width else part.height
                         drawContext.canvas.nativeCanvas.drawText(
@@ -2441,7 +2588,7 @@ private fun SheetPreview(
                     }
 
                     if (showLabels && rectSize.width > 18f && rectSize.height > 18f) {
-                        textPaint.textSize = (min(15f, min(rectSize.width, rectSize.height) * 0.22f) * labelScale / zoom).coerceAtLeast(6f)
+                        textPaint.textSize = (min(18f, min(rectSize.width, rectSize.height) * 0.24f) * labelScale).coerceIn(11f, 22f)
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
                         drawContext.canvas.nativeCanvas.drawText(
                             part.part.label.ifBlank { "P" + (index + 1) },
@@ -2463,7 +2610,7 @@ private fun SheetPreview(
                         drawLine(cutColor, start, end, strokeWidth = if (isHighlighted) 5f else 2.5f)
                         textPaint.color = if (isHighlighted) android.graphics.Color.rgb(255, 143, 0)
                             else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.RED else android.graphics.Color.BLUE
-                        textPaint.textSize = ((if (isHighlighted) 15f else 11f) * labelScale / zoom).coerceIn(7f, 18f)
+                        textPaint.textSize = ((if (isHighlighted) 18f else 14f) * labelScale).coerceIn(12f, 22f)
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
                         drawContext.canvas.nativeCanvas.drawText(
                             (index + 1).toString(),
@@ -2482,7 +2629,7 @@ private fun SheetPreview(
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(190, 83, 83)
                         strokeWidth = 1.4f
-                        textSize = 12f
+                        textSize = 15f * labelScale
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     }

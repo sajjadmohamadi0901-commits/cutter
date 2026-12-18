@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.7 — Compact part entry and readable sheet labels
+- Added inline per-row banding entry; a selected banding name is applied to all four edges, while the part-details dialog still allows individual edge choices.
+- Made the parts table responsive so length, width, quantity, banding and label remain visible within the screen width, with material and grain controls sharing the remaining space.
+- Left quantity cells blank by default for both parts and stock rows.
+- Added keyboard Next navigation between numeric and text entry cells.
+- Increased cutting-diagram dimension, label and cut-number text sizes; zoom now scales the text instead of cancelling its enlargement.
+- Increased Android versionCode to 17 and versionName to 0.10.7.
+
 ## 0.10.6 — Reusable offcut quality tie-breaker
 - When candidate layouts tie on unplaced panels and the selected primary objectives, prefer the plan with the largest reusable offcut; equal-area remnants are ranked by the width of their shorter side.
 - Kept least-waste, fewest-cuts and smallest-stock priorities ahead of the new secondary offcut-quality comparison.
