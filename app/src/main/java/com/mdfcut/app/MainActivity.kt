@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -638,7 +639,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
                                     fontWeight = FontWeight.Bold
                                 )
-                                SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels)
+                                SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels, unitSystem, decimalPlaces, fractionDenominator)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
                                     val axisLabel = when (cut.axis) {
@@ -1046,42 +1047,89 @@ private fun SummaryBox(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, showLabels: Boolean = true) {
+private fun SheetPreview(
+    sheet: SheetResult,
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = true,
+    unitSystem: String = MeasurementUnits.MM,
+    decimalPlaces: Int = 2,
+    fractionDenominator: Int = 16
+) {
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
-    var palette by remember(sheet.index) { mutableIntStateOf(0) }
-    var showRuler by remember(sheet.index) { mutableStateOf(true) }
-    var labelsVisible by remember(sheet.index) { mutableStateOf(showLabels) }
-    var locked by remember(sheet.index) { mutableStateOf(false) }
+    var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
+    var coloredPanels by remember(sheet.index) { mutableStateOf(true) }
+    var dimensionsVisible by remember(sheet.index) { mutableStateOf(true) }
+    var cutOrderVisible by remember(sheet.index) { mutableStateOf(false) }
+    var rotated90 by remember(sheet.index) { mutableStateOf(false) }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
-    val palettes = listOf(
-        listOf(Color(0xFFE9E1EB), Color(0xFFDDE8F0), Color(0xFFE8E8E8), Color(0xFFE2E9E0), Color(0xFFF0E5D8)),
-        listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5)),
-        listOf(Color(0xFFE8D7C3), Color(0xFFD7E4D5), Color(0xFFD9DFEA), Color(0xFFF0D8D8), Color(0xFFE5E0D2))
+
+    val palette = listOf(
+        Color(0xFFF8F8FF), Color(0xFFFFF8F8), Color(0xFFF8FFF8),
+        Color(0xFFF8FFFF), Color(0xFFFFFFF0), Color(0xFFFFF8FF)
     )
-    Column(modifier.background(Color(0xFFF1F3F4))) {
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xFFE5E8E9)).padding(horizontal = 3.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { locked = !locked }, contentPadding = PaddingValues(3.dp)) { Text(if (locked) "🔒" else "🔓", fontSize = 18.sp) }
-            TextButton(onClick = { zoom = (zoom / 1.2f).coerceAtLeast(0.5f) }, contentPadding = PaddingValues(3.dp)) { Text("−", fontSize = 22.sp) }
-            TextButton(onClick = { zoom = (zoom * 1.2f).coerceAtMost(4f) }, contentPadding = PaddingValues(3.dp)) { Text("⌕+", fontSize = 18.sp) }
-            TextButton(onClick = { labelScale = (labelScale + .15f).coerceAtMost(2.5f) }, contentPadding = PaddingValues(3.dp)) { Text("Aᴀ", fontSize = 16.sp) }
-            TextButton(onClick = { labelScale = (labelScale - .15f).coerceAtLeast(.55f) }, contentPadding = PaddingValues(3.dp)) { Text("Aₐ", fontSize = 16.sp) }
-            TextButton(onClick = { palette = (palette + 1) % palettes.size }, contentPadding = PaddingValues(3.dp)) { Text("●", color = Color(0xFF607D8B), fontSize = 21.sp) }
-            TextButton(onClick = { showRuler = !showRuler }, contentPadding = PaddingValues(3.dp)) { Text("▤", fontSize = 19.sp, color = if (showRuler) Green else Color.Gray) }
-            TextButton(onClick = { labelsVisible = !labelsVisible }, contentPadding = PaddingValues(3.dp)) { Text("№", fontSize = 18.sp, color = if (labelsVisible) Green else Color.Gray) }
-            TextButton(onClick = { zoom = 1f; labelScale = 1f; palette = 0; showRuler = true; labelsVisible = showLabels; panX = 0f; panY = 0f }, contentPadding = PaddingValues(3.dp)) { Text("↻", fontSize = 21.sp) }
+    val baseTextSize = 12.sp
+    val resetEnabled = zoom != 1f || labelScale != 1f || panX != 0f || panY != 0f
+
+    Column(modifier.background(Color(0xFFF3F3F3))) {
+        BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFFE7EAEC))) {
+            val showRotate = maxWidth > 420.dp
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 1.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                        contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی",
+                        tint = if (panZoomEnabled) Green else Color(0xFF455A64),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f },
+                    enabled = resetEnabled,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2f) }, enabled = zoom < 2f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 2f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                }
+                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }, enabled = zoom > 0.5f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.5f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                }
+                IconButton(onClick = { labelScale = (labelScale + 0.2f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { labelScale = (labelScale - 0.2f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { coloredPanels = !coloredPanels }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Palette, contentDescription = "رنگی‌کردن قطعات", tint = if (coloredPanels) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                }
+                if (showRotate) {
+                    IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
         }
+
         Box(
             Modifier.fillMaxWidth().weight(1f).padding(5.dp)
-                .pointerInput(locked) {
+                .pointerInput(panZoomEnabled) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
-                        if (!locked) {
-                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 4f)
+                        if (panZoomEnabled) {
+                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 2f)
                             panX += pan.x
                             panY += pan.y
                         }
@@ -1090,64 +1138,108 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, show
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val baseScale = min(size.width / sheet.sheetWidth, size.height / sheet.sheetHeight)
+                val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
+                val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
+                val baseScale = min(size.width / displayWidth.coerceAtLeast(1), size.height / displayHeight.coerceAtLeast(1))
                 val scale = baseScale * zoom
-                val rulerSpace = if (showRuler) 20f else 4f
-                val ox = (size.width - sheet.sheetWidth * scale) / 2f + rulerSpace + panX
-                val oy = (size.height - sheet.sheetHeight * scale) / 2f + rulerSpace + panY
-                drawRect(Color.White, Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale))
-                sheet.offcuts.forEach {
-                    drawRect(Color(0xFFDDE5E8), Offset(ox + it.x * scale, oy + it.y * scale), Size(it.width * scale, it.height * scale))
+                val ox = (size.width - displayWidth * scale) / 2f + panX
+                val oy = (size.height - displayHeight * scale) / 2f + panY
+
+                fun mappedRect(x: Int, y: Int, width: Int, height: Int): Pair<Offset, Size> {
+                    val left = if (rotated90) y else x
+                    val top = if (rotated90) sheet.sheetWidth - x - width else y
+                    val w = if (rotated90) height else width
+                    val h = if (rotated90) width else height
+                    return Pair(Offset(ox + left * scale, oy + top * scale), Size(w * scale, h * scale))
                 }
-                val colors = palettes[palette]
-                sheet.placements.forEachIndexed { index, p ->
-                    val x = ox + p.x * scale; val y = oy + p.y * scale; val w = p.width * scale; val h = p.height * scale
-                    drawRect(colors[index % colors.size], Offset(x, y), Size(w, h))
-                    drawRect(Color(0xFF455A64), Offset(x, y), Size(w, h), style = Stroke(1f))
+
+                fun mappedPoint(x: Int, y: Int): Offset {
+                    return if (rotated90) {
+                        Offset(ox + y * scale, oy + (sheet.sheetWidth - x) * scale)
+                    } else {
+                        Offset(ox + x * scale, oy + y * scale)
+                    }
                 }
-                sheet.cutSteps.forEach { cut ->
-                    drawLine(Color(0xFFD34B4B),
-                        Offset((ox + cut.x1Mm * scale).toFloat(), (oy + cut.y1Mm * scale).toFloat()),
-                        Offset((ox + cut.x2Mm * scale).toFloat(), (oy + cut.y2Mm * scale).toFloat()), 1.2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f)))
+
+                drawRect(Color.White, Offset(ox, oy), Size(displayWidth * scale, displayHeight * scale))
+
+                sheet.offcuts.forEach { offcut ->
+                    val (origin, rectSize) = mappedRect(offcut.x, offcut.y, offcut.width, offcut.height)
+                    drawRect(Color(0xFFDDE5E8), origin, rectSize)
+                    drawRect(Color(0xFFB6C0C5), origin, rectSize, style = Stroke(0.8f))
                 }
-                drawRect(Color(0xFF263238), Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale), style = Stroke(2f))
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.DKGRAY
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
-                if (labelsVisible) {
-                    sheet.placements.forEachIndexed { index, p ->
-                        val w = p.width * scale; val h = p.height * scale
-                        if (w > 10 && h > 10) {
-                            paint.textSize = (min(15f, min(w, h) * .25f) * labelScale).coerceAtLeast(6f)
-                            drawContext.canvas.nativeCanvas.drawText(
-                                p.part.label.ifBlank { "P${index + 1}" },
-                                ox + (p.x + p.width / 2f) * scale,
-                                oy + (p.y + p.height / 2f) * scale,
-                                paint
-                            )
-                        }
+
+                sheet.placements.forEachIndexed { index, part ->
+                    val (origin, rectSize) = mappedRect(part.x, part.y, part.width, part.height)
+                    val fill = if (coloredPanels) palette[index % palette.size] else Color.White
+                    drawRect(fill, origin, rectSize)
+                    drawRect(Color(0xFF455A64), origin, rectSize, style = Stroke(1f))
+
+                    if (dimensionsVisible && rectSize.width > 22f && rectSize.height > 22f) {
+                        textPaint.textSize = (maxOf(8f, min(rectSize.width, rectSize.height) * 0.12f) * labelScale / zoom).coerceIn(7f, 20f)
+                        val widthValue = if (rotated90) part.height else part.width
+                        val heightValue = if (rotated90) part.width else part.height
+                        drawContext.canvas.nativeCanvas.drawText(
+                            MeasurementUnits.fromMillimetres(widthValue, unitSystem, decimalPlaces, fractionDenominator),
+                            origin.x + rectSize.width / 2f,
+                            origin.y + textPaint.textSize * 1.2f,
+                            textPaint
+                        )
+                        val nativeCanvas = drawContext.canvas.nativeCanvas
+                        val cx = origin.x + textPaint.textSize * 1.15f
+                        val cy = origin.y + rectSize.height / 2f
+                        nativeCanvas.save()
+                        nativeCanvas.rotate(-90f, cx, cy)
+                        nativeCanvas.drawText(
+                            MeasurementUnits.fromMillimetres(heightValue, unitSystem, decimalPlaces, fractionDenominator),
+                            cx,
+                            cy,
+                            textPaint
+                        )
+                        nativeCanvas.restore()
+                    }
+
+                    if (showLabels && rectSize.width > 18f && rectSize.height > 18f) {
+                        textPaint.textSize = (min(15f, min(rectSize.width, rectSize.height) * 0.22f) * labelScale / zoom).coerceAtLeast(6f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        drawContext.canvas.nativeCanvas.drawText(
+                            part.part.label.ifBlank { "P" + (index + 1) },
+                            origin.x + rectSize.width / 2f,
+                            origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f,
+                            textPaint
+                        )
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     }
                 }
-                if (showRuler) {
-                    val ruler = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.rgb(120, 130, 135)
-                        textSize = 10f
-                        textAlign = Paint.Align.CENTER
+
+                if (cutOrderVisible) {
+                    sheet.cutSteps.forEachIndexed { index, cut ->
+                        val start = mappedPoint(cut.x1Mm, cut.y1Mm)
+                        val end = mappedPoint(cut.x2Mm, cut.y2Mm)
+                        val cutColor = if (cut.axis == CutAxis.VERTICAL) Color(0xFFD32F2F) else Color(0xFF304FFE)
+                        drawLine(cutColor, start, end, strokeWidth = 2.5f)
+                        textPaint.color = if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.RED else android.graphics.Color.BLUE
+                        textPaint.textSize = (11f * labelScale / zoom).coerceIn(7f, 16f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        drawContext.canvas.nativeCanvas.drawText(
+                            (index + 1).toString(),
+                            (start.x + end.x) / 2f + 5f,
+                            (start.y + end.y) / 2f - 4f,
+                            textPaint
+                        )
+                        textPaint.color = android.graphics.Color.DKGRAY
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     }
-                    drawContext.canvas.nativeCanvas.drawText(sheet.sheetWidth.toString(), ox + sheet.sheetWidth * scale / 2f, (oy - 5f).coerceAtLeast(10f), ruler)
-                    drawContext.canvas.nativeCanvas.drawText(sheet.sheetHeight.toString(), (ox - 5f).coerceAtLeast(10f), oy + sheet.sheetHeight * scale / 2f, ruler)
                 }
+
+                drawRect(Color(0xFF263238), Offset(ox, oy), Size(displayWidth * scale, displayHeight * scale), style = Stroke(2f))
             }
         }
-        Text(
-            "بزرگ‌نمایی ${(zoom * 100).toInt()}٪   •   ${sheet.sheetWidth} × ${sheet.sheetHeight} mm",
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-            fontSize = 10.sp,
-            color = Color(0xFF607D8B),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
     }
 }
