@@ -941,21 +941,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
                         SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
                         SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
-                        if (considerMaterials) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(uiText(languageCode, "جنس موردنظر", "Material"), Modifier.weight(1f), fontSize = 13.sp)
-                                Box {
-                                    TextButton(onClick = { showMaterialMenu = true }) { Text(selectedMaterial) }
-                                    DropdownMenu(expanded = showMaterialMenu, onDismissRequest = { showMaterialMenu = false }) {
-                                        listOf("MDF", "HDF", "نئوپان", "پلای‌وود").forEach { material ->
-                                            DropdownMenuItem(text = { Text(material) }, onClick = {
-                                                selectedMaterial = material; showMaterialMenu = false; save(materialValue = material)
-                                            })
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
                             Text(
