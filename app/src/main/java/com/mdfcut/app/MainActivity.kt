@@ -815,7 +815,8 @@ internal fun optimizeFromInventory(
     optimizationPriority: Int = 0,
     cuttingOptions: CuttingOptions = CuttingOptions(),
     considerMaterials: Boolean = false,
-    considerGrainDirection: Boolean = false
+    considerGrainDirection: Boolean = false,
+    considerThickness: Boolean = false
 ): CuttingResult {
     require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
     data class StockKey(val length: Int, val width: Int, val material: String, val grain: String, val thickness: Int)
@@ -839,7 +840,8 @@ internal fun optimizeFromInventory(
                 val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
                 val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
                     batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
-                materialMatches && grainMatches
+                val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
+                materialMatches && grainMatches && thicknessMatches
             }
             if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {
