@@ -68,8 +68,7 @@ fun MdfSettingsDialog(
                     priority.toString(),
                     listOf(
                         "0" to if (language == "en") "Least wasted area" else "کمترین پرت ورق",
-                        "1" to if (language == "en") "Fewest cuts" else "کمترین تعداد برش",
-                        "2" to if (language == "en") "Smaller stock sheets first" else "ابتدا ورق‌های کوچک‌تر"
+                        "1" to if (language == "en") "Fewest cuts" else "کمترین تعداد برش"
                     )
                 ) { priority = it.toIntOrNull() ?: 0 }
                 SettingDropdownRow(
