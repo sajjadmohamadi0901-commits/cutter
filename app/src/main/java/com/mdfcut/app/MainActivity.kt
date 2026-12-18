@@ -60,14 +60,6 @@ private val LineGray = Color(0xFFBDBDBD)
 private val Green = Color(0xFF27833B)
 private val Red = Color(0xFFC62828)
 
-internal fun sheetDimensionLabel(millimetres: Int): String {
-    val centimetres = millimetres / 10.0
-    return if (millimetres % 10 == 0) {
-        (millimetres / 10).toString()
-    } else {
-        String.format(java.util.Locale.US, "%.1f", centimetres)
-    }
-}
 
 internal data class TableRowDraft(
     val id: Long,
@@ -2580,7 +2572,7 @@ private fun SheetPreview(
                         val widthValue = if (rotated90) part.height else part.width
                         val heightValue = if (rotated90) part.width else part.height
                         drawContext.canvas.nativeCanvas.drawText(
-                            sheetDimensionLabel(widthValue),
+                            MeasurementUnits.fromMillimetresForSheetLabel(widthValue, unitSystem, decimalPlaces, fractionDenominator),
                             origin.x + rectSize.width / 2f,
                             origin.y + textPaint.textSize * 1.2f,
                             textPaint
@@ -2591,7 +2583,7 @@ private fun SheetPreview(
                         nativeCanvas.save()
                         nativeCanvas.rotate(-90f, cx, cy)
                         nativeCanvas.drawText(
-                            sheetDimensionLabel(heightValue),
+                            MeasurementUnits.fromMillimetresForSheetLabel(heightValue, unitSystem, decimalPlaces, fractionDenominator),
                             cx,
                             cy,
                             textPaint
