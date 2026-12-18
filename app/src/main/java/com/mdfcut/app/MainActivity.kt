@@ -126,6 +126,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showInventoryMenu by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showSafetyRestoreConfirm by remember { mutableStateOf(false) }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
     var editingOffcutId by remember { mutableStateOf<String?>(null) }
@@ -247,6 +248,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             }
             error = if (csvImportTarget == "parts") "ورود قطعات از CSV با موفقیت انجام شد." else "ورود موجودی از CSV با موفقیت انجام شد."
         }.onFailure { error = it.message ?: "فایل CSV معتبر نیست." }
+    }
+    val safetyBackupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportSafetyBackup().toByteArray(Charsets.UTF_8)) }
+                ?: throw IllegalStateException("امکان نوشتن نسخه ایمن وجود ندارد.")
+            error = "نسخه پشتیبان ایمن ذخیره شد."
+        }.onFailure { error = it.message ?: "خطا در ذخیره نسخه ایمن" }
     }
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
@@ -393,6 +401,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(
                                     text = { Text(uiText(languageCode, "بازیابی نسخه پشتیبان", "Restore backup")) },
                                     onClick = { showProjects = false; backupImportLauncher.launch(arrayOf("application/json", "text/json")) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "خروجی نسخه ایمن خودکار", "Export safety snapshot")) },
+                                    onClick = { showProjects = false; safetyBackupExportLauncher.launch("MDFCut-safety-backup.json") }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "بازگردانی نسخه ایمن خودکار", "Restore safety snapshot")) },
+                                    onClick = { showProjects = false; showSafetyRestoreConfirm = true }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -1263,6 +1279,31 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 Spacer(Modifier.height(85.dp))
             }
         }
+    }
+
+    if (showSafetyRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSafetyRestoreConfirm = false },
+            title = { Text(uiText(languageCode, "بازگردانی نسخه ایمن", "Restore safety snapshot")) },
+            text = { Text(uiText(languageCode, "اطلاعات فعلی پروژه‌ها و موجودی با نسخه ذخیره‌شده قبل از آخرین تغییر جایگزین می‌شود. ادامه می‌دهید؟", "Current projects and stock inventory will be replaced with the saved pre-change snapshot. Continue?")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        store.restoreSafetyBackup()
+                        projects = store.loadProjects()
+                        if (projects.isNotEmpty()) activeId = projects.first().id
+                        projectReloadKey++
+                        offcuts = store.loadOffcuts()
+                        result = null
+                        error = uiText(languageCode, "نسخه ایمن بازیابی شد.", "Safety snapshot restored.")
+                    }.onFailure { error = it.message ?: "خطا در بازیابی نسخه ایمن" }
+                    showSafetyRestoreConfirm = false
+                }) { Text(uiText(languageCode, "بازیابی", "Restore")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSafetyRestoreConfirm = false }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+            }
+        )
     }
 
     if (showSettingsDialog) {
