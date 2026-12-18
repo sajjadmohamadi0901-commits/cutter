@@ -58,18 +58,47 @@ data class CuttingResult(val sheets: List<SheetResult>, val unplaced: List<Part>
 }
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
-/** First-fit guillotine MVP. The cut list is theoretical and must be checked against the actual saw. */
+/**
+ * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
+ * operator has no cut-direction preference, all three split-direction strategies.
+ * The selected plan is still a heuristic result, not a proof of global optimality.
+ */
 object CuttingEngine {
  fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
+  val area: (Part) -> Long = { it.width.toLong() * it.height }
+  val longest: (Part) -> Int = { maxOf(it.width, it.height) }
+  val shortest: (Part) -> Int = { minOf(it.width, it.height) }
+  val byArea = compareByDescending<Part> { area(it) }
+   .thenByDescending { longest(it) }
+   .thenByDescending { shortest(it) }
+   .thenBy { it.id }
+
+  // Different deterministic orderings matter for guillotine packing: the first split
+  // changes the free rectangles available to every later part.
   val orderings = listOf(
-   input.sortedByDescending { it.width.toLong() * it.height },
-   input.sortedByDescending { maxOf(it.width, it.height) },
-   input.sortedByDescending { minOf(it.width, it.height) },
-   input.sortedByDescending { it.width },
-   input.sortedByDescending { it.height },
-   input.sortedByDescending { it.width.toLong() + it.height }
-  )
-  val results = orderings.map { optimizeSingleOrder(stockW, stockH, kerf, it, options) }
+   input.sortedWith(byArea),
+   input.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { it.id }),
+   input.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { it.id }),
+   input.asReversed()
+  ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
+
+  // With no preference, compare horizontal-first, vertical-first and the balanced split.
+  // An explicit user preference is respected and is never overridden by the search.
+  val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2)
+   else listOf(options.cutOrientationPreference)
+  val results = orderings.flatMap { ordered ->
+   splitStrategies.map { strategy ->
+    optimizeSingleOrder(stockW, stockH, kerf, ordered, options.copy(cutOrientationPreference = strategy))
+   }
+  }
   val priority = options.optimizationPriority.coerceIn(0, 1)
   return if (priority == 1) {
    results.minWithOrNull(
