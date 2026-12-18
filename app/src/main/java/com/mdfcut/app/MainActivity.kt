@@ -763,7 +763,7 @@ internal fun optimizeFromInventory(
     require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
     data class StockKey(val length: Int, val width: Int, val material: String, val grain: String, val thickness: Int)
     data class StockBatch(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int, var quantity: Int)
-    data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>)
+    data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>, val placedCount: Int)
 
     val batches = inventory.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection, it.thicknessMm) }
         .map { entry ->
@@ -793,18 +793,20 @@ internal fun optimizeFromInventory(
             val beforeCount = remaining.sumOf { it.quantity }
             val afterCount = after.sumOf { it.quantity }
             if (afterCount >= beforeCount) return@mapIndexedNotNull null
-            Candidate(index, firstSheet, after)
+            Candidate(index, firstSheet, after, beforeCount - afterCount)
         }
 
         val best = if (priority == 1) {
             candidates.minWithOrNull(
-                compareBy<Candidate> { it.sheet.cutSteps.size }
+                compareByDescending<Candidate> { it.placedCount }
+                    .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
             )
         } else {
             candidates.minWithOrNull(
-                compareBy<Candidate> { it.sheet.wasteArea }
+                compareByDescending<Candidate> { it.placedCount }
+                    .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.sheetArea }
             )
