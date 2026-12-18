@@ -1,17 +1,23 @@
 # Changelog
 
-## 0.3.0 — CutList-style settings and inventory-aware cutting
-- Removed raw sheet dimensions from the Options section; stock dimensions are sourced from the Inventory table.
-- Added persistent per-project cut thickness, material filter, panel labels, one-sheet-only and grain-direction settings.
-- Added banding enable/disable and four-edge, long-edge or short-edge banding length calculation.
-- Added inventory-aware planning with available sheet quantities and optional single-sheet limit.
-- Added regression tests for inventory limits and banding length.
+## 0.4.0 — CutList Optimizer settings and per-part finishing
+- Added settings for optimization priority (least waste / fewest cuts), cut orientation, units, dimension order, decimal precision, fractional-inch precision, minimum offcut size and identical-layout grouping.
+- Added per-project settings persistence.
+- Added unit-aware input and output conversions for metric, imperial and fractional inch dimensions.
+- Added raw-sheet edge trim settings and cut-coordinate offsets.
+- Added material and grain compatibility matching between parts and available stock.
+- Added per-part labels, material, grain direction and individual edge-band selection.
+- Added banding totals grouped by PVC/ABS type.
+- Added regression tests for units, cut orientation, edge trim, material/grain constraints and layout grouping.
+
+## 0.3.0 — Inventory-driven cutting and main options
+- Removed separate stock dimension fields from Options; stock sizes are taken from the inventory table.
+- Added saw kerf, material, panel label, single-sheet and grain options.
+- Added banding direction and summary.
 
 ## 0.2.0 — Compact table entry
 - Added editable table rows for parts and inventory.
 - Reduced row height and table spacing to match the reference app.
 
 ## 0.1.0 — MDFCut initial Android MVP
-- Added Persian offline-first Android interface.
-- Added part entry, guillotine layout and cut-plan preview.
-- Added local project storage and automated build workflow.
+- Added Persian offline-first Android interface and guillotine cutting engine.
