@@ -2,14 +2,14 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
 
-## Current version — 0.6.0
+## Current version — 0.7.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
 - Available stock dimensions and quantity are read from the Inventory table.
 - Each stock row stores its own material, thickness and grain direction; saved inventory metadata can be edited later.
 - Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
-- Create, switch, rename and delete locally saved projects.
+- Create, switch, duplicate, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
 
 ### Options and settings
@@ -28,6 +28,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Per-part material, thickness and grain direction.
 - Individual banding selection for top, left, bottom and right edges.
 - PVC / ABS banding totals by band type.
+- A guided workshop mode steps through each cut, shows blade position and highlights the active cut on the sheet diagram.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
 - Generate printable part-label sheets with part code, dimensions, material, thickness, grain and edge-banding details.
 - Save usable offcuts from a cutting result back into stock inventory.
@@ -35,6 +36,8 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Offline behavior
 - Projects and settings are stored on the device.
 - No network permission is needed for the cutting calculation.
+- Complete JSON backup/restore supports manual transfer between devices.
+- Cloud synchronization across devices is not implemented yet; it requires a configured backend and account/authentication flow.
 - Server-side calculation is intentionally not provided in this offline edition.
 
 ## Build and tests
@@ -46,15 +49,16 @@ gradle assembleDebug
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
 ## Signed release APK
-The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.6.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.7.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
 
 For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
 
 ## Known differences and limits
 - The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently has Persian and English UI; additional translations are not yet complete.
 - The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
+- Cloud project synchronization is not implemented yet; existing local projects remain usable and can be transferred through the JSON backup/restore workflow.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
-- Optimization evaluates multiple deterministic part-ordering strategies and compares them using the selected objective; it is still a heuristic, not a globally optimal search.
+- Optimization evaluates multiple deterministic part-ordering and split-direction strategies and compares candidates using the selected objective; it is still a heuristic, not a globally optimal search.
 - The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste or cut-count priority.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.

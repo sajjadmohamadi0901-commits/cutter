@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Optimizer search and guided workshop mode
+- Expanded deterministic guillotine search across twelve part orderings.
+- Added horizontal-first and vertical-first candidate evaluation when no explicit cut direction is selected; explicit user preferences remain respected.
+- Added a guided workshop mode with previous/next cut navigation, blade position and active-cut highlighting.
+- Added duplicate-project support without replacing the source project.
+- Exposed thickness matching in Options and added the inventory thickness column.
+- Increased Android versionCode to 7 and versionName to 0.7.0.
+
 ## 0.4.0 — CutList Optimizer settings and per-part finishing
 - Added settings for optimization priority (least waste / fewest cuts), cut orientation, units, dimension order, decimal precision, fractional-inch precision, minimum offcut size and identical-layout grouping.
 - Added per-project settings persistence.

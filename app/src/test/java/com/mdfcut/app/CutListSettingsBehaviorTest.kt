@@ -7,6 +7,30 @@ import org.junit.Test
 class CutListSettingsBehaviorTest {
     private fun singlePart(): List<Part> = listOf(Part(1, "Panel", 600, 400, 1, false))
 
+    @Test fun automaticSearchPlacesAtLeastAsManyPartsAsEitherFixedSplitDirection() {
+        val stockW = 1000
+        val stockH = 800
+        val parts = listOf(
+            Part(1, "Tall", 760, 250, 2, true),
+            Part(2, "Wide", 250, 760, 2, true),
+            Part(3, "Shelf", 490, 320, 2, true),
+            Part(4, "Rail", 120, 620, 3, true)
+        )
+        val automatic = CuttingEngine.optimize(stockW, stockH, 3, parts, CuttingOptions(cutOrientationPreference = 0))
+        val horizontal = CuttingEngine.optimize(stockW, stockH, 3, parts, CuttingOptions(cutOrientationPreference = 1))
+        val vertical = CuttingEngine.optimize(stockW, stockH, 3, parts, CuttingOptions(cutOrientationPreference = 2))
+
+        val automaticPlaced = automatic.sheets.sumOf { it.placements.size }
+        val horizontalPlaced = horizontal.sheets.sumOf { it.placements.size }
+        val verticalPlaced = vertical.sheets.sumOf { it.placements.size }
+        assertTrue(automaticPlaced >= horizontalPlaced)
+        assertTrue(automaticPlaced >= verticalPlaced)
+        assertEquals(
+            parts.sumOf { it.quantity },
+            automaticPlaced + automatic.unplaced.sumOf { it.quantity }
+        )
+    }
+
     @Test fun cutOrientationPreferenceChangesFirstCutDirection() {
         val stockW = 1000
         val stockH = 800
