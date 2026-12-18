@@ -275,6 +275,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
             it.quantity.toString(),
+            material = it.material,
+            thickness = it.thicknessMm.toString(),
+            grainDirection = it.grainDirection,
             enabled = it.enabled,
             label = it.label
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
@@ -663,12 +666,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     showInventoryMenu = false
                                 })
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
-                                    val header = listOf("length", "width", "quantity", "material", "thickness", "grainDirection", "enabled")
+                                    val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "enabled")
                                     val data = offcuts.map { item ->
                                         listOf(
                                             MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator),
                                             MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator),
-                                            "1", item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
+                                            "1", item.label, item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
                                         )
                                     }
                                     csvContentToExport = CsvExchange.encode(listOf(header) + data)
@@ -706,7 +709,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                     offcuts.forEach { item ->
-                        Row(Modifier.fillMaxWidth().height(32.dp).background(if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        Row(Modifier.width(stockGridWidth).height(32.dp).background(if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)), verticalAlignment = Alignment.CenterVertically) {
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
@@ -742,6 +746,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     contentPadding = PaddingValues(0.dp)
                                 ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
+                        }
                         }
                         Text(
                             "${item.material} · ${item.thicknessMm} mm · ${when (item.grainDirection) { "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain"); "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain"); else -> uiText(languageCode, "جهت رگه نامشخص", "Grain unknown") }}",
@@ -1093,7 +1098,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 id = Long.MIN_VALUE,
                 material = editingOffcut.material,
                 thickness = editingOffcut.thicknessMm.toString(),
-                grainDirection = editingOffcut.grainDirection
+                grainDirection = editingOffcut.grainDirection,
+                label = editingOffcut.label
             ),
             languageCode = languageCode,
             onDismiss = { editingOffcutId = null },
@@ -1102,7 +1108,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     editingOffcut.copy(
                         material = updated.material,
                         thicknessMm = updated.thickness.toInt(),
-                        grainDirection = updated.grainDirection
+                        grainDirection = updated.grainDirection,
+                        label = updated.label
                     )
                 )
                 offcuts = store.loadOffcuts()
@@ -1206,6 +1213,31 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) Text(hint, fontSize = 11.sp, color = Color.Gray)
+                        inner()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TextCell(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    color = Color(0xFF222222)
+                ),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(hint, fontSize = 10.sp, color = Color.Gray, maxLines = 1)
                         inner()
                     }
                 }
