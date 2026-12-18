@@ -1575,7 +1575,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        uiText(
+                        appText(
                             languageCode,
                             "گذرواژه حداقل ۱۰ نویسه باشد. این گذرواژه را جداگانه نگه دارید؛ بدون آن بازیابی فایل ممکن نیست.",
                             "Use at least 10 characters. Keep this password separately; the backup cannot be restored without it."
@@ -1634,7 +1634,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        uiText(
+                        appText(
                             languageCode,
                             "گذرواژه‌ای را وارد کنید که هنگام ساخت این فایل استفاده شده است.",
                             "Enter the password used when this backup was created."

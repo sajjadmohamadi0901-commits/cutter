@@ -44,7 +44,7 @@ fun PartDetailsDialog(
     var bottom by remember(part.id) { mutableStateOf(part.edgeBottom) }
     var right by remember(part.id) { mutableStateOf(part.edgeRight) }
 
-    val en = languageCode == "en"
+    val rotationLockedByGrain = considerGrainDirection && grain != "NONE"
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(appText(languageCode, "مشخصات قطعه", "Part details")) },
@@ -105,7 +105,6 @@ fun PartDetailsDialog(
                 }
 
                 HorizontalDivider()
-                val rotationLockedByGrain = considerGrainDirection && grain != "NONE"
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
