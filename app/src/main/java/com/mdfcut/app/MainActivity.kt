@@ -1401,7 +1401,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         modifier = Modifier.weight(1f)
                                     ) { Text(appText(languageCode, "خروجی تصویر", "Export image"), fontSize = 12.sp) }
                                     OutlinedButton(
-                                        enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
+                                        enabled = !offcutsSavedForResult && output.sheets.isNotEmpty(),
                                         onClick = {
                                             val newOffcuts = output.sheets.flatMap { sourceSheet ->
                                                 sourceSheet.offcuts.map { offcut ->
@@ -1414,12 +1414,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                     )
                                                 }
                                             }
-                                            store.saveOffcuts(newOffcuts)
+                                            store.replaceConsumedOffcuts(output.sheets.mapNotNull { it.sourceStockId }.toSet(), newOffcuts)
                                             offcuts = store.loadOffcuts()
                                             offcutsSavedForResult = true
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text(appText(languageCode, "ذخیره پرت‌ها", "Save offcuts"), fontSize = 12.sp) }
+                                    ) { Text(appText(languageCode, "ثبت مصرف و ذخیره پرت‌ها", "Confirm use & save offcuts"), fontSize = 12.sp) }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
@@ -1534,7 +1534,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             modifier = Modifier.weight(1f)
                         ) { Text(appText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
                         OutlinedButton(
-                            enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
+                            enabled = !offcutsSavedForResult && output.sheets.isNotEmpty(),
                             onClick = {
                                 val newOffcuts = output.sheets.flatMap { sheet ->
                                     sheet.offcuts.map { offcut ->
@@ -1546,12 +1546,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         )
                                     }
                                 }
-                                store.saveOffcuts(newOffcuts)
+                                store.replaceConsumedOffcuts(output.sheets.mapNotNull { it.sourceStockId }.toSet(), newOffcuts)
                                 offcuts = store.loadOffcuts()
                                 offcutsSavedForResult = true
                             },
                             modifier = Modifier.weight(1f)
-                        ) { Text(appText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
+                        ) { Text(appText(languageCode, "ثبت مصرف / ذخیره پرت", "Confirm use / save offcuts"), fontSize = 11.sp) }
                     }
 
                     if (output.unplaced.isNotEmpty()) {
@@ -2350,12 +2350,28 @@ internal fun optimizeFromInventory(
 ): CuttingResult {
     require(inventory.any { it.enabled }) { "هیچ ورق فعالی در موجودی وجود ندارد." }
     data class StockKey(val length: Int, val width: Int, val material: String, val grain: String, val thickness: Int)
-    data class StockBatch(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int, var quantity: Int)
+    data class StockBatch(
+        val width: Int,
+        val height: Int,
+        val material: String,
+        val grain: String,
+        val thickness: Int,
+        val stockIds: MutableList<String>,
+        var quantity: Int
+    )
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>, val placedCount: Int)
 
     val batches = inventory.filter { it.enabled }.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection, it.thicknessMm) }
         .map { entry ->
-            StockBatch(entry.key.length, entry.key.width, entry.key.material, entry.key.grain, entry.key.thickness, entry.value.size)
+            StockBatch(
+                entry.key.length,
+                entry.key.width,
+                entry.key.material,
+                entry.key.grain,
+                entry.key.thickness,
+                entry.value.map { it.id }.toMutableList(),
+                entry.value.size
+            )
         }
         .toMutableList()
 
@@ -2418,13 +2434,16 @@ internal fun optimizeFromInventory(
             )
         } ?: break
 
+        val selectedBatch = batches[best.batchIndex]
+        val consumedStockId = selectedBatch.stockIds.removeAt(0)
         chosenSheets += best.sheet.copy(
             index = chosenSheets.size + 1,
-            material = batches[best.batchIndex].material,
-            grainDirection = batches[best.batchIndex].grain,
-            thicknessMm = batches[best.batchIndex].thickness
+            material = selectedBatch.material,
+            grainDirection = selectedBatch.grain,
+            thicknessMm = selectedBatch.thickness,
+            sourceStockId = consumedStockId
         )
-        batches[best.batchIndex].quantity--
+        selectedBatch.quantity--
         remaining = best.remaining
         if (onlyOneSheet) break
     }
