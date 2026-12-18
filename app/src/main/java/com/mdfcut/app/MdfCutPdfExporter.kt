@@ -9,6 +9,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -16,6 +24,7 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.util.Locale
 import kotlin.math.min
 
@@ -169,6 +178,68 @@ object MdfCutPdfExporter {
         }
     }
 
+    fun printSheet(
+        context: Context,
+        projectName: String,
+        sheet: SheetResult,
+        unit: String,
+        decimals: Int,
+        denominator: Int
+    ) {
+        val cutPages = if (sheet.cutSteps.size <= 17) listOf(sheet.cutSteps)
+            else listOf(sheet.cutSteps.take(17)) + sheet.cutSteps.drop(17).chunked(42)
+        val pageCount = cutPages.size.coerceAtLeast(1)
+        val document = PdfDocument()
+        val safe = safeName(projectName)
+        val file = File(context.cacheDir, "exports/MDFCut-$safe-sheet-${sheet.index}-print.pdf")
+        try {
+            file.parentFile?.mkdirs()
+            cutPages.forEachIndexed { pageIndex, cuts ->
+                val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageIndex + 1).create())
+                val canvas = page.canvas
+                drawHeader(canvas, "نقشه برش ورق ${sheet.index}", projectName)
+                val maxW = PAGE_W - MARGIN * 2
+                var y = 100f
+                if (pageIndex == 0) {
+                    drawSheet(canvas, sheet, MARGIN, y, maxW, 390f, unit, decimals, denominator)
+                    y += 410f
+                    paragraph(canvas,
+                        "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}    ·    تعداد قطعات: ${sheet.placements.size}",
+                        MARGIN, y, maxW, 12f, true)
+                    y += 28f
+                } else {
+                    paragraph(canvas,
+                        "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}",
+                        MARGIN, y, maxW, 12f, true)
+                    y += 32f
+                }
+                paragraph(canvas, "ترتیب برش ${if (pageCount > 1) "(صفحه ${pageIndex + 1} از $pageCount)" else ""}", MARGIN, y, maxW, 13f, true)
+                y += 22f
+                cuts.forEach { cut ->
+                    val axis = if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"
+                    val from = if (cut.axis == CutAxis.VERTICAL) cut.y1Mm else cut.x1Mm
+                    val to = if (cut.axis == CutAxis.VERTICAL) cut.y2Mm else cut.x2Mm
+                    val line = "${cut.number}. $axis  ·  ${fmt(from, unit, decimals, denominator)} تا ${fmt(to, unit, decimals, denominator)}  ·  ${cut.partName}"
+                    y += paragraph(canvas, line, MARGIN, y, maxW, 10f) + 2f
+                }
+                footer(canvas, pageIndex + 1)
+                document.finishPage(page)
+            }
+            FileOutputStream(file).use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+        printManager.print(
+            "MDFCut-$safe-sheet-${sheet.index}",
+            PdfFilePrintAdapter(file, pageCount),
+            PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                .build()
+        )
+    }
+
     fun shareLabels(
         context: Context,
         projectName: String,
@@ -225,7 +296,11 @@ object MdfCutPdfExporter {
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
             if (rect.width() > 35f && rect.height() > 22f) {
                 val label = placement.part.label.ifBlank { placement.part.name }
-                paragraph(canvas, label, rect.left + 2f, rect.centerY() - 8f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                paragraph(canvas, label, rect.left + 2f, rect.centerY() - 10f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                if (rect.width() > 58f && rect.height() > 34f) {
+                    val dimensions = "${MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)} × ${MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)}"
+                    paragraph(canvas, dimensions, rect.left + 2f, rect.centerY() + 3f, rect.width() - 4f, 7f, true, Color.DKGRAY)
+                }
             }
         }
         sheet.cutSteps.forEach { cut ->
@@ -310,6 +385,63 @@ object MdfCutPdfExporter {
         }
         context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
+
+private class PdfFilePrintAdapter(
+    private val file: File,
+    private val pageCount: Int
+) : PrintDocumentAdapter() {
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal,
+        callback: LayoutResultCallback,
+        extras: Bundle?
+    ) {
+        if (cancellationSignal.isCanceled) {
+            callback.onLayoutCancelled()
+            return
+        }
+        val info = PrintDocumentInfo.Builder(file.name)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(pageCount)
+            .build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<PageRange>,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal,
+        callback: WriteResultCallback
+    ) {
+        try {
+            FileInputStream(file).use { input ->
+                FileOutputStream(destination.fileDescriptor).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        if (cancellationSignal.isCanceled) {
+                            callback.onWriteCancelled()
+                            return
+                        }
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                }
+            }
+            callback.onWriteFinished(arrayOf(PageRange(0, pageCount - 1)))
+        } catch (error: Exception) {
+            callback.onWriteFailed(error.message ?: "امکان آماده‌سازی فایل چاپ وجود ندارد.")
+        }
+    }
+
+    override fun onFinish() {
+        file.delete()
+        super.onFinish()
+    }
+}
+
 
     private fun safeName(value: String): String = value.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").take(40).ifBlank { "project" }
 }

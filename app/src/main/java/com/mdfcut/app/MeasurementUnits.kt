@@ -18,12 +18,11 @@ object MeasurementUnits {
     val options = listOf(
         UnitOption(GENERIC, "عمومی", "Generic"),
         UnitOption(MM, "میلی‌متر", "Millimetres (mm)"),
-        UnitOption(CM, "سانتی‌متر", "Centimetres (cm)"),
-        UnitOption(INCHES, "اینچ", "Inches"),
-        UnitOption(INCHES_FRAC, "اینچ کسری", "Fractional inches"),
-        UnitOption(FEET_INCHES, "فوت و اینچ", "Feet and inches"),
-        UnitOption(FEET_INCHES_FRAC, "فوت و اینچ کسری", "Feet and fractional inches")
+        UnitOption(CM, "سانتی‌متر", "Centimetres (cm)")
     )
+
+    fun supportedUnit(unit: String): String =
+        if (unit == GENERIC || unit == MM || unit == CM) unit else MM
 
     fun toMillimetres(input: String, unit: String, fractionDenominator: Int = 16, allowZero: Boolean = false): Int? {
         val value = if (unit == FEET_INCHES || unit == FEET_INCHES_FRAC) {

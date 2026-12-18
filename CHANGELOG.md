@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.9 — Simpler blue interface and material-efficient printing
+- Changed the app accent from green to blue and made Options controls more compact, with smaller labels and tighter spacing.
+- Simplified unit choices to Generic, millimetres and centimetres; legacy inch-based projects open in millimetres while preserving stored dimensions.
+- Removed advanced optimization priority choices. The default optimizer first places as many panels as possible, then prefers fewer stock sheets, lower unusable waste and better reusable offcuts.
+- Reordered results so per-sheet statistics and the cutting map appear before overall statistics.
+- Added direct Android print support for the selected sheet, including panel dimensions and cutting sequence.
+- Increased Android versionCode to 19 and versionName to 0.10.9.
+
 ## 0.10.8 — Cleaner sheet dimension labels
 - Sheet diagrams now preserve the selected measurement unit and show no more than one decimal place; unnecessary trailing .0 is omitted (for example, 40.0 becomes 40 and 40.2 remains 40.2).
 - Kept this formatting limited to the two dimensions printed inside each panel; outer sheet dimensions and exports are unchanged.

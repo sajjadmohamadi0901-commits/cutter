@@ -86,6 +86,13 @@ internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality
   largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
  )
 }
+internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
+ compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+  .thenBy { it.sheets.size }
+  .thenBy { it.wasteArea }
+  .thenByDescending { reusableOffcutQuality(it) }
+  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
@@ -180,11 +187,7 @@ object CuttingEngine {
     .thenBy { it.wasteArea }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
     .thenByDescending { reusableOffcutQuality(it) }
-   else -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-    .thenBy { it.wasteArea }
-    .thenBy { it.sheets.size }
-    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-    .thenByDescending { reusableOffcutQuality(it) }
+   else -> materialEfficiencyComparator()
   }
   // Keep only the best candidate instead of retaining every full layout in memory.
   // Expand quantities once per part ordering, then reuse that immutable list for each

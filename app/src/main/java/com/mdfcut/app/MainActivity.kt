@@ -57,7 +57,7 @@ import kotlin.math.sqrt
 private val HeaderDark = Color(0xFF263238)
 private val SectionGray = Color(0xFFD6D6D6)
 private val LineGray = Color(0xFFBDBDBD)
-private val Green = Color(0xFF27833B)
+private val Blue = Color(0xFF1976D2)
 private val Red = Color(0xFFC62828)
 
 
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = LocalProjectStore(applicationContext)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Green, secondary = HeaderDark, surface = Color(0xFFF5F5F5))) {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = HeaderDark, surface = Color(0xFFF5F5F5))) {
                 MdfCutScreen(store)
             }
         }
@@ -100,11 +100,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var parts by remember { mutableStateOf(active.parts) }
     var kerf by remember { mutableStateOf(active.kerfMm.toString()) }
     var languageCode by remember { mutableStateOf(active.languageCode) }
-    var unitSystem by remember { mutableStateOf(active.unitSystem) }
+    var unitSystem by remember { mutableStateOf(MeasurementUnits.supportedUnit(active.unitSystem)) }
     var widthFirst by remember { mutableStateOf(active.widthFirst) }
     var decimalPlaces by remember { mutableStateOf(active.decimalPlaces) }
     var fractionDenominator by remember { mutableStateOf(active.fractionDenominator) }
-    var optimizationPriority by remember { mutableStateOf(active.optimizationPriority) }
+    var optimizationPriority by remember { mutableIntStateOf(0) }
     var cutOrientationPreference by remember { mutableStateOf(active.cutOrientationPreference) }
     var minimumTrimValue by remember { mutableStateOf(active.minimumTrimDimensionMm.toString()) }
     var stackEqualLayouts by remember { mutableStateOf(active.stackEqualLayouts) }
@@ -339,12 +339,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
     LaunchedEffect(activeId, projectReloadKey) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
+        val simpleUnit = MeasurementUnits.supportedUnit(p.unitSystem)
         parts = p.parts
         stockRows = (0 until 3).map { TableRowDraft(-100L-it, material = p.material) }
         partRows = p.parts.map { TableRowDraft(
             it.id,
-            MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
-            MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
+            MeasurementUnits.fromMillimetres(it.width, simpleUnit, p.decimalPlaces, p.fractionDenominator),
+            MeasurementUnits.fromMillimetres(it.height, simpleUnit, p.decimalPlaces, p.fractionDenominator),
             it.quantity.toString(),
             material = it.material,
             thickness = it.thicknessMm.toString(),
@@ -353,20 +354,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             label = it.label,
             bandingType = commonEdgeBandingValue(it).orEmpty()
         ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong(), grainDirection = "NONE") }
-        kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        kerf = MeasurementUnits.fromMillimetres(p.kerfMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
-        unitSystem = p.unitSystem
+        unitSystem = simpleUnit
         widthFirst = p.widthFirst
         decimalPlaces = p.decimalPlaces
         fractionDenominator = p.fractionDenominator
-        optimizationPriority = p.optimizationPriority
+        optimizationPriority = 0
         cutOrientationPreference = p.cutOrientationPreference
-        minimumTrimValue = MeasurementUnits.fromMillimetres(p.minimumTrimDimensionMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        minimumTrimValue = MeasurementUnits.fromMillimetres(p.minimumTrimDimensionMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
         stackEqualLayouts = p.stackEqualLayouts
-        edgeTrimTop = MeasurementUnits.fromMillimetres(p.edgeTrimTopMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
-        edgeTrimRight = MeasurementUnits.fromMillimetres(p.edgeTrimRightMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
-        edgeTrimBottom = MeasurementUnits.fromMillimetres(p.edgeTrimBottomMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
-        edgeTrimLeft = MeasurementUnits.fromMillimetres(p.edgeTrimLeftMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimTop = MeasurementUnits.fromMillimetres(p.edgeTrimTopMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimRight = MeasurementUnits.fromMillimetres(p.edgeTrimRightMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimBottom = MeasurementUnits.fromMillimetres(p.edgeTrimBottomMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimLeft = MeasurementUnits.fromMillimetres(p.edgeTrimLeftMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
         selectedMaterial = p.material
         considerMaterials = p.considerMaterials
         considerThickness = p.considerThickness
@@ -397,7 +398,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         widthFirstValue: Boolean = widthFirst,
         decimalPlacesValue: Int = decimalPlaces,
         fractionDenominatorValue: Int = fractionDenominator,
-        optimizationPriorityValue: Int = optimizationPriority,
+        optimizationPriorityValue: Int = 0,
         minimizeRotationsValue: Boolean = minimizeRotations,
         cutOrientationPreferenceValue: Int = cutOrientationPreference,
         minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.minimumTrimDimensionMm,
@@ -695,7 +696,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                     },
-                    containerColor = Green,
+                    containerColor = Blue,
                     contentColor = Color.White
                 ) {
                     if (isCalculating) {
@@ -1110,7 +1111,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     },
                                     modifier = Modifier.weight(1f),
                                     contentPadding = PaddingValues(0.dp)
-                                ) { Text(if (item.enabled) "✓" else "□", color = Green, fontSize = 18.sp) }
+                                ) { Text(if (item.enabled) "✓" else "□", color = Blue, fontSize = 18.sp) }
                                 TextButton(
                                     onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
                                     modifier = Modifier.weight(1f),
@@ -1196,7 +1197,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     },
                                     contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier.weight(1f)
-                                ) { Text(if (row.enabled) "✓" else "□", color = Green, fontSize = 20.sp) }
+                                ) { Text(if (row.enabled) "✓" else "□", color = Blue, fontSize = 20.sp) }
                                 TextButton(
                                     onClick = {
                                         stockRows = stockRows.toMutableList().also {
@@ -1228,10 +1229,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
                 SectionBar(appText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
                 if (optionsExpanded) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(appText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
-                            SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(92.dp))
+                            Text(appText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 12.sp)
+                            SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(82.dp))
                         }
                         SettingsToggle(appText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
                             showPanelLabels = enabled
@@ -1293,92 +1294,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 if (error.isNotBlank()) Text(error, color = Red, modifier = Modifier.padding(12.dp))
                 result?.let { output ->
                     SectionBar(appText(languageCode, "نتیجه برش", "Cutting results"), true) {}
-                    val totalCutLength = output.sheets.sumOf { sheet ->
-                        sheet.cutSteps.sumOf { cut ->
-                            val dx = cut.x2Mm - cut.x1Mm
-                            val dy = cut.y2Mm - cut.y1Mm
-                            sqrt(dx * dx + dy * dy)
-                        }
-                    }
-                    SectionBar(
-                        appText(languageCode, "آمار کلی", "Overall statistics"),
-                        overallStatsExpanded,
-                        onClick = { overallStatsExpanded = !overallStatsExpanded }
-                    )
-                    if (overallStatsExpanded) {
-                        val stockSummary = output.sheets
-                            .groupBy { "${it.sheetWidth}x${it.sheetHeight}" }
-                            .entries
-                            .joinToString("\n") { (dimensions, sheets) ->
-                                "${sheets.size} × ${dimensions.replace("x", " × ")}"
-                            }
-                        val usedRatio = if (output.totalArea == 0L) 0 else (100.0 * output.usedArea / output.totalArea).toInt()
-                        val usedPartsForBanding = output.sheets.flatMap { it.placements }.map { it.part.copy(quantity = 1) }
-                        val globalBandingStats = if (bandingEnabled) bandingLengthsByType(usedPartsForBanding, bandingDirection) else emptyMap()
-                        StatisticsTable(
-                            title = appText(languageCode, "آمار", "Statistics"),
-                            rows = listOf(
-                                appText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
-                                appText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
-                                appText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
-                                appText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.reusableOffcutArea, unitSystem, decimalPlaces),
-                                appText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.sheets.sumOf { it.trimmedAreaMm2 }, unitSystem, decimalPlaces),
-                                appText(languageCode, "تعداد قطعات برش‌خورده", "Placed panels") to output.sheets.sumOf { it.placements.size }.toString(),
-                                appText(languageCode, "تعداد تکه‌های باقی‌مانده", "Reusable offcut pieces") to output.sheets.sumOf { it.offcuts.size }.toString(),
-                                appText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
-                                appText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
-                                appText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
-                                appText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) appText(languageCode, "کمترین تعداد برش", "Fewest cuts") else appText(languageCode, "کمترین پرت", "Least waste")
-                            ) + globalBandingStats.map { (type, meters) ->
-                                type to "${String.format("%.2f", meters)} m"
-                            }
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    MdfCutPdfExporter.shareReport(
-                                        context, active.name, output, parts, unitSystem,
-                                        decimalPlaces, fractionDenominator, bandingEnabled,
-                                        bandingLengthsByType(parts, bandingDirection)
-                                    )
-                                }.onFailure { error = it.message ?: "خطا در ساخت گزارش PDF" }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(appText(languageCode, "گزارش PDF", "PDF report"), fontSize = 12.sp) }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    MdfCutPdfExporter.shareLabels(
-                                        context, active.name, parts, unitSystem,
-                                        decimalPlaces, fractionDenominator
-                                    )
-                                }.onFailure { error = it.message ?: "خطا در ساخت لیبل‌ها" }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(appText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
-                        OutlinedButton(
-                            enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
-                            onClick = {
-                                val newOffcuts = output.sheets.flatMap { sheet ->
-                                    sheet.offcuts.map { offcut ->
-                                        offcut.toStoredOffcut(
-                                            material = sheet.material,
-                                            thicknessMm = sheet.thicknessMm,
-                                            grainDirection = sheet.grainDirection,
-                                            sourceProjectId = activeId
-                                        )
-                                    }
-                                }
-                                store.saveOffcuts(newOffcuts)
-                                offcuts = store.loadOffcuts()
-                                offcutsSavedForResult = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(appText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
-                    }
-
                     val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
                     // Workshop mode always walks every physical sheet, even when result view groups identical layouts.
                     val cuttingGroups = displaySheetGroups(output.sheets, 2).filter { it.sheet.cutSteps.isNotEmpty() }
@@ -1516,8 +1431,106 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     decimalPlaces,
                                     fractionDenominator
                                 )
-                            }
+                                OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    MdfCutPdfExporter.printSheet(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                                }.onFailure { error = it.message ?: "خطا در ارسال نقشه به چاپگر" }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(appText(languageCode, "چاپ مستقیم نقشه این ورق", "Print this sheet"))
                         }
+                    }
+                        }
+                    }
+
+                    val totalCutLength = output.sheets.sumOf { sheet ->
+                        sheet.cutSteps.sumOf { cut ->
+                            val dx = cut.x2Mm - cut.x1Mm
+                            val dy = cut.y2Mm - cut.y1Mm
+                            sqrt(dx * dx + dy * dy)
+                        }
+                    }
+                    SectionBar(
+                        appText(languageCode, "آمار کلی", "Overall statistics"),
+                        overallStatsExpanded,
+                        onClick = { overallStatsExpanded = !overallStatsExpanded }
+                    )
+                    if (overallStatsExpanded) {
+                        val stockSummary = output.sheets
+                            .groupBy { "${it.sheetWidth}x${it.sheetHeight}" }
+                            .entries
+                            .joinToString("\n") { (dimensions, sheets) ->
+                                "${sheets.size} × ${dimensions.replace("x", " × ")}"
+                            }
+                        val usedRatio = if (output.totalArea == 0L) 0 else (100.0 * output.usedArea / output.totalArea).toInt()
+                        val usedPartsForBanding = output.sheets.flatMap { it.placements }.map { it.part.copy(quantity = 1) }
+                        val globalBandingStats = if (bandingEnabled) bandingLengthsByType(usedPartsForBanding, bandingDirection) else emptyMap()
+                        StatisticsTable(
+                            title = appText(languageCode, "آمار", "Statistics"),
+                            rows = listOf(
+                                appText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
+                                appText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
+                                appText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
+                                appText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.reusableOffcutArea, unitSystem, decimalPlaces),
+                                appText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.sheets.sumOf { it.trimmedAreaMm2 }, unitSystem, decimalPlaces),
+                                appText(languageCode, "تعداد قطعات برش‌خورده", "Placed panels") to output.sheets.sumOf { it.placements.size }.toString(),
+                                appText(languageCode, "تعداد تکه‌های باقی‌مانده", "Reusable offcut pieces") to output.sheets.sumOf { it.offcuts.size }.toString(),
+                                appText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
+                                appText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
+                                appText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
+                                appText(languageCode, "هدف چیدمان", "Layout goal") to appText(languageCode, "بیشترین استفاده از ورق", "Maximum sheet utilization")
+                            ) + globalBandingStats.map { (type, meters) ->
+                                type to "${String.format("%.2f", meters)} m"
+                            }
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    MdfCutPdfExporter.shareReport(
+                                        context, active.name, output, parts, unitSystem,
+                                        decimalPlaces, fractionDenominator, bandingEnabled,
+                                        bandingLengthsByType(parts, bandingDirection)
+                                    )
+                                }.onFailure { error = it.message ?: "خطا در ساخت گزارش PDF" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(appText(languageCode, "گزارش PDF", "PDF report"), fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    MdfCutPdfExporter.shareLabels(
+                                        context, active.name, parts, unitSystem,
+                                        decimalPlaces, fractionDenominator
+                                    )
+                                }.onFailure { error = it.message ?: "خطا در ساخت لیبل‌ها" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(appText(languageCode, "لیبل قطعات", "Part labels"), fontSize = 12.sp) }
+                        OutlinedButton(
+                            enabled = !offcutsSavedForResult && output.sheets.any { it.offcuts.isNotEmpty() },
+                            onClick = {
+                                val newOffcuts = output.sheets.flatMap { sheet ->
+                                    sheet.offcuts.map { offcut ->
+                                        offcut.toStoredOffcut(
+                                            material = sheet.material,
+                                            thicknessMm = sheet.thicknessMm,
+                                            grainDirection = sheet.grainDirection,
+                                            sourceProjectId = activeId
+                                        )
+                                    }
+                                }
+                                store.saveOffcuts(newOffcuts)
+                                offcuts = store.loadOffcuts()
+                                offcutsSavedForResult = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(appText(languageCode, "ذخیره پرت", "Save offcuts"), fontSize = 11.sp) }
                     }
 
                     if (output.unplaced.isNotEmpty()) {
@@ -1668,7 +1681,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ": $completedWorkshopCutCount / $totalWorkshopCuts  ·  " +
                                             "${if (totalWorkshopCuts == 0) 100 else (completedWorkshopCutCount * 100 / totalWorkshopCuts)}%",
                                         fontSize = 12.sp,
-                                        color = Green
+                                        color = Blue
                                     )
                                     LinearProgressIndicator(
                                         progress = if (totalWorkshopCuts == 0) 1f else completedWorkshopCutCount.toFloat() / totalWorkshopCuts,
@@ -1677,7 +1690,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     if (activeCutCompleted) {
                                         Text(
                                             appText(languageCode, "این برش قبلاً انجام و ثبت شده است.", "This cut has already been marked complete."),
-                                            color = Green,
+                                            color = Blue,
                                             fontSize = 12.sp
                                         )
                                     }
@@ -2179,10 +2192,10 @@ private fun unitLabel(unit: String, languageCode: String = "fa"): String = when 
 @Composable
 private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp),
+        Modifier.fillMaxWidth().heightIn(min = 34.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, Modifier.weight(1f), fontSize = 14.sp)
+        Text(label, Modifier.weight(1f), fontSize = 12.sp)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -2375,10 +2388,10 @@ private fun SectionBar(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().background(SectionGray).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().background(SectionGray).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("◆  $title", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Color(0xFF444444))
+        Text("◆  $title", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color(0xFF444444))
         actions()
         Text(if (expanded) "⌄" else "›", fontSize = 22.sp, color = Color.DarkGray)
     }
@@ -2459,7 +2472,7 @@ private fun SheetPreview(
                     Icon(
                         if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock,
                         contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی",
-                        tint = if (panZoomEnabled) Green else Color(0xFF455A64),
+                        tint = if (panZoomEnabled) Blue else Color(0xFF455A64),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -2483,17 +2496,17 @@ private fun SheetPreview(
                     Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Green, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Blue, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                 }
                 if (showRotate) {
                     IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Green else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                     }
                 }
             }
