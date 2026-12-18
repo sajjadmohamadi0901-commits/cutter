@@ -21,7 +21,20 @@ data class MdfProject(
     val bandingEnabled: Boolean = false,
     val bandingDirection: String = "ALL_EDGES",
     val considerGrainDirection: Boolean = false,
-    val grainOrientation: String = "HORIZONTAL"
+    val grainOrientation: String = "HORIZONTAL",
+    val languageCode: String = "fa",
+    val unitSystem: String = "MM",
+    val widthFirst: Boolean = false,
+    val decimalPlaces: Int = 2,
+    val fractionDenominator: Int = 16,
+    val optimizationPriority: Int = 0,
+    val cutOrientationPreference: Int = 0,
+    val minimumTrimDimensionMm: Int = 0,
+    val stackEqualLayouts: Int = 0,
+    val edgeTrimTopMm: Int = 0,
+    val edgeTrimRightMm: Int = 0,
+    val edgeTrimBottomMm: Int = 0,
+    val edgeTrimLeftMm: Int = 0
 )
 
 /** A reusable, physically measured remnant stored for a later cutting job. */
@@ -104,6 +117,19 @@ class LocalProjectStore(context: Context) {
         put("bandingDirection", project.bandingDirection)
         put("considerGrainDirection", project.considerGrainDirection)
         put("grainOrientation", project.grainOrientation)
+        put("languageCode", project.languageCode)
+        put("unitSystem", project.unitSystem)
+        put("widthFirst", project.widthFirst)
+        put("decimalPlaces", project.decimalPlaces)
+        put("fractionDenominator", project.fractionDenominator)
+        put("optimizationPriority", project.optimizationPriority)
+        put("cutOrientationPreference", project.cutOrientationPreference)
+        put("minimumTrimDimensionMm", project.minimumTrimDimensionMm)
+        put("stackEqualLayouts", project.stackEqualLayouts)
+        put("edgeTrimTopMm", project.edgeTrimTopMm)
+        put("edgeTrimRightMm", project.edgeTrimRightMm)
+        put("edgeTrimBottomMm", project.edgeTrimBottomMm)
+        put("edgeTrimLeftMm", project.edgeTrimLeftMm)
         put("parts", JSONArray().apply {
             project.parts.forEach { part ->
                 put(JSONObject().put("id", part.id).put("name", part.name).put("width", part.width)
@@ -135,7 +161,20 @@ class LocalProjectStore(context: Context) {
             bandingEnabled = value.optBoolean("bandingEnabled", false),
             bandingDirection = value.optString("bandingDirection", "ALL_EDGES"),
             considerGrainDirection = value.optBoolean("considerGrainDirection", false),
-            grainOrientation = value.optString("grainOrientation", "HORIZONTAL")
+            grainOrientation = value.optString("grainOrientation", "HORIZONTAL"),
+            languageCode = value.optString("languageCode", "fa"),
+            unitSystem = value.optString("unitSystem", "MM"),
+            widthFirst = value.optBoolean("widthFirst", false),
+            decimalPlaces = value.optInt("decimalPlaces", 2).coerceIn(0, 10),
+            fractionDenominator = value.optInt("fractionDenominator", 16).let { if (it in listOf(2, 4, 8, 16, 32, 64)) it else 16 },
+            optimizationPriority = value.optInt("optimizationPriority", 0).coerceIn(0, 2),
+            cutOrientationPreference = value.optInt("cutOrientationPreference", 0).coerceIn(0, 2),
+            minimumTrimDimensionMm = value.optInt("minimumTrimDimensionMm", 0).coerceAtLeast(0),
+            stackEqualLayouts = value.optInt("stackEqualLayouts", 0).coerceIn(0, 2),
+            edgeTrimTopMm = value.optInt("edgeTrimTopMm", 0).coerceAtLeast(0),
+            edgeTrimRightMm = value.optInt("edgeTrimRightMm", 0).coerceAtLeast(0),
+            edgeTrimBottomMm = value.optInt("edgeTrimBottomMm", 0).coerceAtLeast(0),
+            edgeTrimLeftMm = value.optInt("edgeTrimLeftMm", 0).coerceAtLeast(0)
         )
     }
 
