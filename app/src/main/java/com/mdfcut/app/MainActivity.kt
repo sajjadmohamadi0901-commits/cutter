@@ -376,7 +376,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         widthFirst = p.widthFirst
         decimalPlaces = p.decimalPlaces
         fractionDenominator = p.fractionDenominator
-        optimizationPriority = 0
+        optimizationPriority = p.optimizationPriority
         cutOrientationPreference = p.cutOrientationPreference
         minimumTrimValue = MeasurementUnits.fromMillimetres(p.minimumTrimDimensionMm, simpleUnit, p.decimalPlaces, p.fractionDenominator)
         stackEqualLayouts = p.stackEqualLayouts
@@ -414,7 +414,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         widthFirstValue: Boolean = widthFirst,
         decimalPlacesValue: Int = decimalPlaces,
         fractionDenominatorValue: Int = fractionDenominator,
-        optimizationPriorityValue: Int = 0,
+        optimizationPriorityValue: Int = optimizationPriority,
         minimizeRotationsValue: Boolean = minimizeRotations,
         cutOrientationPreferenceValue: Int = cutOrientationPreference,
         minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystemValue, fractionDenominatorValue, allowZero = true) ?: active.minimumTrimDimensionMm,
