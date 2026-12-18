@@ -1398,7 +1398,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     if (showWorkshopMode && workshopSheet != null) {
                         val workshopCut = workshopSheet.cutSteps.getOrNull(workshopCutIndex)
                         val workshopCutKey = workshopCut?.let { "${workshopSheet.index}:${it.number}" }
-                        val activeCutCompleted = workshopCutKey in completedWorkshopCuts
+                        val activeCutCompleted = workshopCutKey?.let { it in completedWorkshopCuts } == true
                         AlertDialog(
                             onDismissRequest = { showWorkshopMode = false },
                             title = { Text(uiText(languageCode, "راهنمای برش کارگاهی", "Workshop cutting guide")) },
@@ -1420,7 +1420,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         color = Green
                                     )
                                     LinearProgressIndicator(
-                                        progress = { if (totalWorkshopCuts == 0) 1f else completedWorkshopCutCount.toFloat() / totalWorkshopCuts },
+                                        progress = if (totalWorkshopCuts == 0) 1f else completedWorkshopCutCount.toFloat() / totalWorkshopCuts,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     if (activeCutCompleted) {
@@ -1488,7 +1488,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 }) {
                                     Text(
-                                        if (completedWorkshopCutCount + if (activeCutCompleted) 0 else 1 >= totalWorkshopCuts)
+                                        if ((completedWorkshopCutCount + (if (activeCutCompleted) 0 else 1)) >= totalWorkshopCuts)
                                             uiText(languageCode, "ثبت و پایان", "Mark done & finish")
                                         else uiText(languageCode, "ثبت برش و بعدی", "Mark done & next")
                                     )
