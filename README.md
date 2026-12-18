@@ -2,11 +2,13 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
 
-## Current version — 0.5.0
+## Current version — 0.6.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
 - Available stock dimensions and quantity are read from the Inventory table.
+- Each stock row stores its own material, thickness and grain direction.
+- Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
 - Create, switch, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
 
@@ -27,7 +29,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Individual banding selection for top, left, bottom and right edges.
 - PVC / ABS banding totals by band type.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
-- Generate printable part-label sheets with part code, dimensions, material, grain and edge-banding details.
+- Generate printable part-label sheets with part code, dimensions, material, thickness, grain and edge-banding details.
 - Save usable offcuts from a cutting result back into stock inventory.
 
 ### Offline behavior
