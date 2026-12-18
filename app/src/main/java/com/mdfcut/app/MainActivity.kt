@@ -625,7 +625,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 if (pagesExpanded) {
-                    val partGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (bandingEnabled) 24.dp else 0.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
+                    val partGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24.dp else 0.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(partGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -642,7 +642,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Box(Modifier.width((88 + (if (bandingEnabled) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp))
+                            Box(Modifier.width((88 + (if (bandingEnabled || (considerThickness && !bandingEnabled)) 24 else 0) + (if (considerGrainDirection) 24 else 0)).dp))
                         }
                     }
                     partRows.forEachIndexed { index, row ->
@@ -676,6 +676,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         contentPadding = PaddingValues(0.dp),
                                         modifier = Modifier.width(24.dp)
                                     ) { Text("▧", color = Color(0xFF607D8B), fontSize = 17.sp) }
+                                } else if (considerThickness) {
+                                    TextButton(
+                                        onClick = { if (row.id > 0) editingPartId = row.id },
+                                        enabled = row.id > 0,
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.width(24.dp)
+                                    ) { Text("⚙", color = Color(0xFF607D8B), fontSize = 16.sp) }
                                 }
                                 if (considerGrainDirection) {
                                     TextButton(
@@ -777,7 +784,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                 )
                 if (inventoryExpanded) {
-                    val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (considerGrainDirection) 24.dp else 0.dp)
+                    val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + (if (considerGrainDirection) 24.dp else 0.dp) + (if (considerThickness) 68.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (widthFirst) uiText(languageCode, "عرض", "Width") else uiText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -790,6 +797,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 Text(uiText(languageCode, "جنس", "Material"), Modifier.weight(.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            if (considerThickness) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(uiText(languageCode, "ضخامت mm", "Thickness mm"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text(uiText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -810,6 +821,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 Text(item.material, Modifier.weight(.8f), fontSize = 12.sp, maxLines = 1)
+                            }
+                            if (considerThickness) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                Text(item.thicknessMm.toString(), Modifier.weight(.65f), fontSize = 12.sp)
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.65f), fontSize = 14.sp)
@@ -853,10 +868,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        if (considerMaterials || considerGrainDirection) {
+                        if (considerMaterials || considerGrainDirection || considerThickness) {
                             Text(
                                 listOfNotNull(
                                     if (considerMaterials) item.material else null,
+                                    if (considerThickness) "${item.thicknessMm} mm" else null,
                                     if (considerGrainDirection) when (item.grainDirection) {
                                         "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain")
                                         "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
@@ -894,6 +910,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             if (considerMaterials) {
                                 Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                                 TextCell(row.material, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(material = v) } }, Modifier.weight(.8f), uiText(languageCode, "جنس", "Material"))
+                            }
+                            if (considerThickness) {
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TableCell(row.thickness, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(thickness = v) } }, Modifier.weight(.65f), "mm")
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.65f), uiText(languageCode, "تعداد", "Qty"))
@@ -934,10 +954,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                         }
-                        if (considerMaterials || considerGrainDirection) {
+                        if (considerMaterials || considerGrainDirection || considerThickness) {
                             Text(
                                 listOfNotNull(
                                     if (considerMaterials) row.material else null,
+                                    if (considerThickness) "${row.thickness} mm" else null,
                                     if (considerGrainDirection) stockGrainLabel else null
                                 ).joinToString(" · "),
                                 Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
@@ -980,6 +1001,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
                         SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
+                        SettingsToggle(uiText(languageCode, "ضخامت را در نظر بگیرد", "Consider thickness"), considerThickness) {
+                            considerThickness = it
+                            save(considerThicknessValue = it)
+                        }
+                        if (considerThickness) {
+                            Text(
+                                uiText(languageCode, "ضخامت هر قطعه را از مشخصات همان قطعه و ضخامت هر ورق را در ستون ضخامت موجودی (میلی‌متر) وارد کنید.", "Set each part thickness in its details and each stock-sheet thickness in the inventory Thickness (mm) column."),
+                                fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
                         SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
                         if (bandingEnabled) {
                             Text(
@@ -999,7 +1031,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 color = Color.Gray
                             )
                         }
-                        Text(uiText(languageCode, "ابعاد ورق‌ها از جدول موجودی خوانده می‌شود. واحد اندازه‌ها میلی‌متر است.", "Stock dimensions are read from the inventory table; values use the selected unit."), fontSize = 11.sp, color = Color.Gray)
                     }
                 }
 
