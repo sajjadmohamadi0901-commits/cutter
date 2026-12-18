@@ -236,7 +236,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     val hasGrainConstraint = considerGrainDirection && part.grainDirection != "NONE"
                                     val hasBandingConstraint = bandingEnabled &&
                                         listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
-                                    part.copy(canRotate = part.canRotate && !hasGrainConstraint && !hasBandingConstraint)
+                                    part.copy(canRotate = !hasGrainConstraint && !hasBandingConstraint)
                                 }
                                 result = runCatching {
                                     optimizeFromInventory(
@@ -469,7 +469,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp), showPanelLabels)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
-                                    Text("${cut.number}. ${if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"} · X=${cut.x1Mm} · Y=${cut.y1Mm} تا ${cut.y2Mm}", fontSize = 11.sp)
+                                    val axisLabel = when (cut.axis) {
+                                        CutAxis.VERTICAL -> uiText(languageCode, "عمودی", "Vertical")
+                                        CutAxis.HORIZONTAL -> uiText(languageCode, "افقی", "Horizontal")
+                                    }
+                                    val start = if (cut.axis == CutAxis.VERTICAL) cut.y1Mm else cut.x1Mm
+                                    val end = if (cut.axis == CutAxis.VERTICAL) cut.y2Mm else cut.x2Mm
+                                    Text(
+                                        "${cut.number}. $axisLabel · ${MeasurementUnits.fromMillimetres(start, unitSystem, decimalPlaces, fractionDenominator)} → ${MeasurementUnits.fromMillimetres(end, unitSystem, decimalPlaces, fractionDenominator)}",
+                                        fontSize = 11.sp
+                                    )
                                 }
                             }
                         }
@@ -619,7 +628,9 @@ internal fun displaySheetGroups(sheets: List<SheetResult>, mode: Int): List<Shee
     fun signature(sheet: SheetResult): String {
         val placements = sheet.placements.sortedWith(compareBy<Placement> { it.y }.thenBy { it.x })
             .joinToString(";") { p ->
-                "${p.part.name}:${p.part.width}x${p.part.height}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
+                "${p.part.name}:${p.part.label}:${p.part.material}:${p.part.grainDirection}:" +
+                    "${p.part.edgeTop},${p.part.edgeLeft},${p.part.edgeBottom},${p.part.edgeRight}:" +
+                    "${p.part.width}x${p.part.height}@${p.x},${p.y}:${p.width}x${p.height}:${p.rotated}"
             }
         val cuts = sheet.cutSteps.joinToString(";") { "${it.axis}:${it.x1Mm},${it.y1Mm},${it.x2Mm},${it.y2Mm}" }
         return "${sheet.sheetWidth}x${sheet.sheetHeight}|$placements|$cuts"
