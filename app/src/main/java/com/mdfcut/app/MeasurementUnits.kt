@@ -39,7 +39,10 @@ object MeasurementUnits {
         return mm.roundToInt()
     }
 
-    fun fromMillimetres(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
+    fun fromMillimetres(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String =
+        fromMillimetres(mm.toDouble(), unit, decimalPlaces, fractionDenominator)
+
+    fun fromMillimetres(mm: Double, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
         val places = decimalPlaces.coerceIn(0, 10)
         val denominator = normalizeDenominator(fractionDenominator)
         return when (unit) {
@@ -48,7 +51,7 @@ object MeasurementUnits {
             INCHES_FRAC -> formatFraction(mm / 25.4, denominator)
             FEET_INCHES -> formatFeetInches(mm / 25.4, places)
             FEET_INCHES_FRAC -> formatFeetInchesFraction(mm / 25.4, denominator)
-            else -> decimal(mm.toDouble(), places)
+            else -> decimal(mm, places)
         }
     }
 
