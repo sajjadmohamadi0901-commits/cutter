@@ -1,0 +1,44 @@
+package com.mdfcut.app
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VectorCutExporterTest {
+    private fun sampleSheet(): SheetResult = SheetResult(
+        index = 2,
+        placements = listOf(
+            Placement(
+                Part(1, "Door", 600, 400, 1, label = "Door & <A>"),
+                0, 0, 600, 400, false
+            )
+        ),
+        sheetWidth = 1000,
+        sheetHeight = 800,
+        usedArea = 240000,
+        cutSteps = listOf(
+            CutStep(1, CutAxis.VERTICAL, 601.5, 0.0, 601.5, 800.0, "Door")
+        ),
+        offcuts = listOf(Offcut(605, 0, 395, 800))
+    )
+
+    @Test fun svgUsesMillimetreCoordinatesAndEscapesPanelLabels() {
+        val svg = VectorCutExporter.svgDocument(sampleSheet(), "Kitchen & bath")
+        assertTrue(svg.contains("width=\"1000mm\""))
+        assertTrue(svg.contains("height=\"800mm\""))
+        assertTrue(svg.contains("id=\"offcuts\""))
+        assertTrue(svg.contains("id=\"cut-lines\""))
+        assertTrue(svg.contains("Door &amp; &lt;A&gt;"))
+        assertTrue(svg.contains("Kitchen &amp; bath"))
+    }
+
+    @Test fun dxfIsR12AndContainsSeparateLayersForPanelsOffcutsAndCuts() {
+        val dxf = VectorCutExporter.dxfDocument(sampleSheet(), "Kitchen")
+        assertTrue(dxf.contains("AC1009"))
+        assertTrue(dxf.contains("SHEET"))
+        assertTrue(dxf.contains("PANELS"))
+        assertTrue(dxf.contains("OFFCUTS"))
+        assertTrue(dxf.contains("CUTS"))
+        assertTrue(dxf.contains("LABELS"))
+        assertTrue(dxf.endsWith("0\nEOF\n"))
+    }
+}

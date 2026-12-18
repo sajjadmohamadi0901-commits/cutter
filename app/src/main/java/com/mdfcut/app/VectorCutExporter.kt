@@ -1,0 +1,227 @@
+package com.mdfcut.app
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+
+/** Real-size vector exports. Coordinates and DXF units are millimetres. */
+internal object VectorCutExporter {
+    private val palette = listOf("#d6eaf5", "#cde8d5", "#ffe5bf", "#e2d7f2", "#f5d5d5")
+
+    fun shareSvg(context: Context, projectName: String, sheet: SheetResult) {
+        share(
+            context,
+            svgDocument(sheet, projectName),
+            "${safeName(projectName)}-sheet-${sheet.index}.svg",
+            "image/svg+xml",
+            "Share SVG cutting layout"
+        )
+    }
+
+    fun shareDxf(context: Context, projectName: String, sheet: SheetResult) {
+        share(
+            context,
+            dxfDocument(sheet, projectName),
+            "${safeName(projectName)}-sheet-${sheet.index}.dxf",
+            "application/dxf",
+            "Share DXF cutting layout"
+        )
+    }
+
+    internal fun svgDocument(sheet: SheetResult, projectName: String = "MDFCut"): String = buildString {
+        appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+        appendLine(
+            """<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.sheetWidth}mm" height="${sheet.sheetHeight}mm" viewBox="0 0 ${sheet.sheetWidth} ${sheet.sheetHeight}">"""
+        )
+        appendLine("""<title>${xmlEscape(projectName)} · Sheet ${sheet.index}</title>""")
+        appendLine("""<desc>${sheet.sheetWidth} × ${sheet.sheetHeight} mm; ${sheet.placements.size} panels; ${sheet.cutSteps.size} cuts</desc>""")
+        appendLine("""<g id="sheet" fill="#ffffff" stroke="#263238" stroke-width="2">""")
+        appendLine("""<rect x="0" y="0" width="${sheet.sheetWidth}" height="${sheet.sheetHeight}"/>""")
+        appendLine("</g>")
+
+        appendLine("""<g id="offcuts" fill="#dce5e8" stroke="#71838c" stroke-width="1.2">""")
+        sheet.offcuts.forEach { offcut ->
+            appendLine("""<rect x="${offcut.x}" y="${offcut.y}" width="${offcut.width}" height="${offcut.height}"/>""")
+        }
+        appendLine("</g>")
+
+        appendLine("""<g id="panels" stroke="#455a64" stroke-width="1.5">""")
+        sheet.placements.forEachIndexed { index, placement ->
+            val fill = palette[index % palette.size]
+            appendLine(
+                """<rect x="${placement.x}" y="${placement.y}" width="${placement.width}" height="${placement.height}" fill="$fill"/>"""
+            )
+        }
+        appendLine("</g>")
+
+        appendLine("""<g id="cut-lines" fill="none" stroke="#d32f2f" stroke-width="1.5" stroke-dasharray="8 5">""")
+        sheet.cutSteps.forEach { cut ->
+            appendLine("""<line x1="${fmt(cut.x1Mm)}" y1="${fmt(cut.y1Mm)}" x2="${fmt(cut.x2Mm)}" y2="${fmt(cut.y2Mm)}"/>""")
+        }
+        appendLine("</g>")
+
+        appendLine("""<g id="labels" fill="#263238" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">""")
+        sheet.placements.forEachIndexed { index, placement ->
+            val label = placement.part.label.ifBlank { placement.part.name.ifBlank { "P${index + 1}" } }
+            val fontSize = minOf(placement.width, placement.height).div(8).coerceIn(12, 80)
+            appendLine(
+                """<text x="${placement.x + placement.width / 2}" y="${placement.y + placement.height / 2}" font-size="$fontSize">${xmlEscape(label)}</text>"""
+            )
+        }
+        sheet.cutSteps.forEach { cut ->
+            val x = (cut.x1Mm + cut.x2Mm) / 2.0
+            val y = (cut.y1Mm + cut.y2Mm) / 2.0
+            appendLine("""<text x="${fmt(x)}" y="${fmt(y)}" font-size="18" fill="#b71c1c">${cut.number}</text>""")
+        }
+        appendLine("</g>")
+        appendLine("</svg>")
+    }
+
+    internal fun dxfDocument(sheet: SheetResult, projectName: String = "MDFCut"): String = buildString {
+        fun group(code: Int, value: String) {
+            append(code).append('\n').append(value).append('\n')
+        }
+        fun number(value: Double): String = String.format(Locale.US, "%.3f", value)
+        fun addLine(layer: String, x1: Double, y1: Double, x2: Double, y2: Double) {
+            group(0, "LINE")
+            group(8, layer)
+            group(10, number(x1))
+            group(20, number(y1))
+            group(30, "0.0")
+            group(11, number(x2))
+            group(21, number(y2))
+            group(31, "0.0")
+        }
+        fun rectangle(layer: String, x: Int, top: Int, width: Int, height: Int) {
+            val bottom = sheet.sheetHeight - top - height
+            val right = x + width
+            val upper = bottom + height
+            addLine(layer, x.toDouble(), bottom.toDouble(), right.toDouble(), bottom.toDouble())
+            addLine(layer, right.toDouble(), bottom.toDouble(), right.toDouble(), upper.toDouble())
+            addLine(layer, right.toDouble(), upper.toDouble(), x.toDouble(), upper.toDouble())
+            addLine(layer, x.toDouble(), upper.toDouble(), x.toDouble(), bottom.toDouble())
+        }
+        fun addText(layer: String, x: Double, y: Double, height: Double, value: String) {
+            group(0, "TEXT")
+            group(8, layer)
+            group(10, number(x))
+            group(20, number(y))
+            group(30, "0.0")
+            group(40, number(height.coerceAtLeast(1.0)))
+            group(1, asciiText(value))
+        }
+
+        group(0, "SECTION")
+        group(2, "HEADER")
+        group(9, "\$ACADVER")
+        group(1, "AC1009")
+        group(9, "\$INSUNITS")
+        group(70, "4")
+        group(0, "ENDSEC")
+
+        group(0, "SECTION")
+        group(2, "TABLES")
+        group(0, "TABLE")
+        group(2, "LAYER")
+        group(70, "5")
+        listOf(
+            "SHEET" to "7",
+            "PANELS" to "3",
+            "OFFCUTS" to "8",
+            "CUTS" to "1",
+            "LABELS" to "7"
+        ).forEach { (name, color) ->
+            group(0, "LAYER")
+            group(2, name)
+            group(70, "0")
+            group(62, color)
+            group(6, "CONTINUOUS")
+        }
+        group(0, "ENDTAB")
+        group(0, "ENDSEC")
+
+        group(0, "SECTION")
+        group(2, "ENTITIES")
+        rectangle("SHEET", 0, 0, sheet.sheetWidth, sheet.sheetHeight)
+        sheet.offcuts.forEach { rectangle("OFFCUTS", it.x, it.y, it.width, it.height) }
+        sheet.placements.forEachIndexed { index, placement ->
+            rectangle("PANELS", placement.x, placement.y, placement.width, placement.height)
+            val label = placement.part.label.ifBlank { "P${index + 1}" }
+            val bottom = sheet.sheetHeight - placement.y - placement.height
+            addText(
+                "LABELS",
+                placement.x + placement.width / 2.0,
+                bottom + placement.height / 2.0,
+                minOf(placement.width, placement.height) / 10.0,
+                label
+            )
+        }
+        sheet.cutSteps.forEachIndexed { index, cut ->
+            addLine(
+                "CUTS",
+                cut.x1Mm,
+                sheet.sheetHeight - cut.y1Mm,
+                cut.x2Mm,
+                sheet.sheetHeight - cut.y2Mm
+            )
+            addText(
+                "LABELS",
+                (cut.x1Mm + cut.x2Mm) / 2.0,
+                sheet.sheetHeight - (cut.y1Mm + cut.y2Mm) / 2.0,
+                12.0,
+                (index + 1).toString()
+            )
+        }
+        addText(
+            "LABELS",
+            0.0,
+            sheet.sheetHeight.toDouble() + 20.0,
+            12.0,
+            projectName + " · Sheet " + sheet.index + " · mm"
+        )
+        group(0, "ENDSEC")
+        group(0, "EOF")
+    }
+
+    private fun share(
+        context: Context,
+        content: String,
+        fileName: String,
+        mimeType: String,
+        chooserTitle: String
+    ) {
+        val folder = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(folder, fileName)
+        FileOutputStream(file).use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+
+    private fun fmt(value: Double): String = String.format(Locale.US, "%.3f", value)
+
+    private fun xmlEscape(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+
+    private fun asciiText(value: String): String = value
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+        .map { if (it.code in 32..126) it else '_' }
+        .joinToString("")
+        .take(80)
+        .ifBlank { "Panel" }
+
+    private fun safeName(value: String): String =
+        value.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").take(40).ifBlank { "project" }
+}

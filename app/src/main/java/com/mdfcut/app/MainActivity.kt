@@ -1264,6 +1264,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         modifier = Modifier.weight(1f)
                                     ) { Text(uiText(languageCode, "ذخیره پرت‌ها", "Save offcuts"), fontSize = 12.sp) }
                                 }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                VectorCutExporter.shareSvg(context, active.name, sheet)
+                                            }.onFailure { error = it.message ?: "خطا در خروجی SVG" }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("SVG", fontSize = 12.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                VectorCutExporter.shareDxf(context, active.name, sheet)
+                                            }.onFailure { error = it.message ?: "خطا در خروجی DXF" }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("DXF", fontSize = 12.sp) }
+                                }
                             }
                         }
 

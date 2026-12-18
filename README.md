@@ -31,6 +31,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - PVC / ABS banding totals by band type.
 - A guided workshop mode steps through each cut, shows blade position and highlights the active cut on the sheet diagram.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
+- Export each sheet as real-size SVG or DXF (R12) with separate layers for panels, offcuts, cut lines and labels.
 - Generate printable part-label sheets with part code, dimensions, material, thickness, grain and edge-banding details.
 - Save usable offcuts from a cutting result back into stock inventory.
 
