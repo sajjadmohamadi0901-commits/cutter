@@ -1084,7 +1084,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             rows = listOf(
                                 uiText(languageCode, "تعداد ورق", "Stock sheets") to stockSummary,
                                 uiText(languageCode, "مساحت مصرفی", "Total used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces)} · $usedRatio%",
-                                uiText(languageCode, "مساحت پرت", "Total wasted area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
+                                uiText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(output.wasteArea, unitSystem, decimalPlaces)} · ${"%.1f".format(output.wastePercent)}%",
+                                uiText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.reusableOffcutArea, unitSystem, decimalPlaces),
+                                uiText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(output.sheets.sumOf { it.trimmedAreaMm2 }, unitSystem, decimalPlaces),
+                                uiText(languageCode, "تعداد قطعات برش‌خورده", "Placed panels") to output.sheets.sumOf { it.placements.size }.toString(),
+                                uiText(languageCode, "تعداد تکه‌های باقی‌مانده", "Reusable offcut pieces") to output.sheets.sumOf { it.offcuts.size }.toString(),
                                 uiText(languageCode, "تعداد برش‌ها", "Total cuts") to output.sheets.sumOf { it.cutSteps.size }.toString(),
                                 uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
                                 uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
@@ -1202,7 +1206,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         if (selectedGroup.count > 1) add(uiText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
                                         add(uiText(languageCode, "تعداد قطعات", "Placed parts") to sheet.placements.size.toString())
                                         add(uiText(languageCode, "مساحت مصرفی", "Used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces)} · $sheetUsedRatio%")
-                                        add(uiText(languageCode, "مساحت پرت", "Wasted area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces)} · $sheetWasteRatio%")
+                                        add(uiText(languageCode, "مساحت پرت غیرقابل استفاده", "Unrecoverable waste area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces)} · $sheetWasteRatio%")
+                                        add(uiText(languageCode, "مساحت دورریز قابل استفاده", "Reusable offcut area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.offcutArea, unitSystem, decimalPlaces))
+                                        add(uiText(languageCode, "مساحت لبه‌گیری", "Trimmed area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.trimmedAreaMm2, unitSystem, decimalPlaces))
                                         add(uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString())
                                         add(uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
                                         add(uiText(languageCode, "قطعات دورریز/باقی‌مانده", "Remaining panels") to sheet.offcuts.size.toString())
