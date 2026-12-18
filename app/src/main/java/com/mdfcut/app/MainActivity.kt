@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -1051,6 +1053,8 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, show
     var showRuler by remember(sheet.index) { mutableStateOf(true) }
     var labelsVisible by remember(sheet.index) { mutableStateOf(showLabels) }
     var locked by remember(sheet.index) { mutableStateOf(false) }
+    var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
+    var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
     val palettes = listOf(
         listOf(Color(0xFFE9E1EB), Color(0xFFDDE8F0), Color(0xFFE8E8E8), Color(0xFFE2E9E0), Color(0xFFF0E5D8)),
         listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5)),
@@ -1070,15 +1074,27 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, show
             TextButton(onClick = { palette = (palette + 1) % palettes.size }, contentPadding = PaddingValues(3.dp)) { Text("●", color = Color(0xFF607D8B), fontSize = 21.sp) }
             TextButton(onClick = { showRuler = !showRuler }, contentPadding = PaddingValues(3.dp)) { Text("▤", fontSize = 19.sp, color = if (showRuler) Green else Color.Gray) }
             TextButton(onClick = { labelsVisible = !labelsVisible }, contentPadding = PaddingValues(3.dp)) { Text("№", fontSize = 18.sp, color = if (labelsVisible) Green else Color.Gray) }
-            TextButton(onClick = { zoom = 1f; labelScale = 1f; palette = 0; showRuler = true; labelsVisible = showLabels }, contentPadding = PaddingValues(3.dp)) { Text("↻", fontSize = 21.sp) }
+            TextButton(onClick = { zoom = 1f; labelScale = 1f; palette = 0; showRuler = true; labelsVisible = showLabels; panX = 0f; panY = 0f }, contentPadding = PaddingValues(3.dp)) { Text("↻", fontSize = 21.sp) }
         }
-        Box(Modifier.fillMaxWidth().weight(1f).padding(5.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).padding(5.dp)
+                .pointerInput(locked) {
+                    detectTransformGestures { _, pan, gestureZoom, _ ->
+                        if (!locked) {
+                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 4f)
+                            panX += pan.x
+                            panY += pan.y
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
             Canvas(Modifier.fillMaxSize()) {
                 val baseScale = min(size.width / sheet.sheetWidth, size.height / sheet.sheetHeight)
                 val scale = baseScale * zoom
                 val rulerSpace = if (showRuler) 20f else 4f
-                val ox = (size.width - sheet.sheetWidth * scale) / 2f + rulerSpace
-                val oy = (size.height - sheet.sheetHeight * scale) / 2f + rulerSpace
+                val ox = (size.width - sheet.sheetWidth * scale) / 2f + rulerSpace + panX
+                val oy = (size.height - sheet.sheetHeight * scale) / 2f + rulerSpace + panY
                 drawRect(Color.White, Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale))
                 sheet.offcuts.forEach {
                     drawRect(Color(0xFFDDE5E8), Offset(ox + it.x * scale, oy + it.y * scale), Size(it.width * scale, it.height * scale))
