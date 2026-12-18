@@ -1,0 +1,148 @@
+package com.mdfcut.app
+
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** Geometry is stored canonically in millimetres; this class converts only display/input values. */
+object MeasurementUnits {
+    const val GENERIC = "GENERIC"
+    const val MM = "MM"
+    const val CM = "CM"
+    const val INCHES = "INCHES"
+    const val INCHES_FRAC = "INCHES_FRAC"
+    const val FEET_INCHES = "FEET_INCHES"
+    const val FEET_INCHES_FRAC = "FEET_INCHES_FRAC"
+
+    data class UnitOption(val id: String, val titleFa: String, val titleEn: String)
+
+    val options = listOf(
+        UnitOption(GENERIC, "عمومی", "Generic"),
+        UnitOption(MM, "میلی‌متر", "Millimetres (mm)"),
+        UnitOption(CM, "سانتی‌متر", "Centimetres (cm)"),
+        UnitOption(INCHES, "اینچ", "Inches"),
+        UnitOption(INCHES_FRAC, "اینچ کسری", "Fractional inches"),
+        UnitOption(FEET_INCHES, "فوت و اینچ", "Feet and inches"),
+        UnitOption(FEET_INCHES_FRAC, "فوت و اینچ کسری", "Feet and fractional inches")
+    )
+
+    fun toMillimetres(input: String, unit: String, fractionDenominator: Int = 16): Int? {
+        val value = if (unit == FEET_INCHES || unit == FEET_INCHES_FRAC) {
+            parseFeetAndInches(input, fractionDenominator)
+        } else parseNumberOrFraction(input)
+        value ?: return null
+        val mm = when (unit) {
+            CM -> value * 10.0
+            INCHES, INCHES_FRAC, FEET_INCHES, FEET_INCHES_FRAC -> value * 25.4
+            else -> value
+        }
+        if (!mm.isFinite() || mm <= 0.0 || mm > Int.MAX_VALUE) return null
+        return mm.roundToInt()
+    }
+
+    fun fromMillimetres(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
+        val places = decimalPlaces.coerceIn(0, 10)
+        val denominator = normalizeDenominator(fractionDenominator)
+        return when (unit) {
+            CM -> decimal(mm / 10.0, places)
+            INCHES -> decimal(mm / 25.4, places)
+            INCHES_FRAC -> formatFraction(mm / 25.4, denominator)
+            FEET_INCHES -> formatFeetInches(mm / 25.4, places)
+            FEET_INCHES_FRAC -> formatFeetInchesFraction(mm / 25.4, denominator)
+            else -> decimal(mm.toDouble(), places)
+        }
+    }
+
+    fun parseKerfToMillimetres(input: String, unit: String, fractionDenominator: Int): Int? {
+        if (input.isBlank()) return null
+        val value = if (unit == FEET_INCHES || unit == FEET_INCHES_FRAC) {
+            parseFeetAndInches(input, fractionDenominator)
+        } else parseNumberOrFraction(input)
+        value ?: return null
+        val mm = when (unit) {
+            CM -> value * 10.0
+            INCHES, INCHES_FRAC, FEET_INCHES, FEET_INCHES_FRAC -> value * 25.4
+            else -> value
+        }
+        return if (mm.isFinite() && mm >= 0.0 && mm < 100.0) mm.roundToInt() else null
+    }
+
+    private fun decimal(value: Double, places: Int): String =
+        String.format(Locale.US, "%." + places + "f", value)
+
+    private fun normalizeDenominator(value: Int): Int =
+        if (value in listOf(2, 4, 8, 16, 32, 64)) value else 16
+
+    private fun parseNumberOrFraction(raw: String): Double? {
+        val s = raw.trim().replace("\"", "").replace("′", "'").replace("″", "\"")
+        if (s.isEmpty()) return null
+        val normalized = s.replace('-', ' ').trim()
+        val parts = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
+        return try {
+            when (parts.size) {
+                1 -> {
+                    val one = parts[0]
+                    if (one.contains('/')) {
+                        val f = one.split('/')
+                        if (f.size != 2) null else f[0].toDouble() / f[1].toDouble()
+                    } else one.toDouble()
+                }
+                2 -> {
+                    val whole = parts[0].toDouble()
+                    val f = parts[1].split('/')
+                    if (f.size != 2) null else whole + f[0].toDouble() / f[1].toDouble()
+                }
+                else -> null
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private fun parseFeetAndInches(raw: String, denominator: Int): Double? {
+        val text = raw.trim().replace("′", "'").replace("″", "\"")
+        if (!text.contains("'")) return null
+        val pieces = text.split("'", limit = 2)
+        return try {
+            val feet = pieces[0].trim().toDouble()
+            val inchesText = pieces.getOrNull(1).orEmpty().replace("\"", "").trim()
+            val inches = if (inchesText.isBlank()) 0.0 else parseNumberOrFraction(inchesText) ?: return null
+            feet * 12.0 + inches
+        } catch (_: Exception) { null }
+    }
+
+    private fun formatFraction(totalInches: Double, denominator: Int): String {
+        val den = normalizeDenominator(denominator)
+        val whole = kotlin.math.floor(totalInches).toInt()
+        var numerator = ((totalInches - whole) * den).roundToInt()
+        var wholeAdjusted = whole
+        if (numerator >= den) { wholeAdjusted++; numerator = 0 }
+        if (numerator == 0) return wholeAdjusted.toString()
+        val divisor = gcd(numerator, den)
+        val fraction = (numerator / divisor).toString() + "/" + (den / divisor)
+        return if (wholeAdjusted == 0) fraction else wholeAdjusted.toString() + " " + fraction
+    }
+
+    private fun formatFeetInches(totalInches: Double, places: Int): String {
+        var feet = kotlin.math.floor(totalInches / 12.0).toInt()
+        var inches = totalInches - feet * 12.0
+        val rounded = String.format(Locale.US, "%." + places + "f", inches).toDouble()
+        if (rounded >= 12.0) { feet++; inches = 0.0 } else inches = rounded
+        return feet.toString() + "' " + decimal(inches, places) + "\""
+    }
+
+    private fun formatFeetInchesFraction(totalInches: Double, denominator: Int): String {
+        var feet = kotlin.math.floor(totalInches / 12.0).toInt()
+        val inches = totalInches - feet * 12.0
+        val den = normalizeDenominator(denominator)
+        var whole = kotlin.math.floor(inches).toInt()
+        var numerator = ((inches - whole) * den).roundToInt()
+        if (numerator >= den) { whole++; numerator = 0 }
+        if (whole >= 12) { feet++; whole = 0; numerator = 0 }
+        val fraction = if (numerator == 0) "" else {
+            val divisor = gcd(numerator, den)
+            " " + (numerator / divisor) + "/" + (den / divisor)
+        }
+        return feet.toString() + "' " + whole + fraction + "\""
+    }
+
+    private fun gcd(a: Int, b: Int): Int =
+        if (b == 0) a.coerceAtLeast(1) else gcd(b, a % b)
+}
