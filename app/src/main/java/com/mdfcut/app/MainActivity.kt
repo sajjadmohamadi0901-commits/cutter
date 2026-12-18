@@ -239,7 +239,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 error = if (considerMaterials) "در موجودی، ورقی با جنس انتخاب‌شده پیدا نشد." else "ابتدا ابعاد ورق خام را در جدول موجودی وارد کنید."
                                 result = null
                             } else {
-                                val engineParts = if (considerGrainDirection) parts.map { it.copy(canRotate = false) } else parts
+                                val engineParts = parts.map { part ->
+                                    val hasGrainConstraint = considerGrainDirection && part.grainDirection != "NONE"
+                                    val hasBandingConstraint = bandingEnabled &&
+                                        listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
+                                    part.copy(canRotate = part.canRotate && !hasGrainConstraint && !hasBandingConstraint)
+                                }
                                 result = runCatching {
                                     optimizeFromInventory(
                                         available, engineParts, blade, onlyOneStockSheet,
@@ -450,9 +455,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val sheet = group.sheet
                         Card(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 5.dp)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val repeatLabel = if (group.count > 1) "  × ${group.count}" else ""
                                 Text(
-                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" +
-                                        if (group.count > 1) "  × ${group.count}" else "" +
+                                    uiText(languageCode, "ورق", "Sheet") + " ${sheet.index}" + repeatLabel +
                                         " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
                                     fontWeight = FontWeight.Bold
                                 )
@@ -620,19 +625,33 @@ internal fun displaySheetGroups(sheets: List<SheetResult>, mode: Int): List<Shee
     return grouped.values.map { group -> SheetDisplayGroup(group.first(), group.size) }
 }
 
-internal fun bandingLengthMeters(parts: List<Part>, mode: String): Double {
-    val totalMm = parts.sumOf { part ->
-        val longSide = maxOf(part.width, part.height).toLong()
-        val shortSide = minOf(part.width, part.height).toLong()
-        val perPart = when (mode) {
-            "LONG_EDGES" -> 2L * longSide
-            "SHORT_EDGES" -> 2L * shortSide
-            else -> 2L * (longSide + shortSide)
-        }
-        perPart * part.quantity
+internal fun bandingLengthsByType(parts: List<Part>, defaultMode: String): Map<String, Double> {
+    val totals = linkedMapOf<String, Long>()
+    fun add(type: String, length: Long, quantity: Int) {
+        if (type.isNotBlank() && length > 0) totals[type] = (totals[type] ?: 0L) + length * quantity
     }
-    return totalMm / 1000.0
+    parts.forEach { part ->
+        val hasIndividualEdges = listOf(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight).any { it.isNotBlank() }
+        if (hasIndividualEdges) {
+            add(part.edgeTop, part.width.toLong(), part.quantity)
+            add(part.edgeBottom, part.width.toLong(), part.quantity)
+            add(part.edgeLeft, part.height.toLong(), part.quantity)
+            add(part.edgeRight, part.height.toLong(), part.quantity)
+        } else {
+            val longSide = maxOf(part.width, part.height).toLong()
+            val shortSide = minOf(part.width, part.height).toLong()
+            when (defaultMode) {
+                "LONG_EDGES" -> add("PVC 1 mm", longSide * 2L, part.quantity)
+                "SHORT_EDGES" -> add("PVC 1 mm", shortSide * 2L, part.quantity)
+                else -> add("PVC 1 mm", 2L * (longSide + shortSide), part.quantity)
+            }
+        }
+    }
+    return totals.mapValues { it.value / 1000.0 }
 }
+
+internal fun bandingLengthMeters(parts: List<Part>, mode: String): Double =
+    bandingLengthsByType(parts, mode).values.sum()
 
 internal fun optimizeFromInventory(
     inventory: List<StoredOffcut>,
@@ -755,7 +774,7 @@ private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, show
                 val w = p.width * scale; val h = p.height * scale
                 if (w > 24 && h > 18) {
                     paint.textSize = min(13f, min(w, h) * .25f).coerceAtLeast(7f)
-                    drawContext.canvas.nativeCanvas.drawText("P${index + 1}", ox + (p.x + p.width / 2f) * scale, oy + (p.y + p.height / 2f) * scale, paint)
+                    drawContext.canvas.nativeCanvas.drawText(p.part.label.ifBlank { "P${index + 1}" }, ox + (p.x + p.width / 2f) * scale, oy + (p.y + p.height / 2f) * scale, paint)
                 }
             }
         }
