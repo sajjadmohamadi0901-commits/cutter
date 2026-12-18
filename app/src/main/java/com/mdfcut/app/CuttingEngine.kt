@@ -143,7 +143,7 @@ object CuttingEngine {
     .thenBy { it.sheets.size }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
   }
-  results.minWithOrNull(comparator)!!
+  return results.minWithOrNull(comparator)!!
  }
 
  private fun optimizeSingleOrder(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions): CuttingResult {
