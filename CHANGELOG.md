@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.8 — Cleaner sheet dimension labels
+- Sheet diagrams now display panel dimensions in centimetres with at most one decimal place; trailing .0 is omitted (for example, 40.0 becomes 40 and 40.2 remains 40.2).
+- Kept this formatting limited to the two dimensions printed inside each panel; outer sheet dimensions and exports are unchanged.
+- Increased Android versionCode to 18 and versionName to 0.10.8.
+
 ## 0.10.7 — Compact part entry and readable sheet labels
 - Added inline per-row banding entry; a selected banding name is applied to all four edges, while the part-details dialog still allows individual edge choices.
 - Made the parts table responsive so length, width, quantity, banding and label remain visible within the screen width, with material and grain controls sharing the remaining space.
