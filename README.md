@@ -7,7 +7,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
 - Available stock dimensions and quantity are read from the Inventory table.
-- Each stock row stores its own material, thickness and grain direction.
+- Each stock row stores its own material, thickness and grain direction; saved inventory metadata can be edited later.
 - Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
 - Create, switch, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
