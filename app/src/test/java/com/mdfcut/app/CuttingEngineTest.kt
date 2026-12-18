@@ -320,4 +320,38 @@ class CuttingEngineTest {
    assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }+r.unplaced.sumOf { it.quantity }); validate(r)
   }
  }
+ @Test fun inventoryLayoutsKeepTheExactPhysicalStockIdTheyConsume() {
+  val first = StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500)
+  val second = StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+  val parts = listOf(Part(901, "Full sheet", 1000, 500, 2, false))
+
+  val result = optimizeFromInventory(
+   inventory = listOf(first, second),
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false
+  )
+
+  assertEquals(2, result.sheets.size)
+  assertEquals(setOf("stock-a", "stock-b"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
+  assertTrue(result.unplaced.isEmpty())
+ }
+
+ @Test fun oneSheetModeMarksOnlyTheSelectedInventorySheetAsConsumed() {
+  val inventory = listOf(
+   StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500),
+   StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+  )
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = listOf(Part(902, "Full sheet", 1000, 500, 2, false)),
+   kerfMm = 0,
+   onlyOneSheet = true
+  )
+
+  assertEquals(1, result.sheets.size)
+  assertTrue(result.sheets.single().sourceStockId in inventory.map { it.id })
+  assertEquals(1, result.unplaced.single().quantity)
+ }
+
 }
