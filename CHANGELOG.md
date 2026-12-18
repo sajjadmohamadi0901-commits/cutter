@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — Four-language UI and protected project transfer
+- Added a centralized translation catalog and wired the whole app interface, settings and detail dialogs for Persian, English, Arabic and Turkish.
+- Added correct right-to-left layout selection for Persian and Arabic, with left-to-right layout for English and Turkish.
+- Added regression tests for translations, dynamic project/offcut labels and RTL layout selection.
+- Added password-protected encrypted backup export/import using PBKDF2-HMAC-SHA256 and AES-256-GCM authenticated encryption.
+- Added per-part 90° rotation control; enabling grain matching automatically prevents rotation for parts with a defined grain direction.
+- Corrected the axis mapping when reusable offcuts return to stock inventory, preserving length/width orientation and grain semantics.
+- Corrected direct optimizer priority 2 scoring to prefer smaller stock area after maximizing fit.
+- Increased Android versionCode to 9 and versionName to 0.9.0.
+
 ## 0.8.0 — Safer data, advanced priorities and workshop exports
 - Fixed unplaced-panel quantity reporting so repeated unfit panels are aggregated by source row without multiplying the remaining quantity.
 - Added strict limits for stock dimensions, kerf, panel dimensions and total panel count before optimizer expansion.

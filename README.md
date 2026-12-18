@@ -1,8 +1,8 @@
 # MDFCut — Android panel-saw cutting optimizer
 
-MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
+MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.8.0
+## Current version — 0.9.0
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -11,10 +11,12 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
 - Create, switch, duplicate, rename and delete locally saved projects.
 - Export and restore a complete offline JSON backup, including projects and reusable offcuts.
+- Create and restore password-protected encrypted backups using PBKDF2-HMAC-SHA256 and AES-256-GCM authentication; the password is never stored in the backup.
 
 ### Options and settings
 - Cutting priority: least wasted area, fewest cuts or smallest stock sheet first.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
+- Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
 - Cut orientation preference: none, horizontal/width, or vertical/length.
 - Units: generic, mm, cm, decimal inches, fractional inches, feet/inches and fractional feet/inches.
 - Dimension order: length × width or width × length.
@@ -31,6 +33,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - PVC / ABS banding totals by band type.
 - A guided workshop mode steps through each cut, shows blade position and highlights the active cut on the sheet diagram.
 - Completed workshop cuts are saved per project and cutting-plan fingerprint; a changed layout does not inherit old progress.
+- Per-part rotation is configurable in Part Details; active grain constraints take precedence and prevent 90° rotation.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
 - Export each sheet as real-size SVG or DXF (R12) with separate layers for panels, offcuts, cut lines and labels.
 - Generate printable part-label sheets with part code, dimensions, material, thickness, grain and edge-banding details.
@@ -53,12 +56,12 @@ gradle assembleDebug
 GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
 ## Signed release APK
-The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.8.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
+The Release variant is signed with a persistent Android upload key. The private PKCS#12 keystore is deliberately not stored in this repository. Configure the two repository Actions secrets described in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md), then run the Android workflow manually or push a version tag such as `v0.9.0`. The workflow verifies the APK signature and publishes the signed APK as a 90-day Actions artifact.
 
 For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` ( `mdfcut-release` ) and `ANDROID_KEY_PASSWORD` in the environment before running `gradle assembleRelease`.
 
 ## Known differences and limits
-- The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently has Persian and English UI; additional translations are not yet complete.
+- The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently provides Persian, English, Arabic and Turkish; the remaining language translations are not yet complete.
 - The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
 - Cloud project synchronization is not implemented yet; existing local projects remain usable and can be transferred through the JSON backup/restore workflow.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
