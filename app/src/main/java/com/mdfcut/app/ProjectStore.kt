@@ -16,6 +16,7 @@ data class MdfProject(
     val updatedAtEpochMs: Long = System.currentTimeMillis(),
     val material: String = "MDF",
     val considerMaterials: Boolean = false,
+    val considerThickness: Boolean = false,
     val showPanelLabels: Boolean = true,
     val onlyOneStockSheet: Boolean = false,
     val bandingEnabled: Boolean = false,
@@ -135,6 +136,7 @@ class LocalProjectStore(context: Context) {
         put("updatedAtEpochMs", project.updatedAtEpochMs)
         put("material", project.material)
         put("considerMaterials", project.considerMaterials)
+        put("considerThickness", project.considerThickness)
         put("showPanelLabels", project.showPanelLabels)
         put("onlyOneStockSheet", project.onlyOneStockSheet)
         put("bandingEnabled", project.bandingEnabled)
@@ -161,7 +163,7 @@ class LocalProjectStore(context: Context) {
                     .put("label", part.label).put("material", part.material).put("grainDirection", part.grainDirection)
                     .put("edgeTop", part.edgeTop).put("edgeLeft", part.edgeLeft)
                     .put("edgeBottom", part.edgeBottom).put("edgeRight", part.edgeRight)
-                    .put("edgeBandingConfigured", part.edgeBandingConfigured))
+                    .put("edgeBandingConfigured", part.edgeBandingConfigured).put("thicknessMm", part.thicknessMm))
             }
         })
     }
@@ -176,7 +178,8 @@ class LocalProjectStore(context: Context) {
                     part.optString("label", ""), part.optString("material", "MDF"),
                     part.optString("grainDirection", "NONE"), part.optString("edgeTop", ""),
                     part.optString("edgeLeft", ""), part.optString("edgeBottom", ""), part.optString("edgeRight", ""),
-                    part.optBoolean("edgeBandingConfigured", false)
+                    part.optBoolean("edgeBandingConfigured", false),
+                    part.optInt("thicknessMm", 16).coerceIn(1, 100)
                 )
             }
         }
@@ -190,6 +193,7 @@ class LocalProjectStore(context: Context) {
             updatedAtEpochMs = value.optLong("updatedAtEpochMs", 0L),
             material = value.optString("material", "MDF"),
             considerMaterials = value.optBoolean("considerMaterials", false),
+            considerThickness = value.optBoolean("considerThickness", false),
             showPanelLabels = value.optBoolean("showPanelLabels", true),
             onlyOneStockSheet = value.optBoolean("onlyOneStockSheet", false),
             bandingEnabled = value.optBoolean("bandingEnabled", false),
