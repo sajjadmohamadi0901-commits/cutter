@@ -724,8 +724,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     showInventoryMenu = false
                                 })
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
-                                    val enableAll = offcuts.any { !it.enabled }
+                                    val enableAll = offcuts.any { !it.enabled } || stockRows.any { !it.enabled }
                                     offcuts.forEach { store.saveOffcut(it.copy(enabled = enableAll)) }
+                                    stockRows = stockRows.map { it.copy(enabled = enableAll) }
                                     offcuts = store.loadOffcuts()
                                     result = null
                                     showInventoryMenu = false
@@ -733,6 +734,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
                                     offcuts.forEach { store.deleteOffcut(it.id) }
                                     offcuts = store.loadOffcuts()
+                                    stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
                                     result = null
                                     showInventoryMenu = false
                                 })
@@ -938,7 +940,28 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(uiText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 14.sp)
                             SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(92.dp))
                         }
-                        SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { showPanelLabels = it; save(showPanelLabelsValue = it) }
+                        SettingsToggle(uiText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
+                            showPanelLabels = enabled
+                            if (enabled) {
+                                val labeledParts = parts.mapIndexed { index, part ->
+                                    if (part.label.isBlank()) part.copy(label = "P${index + 1}") else part
+                                }
+                                parts = labeledParts
+                                partRows = partRows.mapIndexed { index, row ->
+                                    if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "P${index + 1}") else row
+                                }
+                                offcuts.forEachIndexed { index, item ->
+                                    if (item.label.isBlank()) store.saveOffcut(item.copy(label = "S${index + 1}"))
+                                }
+                                offcuts = store.loadOffcuts()
+                                stockRows = stockRows.mapIndexed { index, row ->
+                                    if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "S${index + 1}") else row
+                                }
+                                save(labeledParts, showPanelLabelsValue = true)
+                            } else {
+                                save(showPanelLabelsValue = false)
+                            }
+                        }
                         SettingsToggle(uiText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
                         SettingsToggle(uiText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
                         SettingsToggle(uiText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
