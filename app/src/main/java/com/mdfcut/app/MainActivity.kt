@@ -449,7 +449,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SummaryBox(uiText(languageCode, "تعداد ورق", "Sheets"), output.sheets.size.toString(), Modifier.weight(1f))
                         SummaryBox(uiText(languageCode, "دورریز", "Waste"), "${"%.1f".format(output.wastePercent)}%", Modifier.weight(1f))
                         SummaryBox(uiText(languageCode, "جا نشده", "Unplaced"), output.unplaced.sumOf { it.quantity }.toString(), Modifier.weight(1f))
-                        if (bandingEnabled) SummaryBox("نوار PVC", String.format("%.2f m", bandingLengthMeters(parts, bandingDirection)), Modifier.weight(1f))
+                    }
+                    if (bandingEnabled) {
+                        val bandingStats = bandingLengthsByType(parts, bandingDirection)
+                        if (bandingStats.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                Text(uiText(languageCode, "متراژ نوار لبه", "Edge banding totals"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                bandingStats.forEach { (type, meters) ->
+                                    Text("$type: ${String.format("%.2f", meters)} m", fontSize = 12.sp)
+                                }
+                            }
+                        }
                     }
                     displaySheetGroups(output.sheets, stackEqualLayouts).forEach { group ->
                         val sheet = group.sheet
