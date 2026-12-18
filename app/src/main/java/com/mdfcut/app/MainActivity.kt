@@ -636,7 +636,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         " · ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}",
                                     fontWeight = FontWeight.Bold
                                 )
-                                SheetPreview(sheet, Modifier.fillMaxWidth().height(210.dp), showPanelLabels)
+                                SheetPreview(sheet, Modifier.fillMaxWidth().height(300.dp), showPanelLabels)
                                 Text(uiText(languageCode, "ترتیب برش", "Cut sequence"), fontWeight = FontWeight.SemiBold)
                                 sheet.cutSteps.forEach { cut ->
                                     val axisLabel = when (cut.axis) {
@@ -1045,36 +1045,93 @@ private fun SummaryBox(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 private fun SheetPreview(sheet: SheetResult, modifier: Modifier = Modifier, showLabels: Boolean = true) {
-    Canvas(modifier.background(Color(0xFFF1F3F4)).padding(5.dp)) {
-        val scale = min(size.width / sheet.sheetWidth, size.height / sheet.sheetHeight)
-        val ox = (size.width - sheet.sheetWidth * scale) / 2f
-        val oy = (size.height - sheet.sheetHeight * scale) / 2f
-        drawRect(Color.White, Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale))
-        sheet.offcuts.forEach {
-            drawRect(Color(0xFFDDE5E8), Offset(ox + it.x * scale, oy + it.y * scale), Size(it.width * scale, it.height * scale))
+    var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
+    var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
+    var palette by remember(sheet.index) { mutableIntStateOf(0) }
+    var showRuler by remember(sheet.index) { mutableStateOf(true) }
+    var labelsVisible by remember(sheet.index) { mutableStateOf(showLabels) }
+    var locked by remember(sheet.index) { mutableStateOf(false) }
+    val palettes = listOf(
+        listOf(Color(0xFFE9E1EB), Color(0xFFDDE8F0), Color(0xFFE8E8E8), Color(0xFFE2E9E0), Color(0xFFF0E5D8)),
+        listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5)),
+        listOf(Color(0xFFE8D7C3), Color(0xFFD7E4D5), Color(0xFFD9DFEA), Color(0xFFF0D8D8), Color(0xFFE5E0D2))
+    )
+    Column(modifier.background(Color(0xFFF1F3F4))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFFE5E8E9)).padding(horizontal = 3.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = { locked = !locked }, contentPadding = PaddingValues(3.dp)) { Text(if (locked) "🔒" else "🔓", fontSize = 18.sp) }
+            TextButton(onClick = { zoom = (zoom / 1.2f).coerceAtLeast(0.5f) }, contentPadding = PaddingValues(3.dp)) { Text("−", fontSize = 22.sp) }
+            TextButton(onClick = { zoom = (zoom * 1.2f).coerceAtMost(4f) }, contentPadding = PaddingValues(3.dp)) { Text("⌕+", fontSize = 18.sp) }
+            TextButton(onClick = { labelScale = (labelScale + .15f).coerceAtMost(2.5f) }, contentPadding = PaddingValues(3.dp)) { Text("Aᴀ", fontSize = 16.sp) }
+            TextButton(onClick = { labelScale = (labelScale - .15f).coerceAtLeast(.55f) }, contentPadding = PaddingValues(3.dp)) { Text("Aₐ", fontSize = 16.sp) }
+            TextButton(onClick = { palette = (palette + 1) % palettes.size }, contentPadding = PaddingValues(3.dp)) { Text("●", color = Color(0xFF607D8B), fontSize = 21.sp) }
+            TextButton(onClick = { showRuler = !showRuler }, contentPadding = PaddingValues(3.dp)) { Text("▤", fontSize = 19.sp, color = if (showRuler) Green else Color.Gray) }
+            TextButton(onClick = { labelsVisible = !labelsVisible }, contentPadding = PaddingValues(3.dp)) { Text("№", fontSize = 18.sp, color = if (labelsVisible) Green else Color.Gray) }
+            TextButton(onClick = { zoom = 1f; labelScale = 1f; palette = 0; showRuler = true; labelsVisible = showLabels }, contentPadding = PaddingValues(3.dp)) { Text("↻", fontSize = 21.sp) }
         }
-        val colors = listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5))
-        sheet.placements.forEachIndexed { index, p ->
-            val x = ox + p.x * scale; val y = oy + p.y * scale; val w = p.width * scale; val h = p.height * scale
-            drawRect(colors[index % colors.size], Offset(x, y), Size(w, h))
-            drawRect(Color(0xFF455A64), Offset(x, y), Size(w, h), style = Stroke(1f))
-        }
-        sheet.cutSteps.forEach { cut ->
-            drawLine(Color(0xFFD34B4B),
-                Offset((ox + cut.x1Mm * scale).toFloat(), (oy + cut.y1Mm * scale).toFloat()),
-                Offset((ox + cut.x2Mm * scale).toFloat(), (oy + cut.y2Mm * scale).toFloat()), 1.2f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f)))
-        }
-        drawRect(Color(0xFF263238), Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale), style = Stroke(2f))
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.DKGRAY; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-        if (showLabels) {
-            sheet.placements.forEachIndexed { index, p ->
-                val w = p.width * scale; val h = p.height * scale
-                if (w > 24 && h > 18) {
-                    paint.textSize = min(13f, min(w, h) * .25f).coerceAtLeast(7f)
-                    drawContext.canvas.nativeCanvas.drawText(p.part.label.ifBlank { "P${index + 1}" }, ox + (p.x + p.width / 2f) * scale, oy + (p.y + p.height / 2f) * scale, paint)
+        Box(Modifier.fillMaxWidth().weight(1f).padding(5.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val baseScale = min(size.width / sheet.sheetWidth, size.height / sheet.sheetHeight)
+                val scale = baseScale * zoom
+                val rulerSpace = if (showRuler) 20f else 4f
+                val ox = (size.width - sheet.sheetWidth * scale) / 2f + rulerSpace
+                val oy = (size.height - sheet.sheetHeight * scale) / 2f + rulerSpace
+                drawRect(Color.White, Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale))
+                sheet.offcuts.forEach {
+                    drawRect(Color(0xFFDDE5E8), Offset(ox + it.x * scale, oy + it.y * scale), Size(it.width * scale, it.height * scale))
+                }
+                val colors = palettes[palette]
+                sheet.placements.forEachIndexed { index, p ->
+                    val x = ox + p.x * scale; val y = oy + p.y * scale; val w = p.width * scale; val h = p.height * scale
+                    drawRect(colors[index % colors.size], Offset(x, y), Size(w, h))
+                    drawRect(Color(0xFF455A64), Offset(x, y), Size(w, h), style = Stroke(1f))
+                }
+                sheet.cutSteps.forEach { cut ->
+                    drawLine(Color(0xFFD34B4B),
+                        Offset((ox + cut.x1Mm * scale).toFloat(), (oy + cut.y1Mm * scale).toFloat()),
+                        Offset((ox + cut.x2Mm * scale).toFloat(), (oy + cut.y2Mm * scale).toFloat()), 1.2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f)))
+                }
+                drawRect(Color(0xFF263238), Offset(ox, oy), Size(sheet.sheetWidth * scale, sheet.sheetHeight * scale), style = Stroke(2f))
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.DKGRAY
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                if (labelsVisible) {
+                    sheet.placements.forEachIndexed { index, p ->
+                        val w = p.width * scale; val h = p.height * scale
+                        if (w > 10 && h > 10) {
+                            paint.textSize = (min(15f, min(w, h) * .25f) * labelScale).coerceAtLeast(6f)
+                            drawContext.canvas.nativeCanvas.drawText(
+                                p.part.label.ifBlank { "P${index + 1}" },
+                                ox + (p.x + p.width / 2f) * scale,
+                                oy + (p.y + p.height / 2f) * scale,
+                                paint
+                            )
+                        }
+                    }
+                }
+                if (showRuler) {
+                    val ruler = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(120, 130, 135)
+                        textSize = 10f
+                        textAlign = Paint.Align.CENTER
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(sheet.sheetWidth.toString(), ox + sheet.sheetWidth * scale / 2f, (oy - 5f).coerceAtLeast(10f), ruler)
+                    drawContext.canvas.nativeCanvas.drawText(sheet.sheetHeight.toString(), (ox - 5f).coerceAtLeast(10f), oy + sheet.sheetHeight * scale / 2f, ruler)
                 }
             }
         }
+        Text(
+            "بزرگ‌نمایی ${(zoom * 100).toInt()}٪   •   ${sheet.sheetWidth} × ${sheet.sheetHeight} mm",
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+            fontSize = 10.sp,
+            color = Color(0xFF607D8B),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }
