@@ -108,7 +108,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var considerGrainDirection by remember { mutableStateOf(active.considerGrainDirection) }
     var grainOrientation by remember { mutableStateOf(active.grainOrientation) }
     var showMaterialMenu by remember { mutableStateOf(false) }
-    var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1) }) }
+    var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
     var stockRows by remember { mutableStateOf((0 until 3).map { TableRowDraft(-100L-it, material = active.material) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
@@ -209,7 +209,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             enabled = it.enabled,
                             label = it.label
                         )
-                    } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                    } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), grainDirection = "NONE") }
                     val updatedProject = active.copy(parts = imported, updatedAtEpochMs = System.currentTimeMillis())
                     store.saveProject(updatedProject)
                     projects = projects.map { if (it.id == updatedProject.id) updatedProject else it }
@@ -286,7 +286,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             grainDirection = it.grainDirection,
             enabled = it.enabled,
             label = it.label
-        ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
+        ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong(), grainDirection = "NONE") }
         kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
         languageCode = p.languageCode
         unitSystem = p.unitSystem
@@ -429,7 +429,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 id, "قطعه ${index + 1}", w, h, q, true,
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
-                                grainDirection = if (considerGrainDirection) grainOrientation else "NONE",
+                                grainDirection = if (considerGrainDirection) row.grainDirection else "NONE",
                                 enabled = row.enabled
                             ))
                         }
@@ -550,7 +550,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         DropdownMenu(expanded = showPartsMenu, onDismissRequest = { showPartsMenu = false }) {
                             DropdownMenuItem(text = { Text(uiText(languageCode, "افزودن ردیف", "Add row")) }, onClick = {
-                                partRows = partRows + TableRowDraft(-System.currentTimeMillis())
+                                partRows = partRows + TableRowDraft(-System.currentTimeMillis(), grainDirection = "NONE")
                                 showPartsMenu = false
                             })
                             DropdownMenuItem(text = { Text(uiText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
@@ -576,7 +576,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             DropdownMenuItem(text = { Text(uiText(languageCode, "حذف همه قطعات", "Delete all parts"), color = Red) }, onClick = {
                                 parts = emptyList()
                                 save(emptyList())
-                                partRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                                partRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), grainDirection = "NONE") }
                                 result = null
                                 showPartsMenu = false
                             })
@@ -698,7 +698,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 ) { Text(if (row.enabled) "✓" else "□", color = Green, fontSize = 20.sp) }
                                 TextButton(onClick = {
                                     if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
-                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }
+                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index, grainDirection = "NONE") }
                                     result = null
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
                             }
