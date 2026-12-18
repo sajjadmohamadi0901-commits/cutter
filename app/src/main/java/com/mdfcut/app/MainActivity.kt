@@ -732,13 +732,13 @@ internal fun optimizeFromInventory(
     considerGrainDirection: Boolean = false
 ): CuttingResult {
     require(inventory.isNotEmpty()) { "موجودی ورق خالی است." }
-    data class StockKey(val length: Int, val width: Int, val material: String, val grain: String)
-    data class StockBatch(val width: Int, val height: Int, val material: String, val grain: String, var quantity: Int)
+    data class StockKey(val length: Int, val width: Int, val material: String, val grain: String, val thickness: Int)
+    data class StockBatch(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int, var quantity: Int)
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>)
 
-    val batches = inventory.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection) }
+    val batches = inventory.groupBy { StockKey(it.heightMm, it.widthMm, it.material, it.grainDirection, it.thicknessMm) }
         .map { entry ->
-            StockBatch(entry.key.length, entry.key.width, entry.key.material, entry.key.grain, entry.value.size)
+            StockBatch(entry.key.length, entry.key.width, entry.key.material, entry.key.grain, entry.key.thickness, entry.value.size)
         }
         .toMutableList()
 
@@ -781,7 +781,12 @@ internal fun optimizeFromInventory(
             )
         } ?: break
 
-        chosenSheets += best.sheet.copy(index = chosenSheets.size + 1)
+        chosenSheets += best.sheet.copy(
+            index = chosenSheets.size + 1,
+            material = batches[best.batchIndex].material,
+            grainDirection = batches[best.batchIndex].grain,
+            thicknessMm = batches[best.batchIndex].thickness
+        )
         batches[best.batchIndex].quantity--
         remaining = best.remaining
         if (onlyOneSheet) break
