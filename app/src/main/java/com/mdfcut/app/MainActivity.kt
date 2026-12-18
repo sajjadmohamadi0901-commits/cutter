@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,6 +139,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showProjects by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showSafetyRestoreConfirm by remember { mutableStateOf(false) }
+    var showEncryptedBackupExportDialog by remember { mutableStateOf(false) }
+    var showEncryptedBackupImportDialog by remember { mutableStateOf(false) }
+    var encryptedBackupPassword by remember { mutableStateOf("") }
+    var encryptedBackupPasswordConfirm by remember { mutableStateOf("") }
+    var encryptedBackupPayload by remember { mutableStateOf("") }
     var editingPartId by remember { mutableStateOf<Long?>(null) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
     var editingOffcutId by remember { mutableStateOf<String?>(null) }
@@ -291,6 +297,27 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             error = "بازیابی پشتیبان با موفقیت انجام شد."
         }.onFailure { error = it.message ?: "فایل پشتیبان معتبر نیست." }
     }
+    val encryptedBackupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) runCatching {
+            val encrypted = BackupCrypto.encrypt(store.exportBackup(), encryptedBackupPassword)
+            context.contentResolver.openOutputStream(uri)?.use { it.write(encrypted.toByteArray(Charsets.UTF_8)) }
+                ?: throw IllegalStateException("امکان نوشتن نسخه رمزگذاری‌شده وجود ندارد.")
+            error = "نسخه پشتیبان رمزگذاری‌شده ذخیره شد."
+        }.onFailure { error = it.message ?: "خطا در رمزگذاری پشتیبان" }
+        encryptedBackupPassword = ""
+        encryptedBackupPasswordConfirm = ""
+    }
+    val encryptedBackupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            encryptedBackupPayload = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: throw IllegalStateException("امکان خواندن فایل رمزگذاری‌شده وجود ندارد.")
+            require(encryptedBackupPayload.startsWith(BackupCrypto.HEADER)) {
+                "فایل انتخاب‌شده نسخه پشتیبان رمزگذاری‌شده MDFCut نیست."
+            }
+            encryptedBackupPassword = ""
+            showEncryptedBackupImportDialog = true
+        }.onFailure { error = it.message ?: "فایل رمزگذاری‌شده معتبر نیست." }
+    }
     var offW by remember { mutableStateOf("") }
     var offH by remember { mutableStateOf("") }
     var offT by remember { mutableStateOf("16") }
@@ -428,6 +455,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(
                                     text = { Text(uiText(languageCode, "بازگردانی نسخه ایمن خودکار", "Restore safety snapshot")) },
                                     onClick = { showProjects = false; showSafetyRestoreConfirm = true }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "پشتیبان رمزگذاری‌شده", "Encrypted backup")) },
+                                    onClick = {
+                                        showProjects = false
+                                        encryptedBackupPassword = ""
+                                        encryptedBackupPasswordConfirm = ""
+                                        showEncryptedBackupExportDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(uiText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
+                                    onClick = {
+                                        showProjects = false
+                                        encryptedBackupImportLauncher.launch(arrayOf("application/octet-stream", "text/plain"))
+                                    }
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -1518,6 +1562,122 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 Spacer(Modifier.height(85.dp))
             }
         }
+    }
+
+    if (showEncryptedBackupExportDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showEncryptedBackupExportDialog = false
+                encryptedBackupPassword = ""
+                encryptedBackupPasswordConfirm = ""
+            },
+            title = { Text(uiText(languageCode, "ساخت پشتیبان رمزگذاری‌شده", "Create encrypted backup")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        uiText(
+                            languageCode,
+                            "گذرواژه حداقل ۱۰ نویسه باشد. این گذرواژه را جداگانه نگه دارید؛ بدون آن بازیابی فایل ممکن نیست.",
+                            "Use at least 10 characters. Keep this password separately; the backup cannot be restored without it."
+                        ),
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = encryptedBackupPassword,
+                        onValueChange = { encryptedBackupPassword = it },
+                        label = { Text(uiText(languageCode, "گذرواژه", "Password")) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    OutlinedTextField(
+                        value = encryptedBackupPasswordConfirm,
+                        onValueChange = { encryptedBackupPasswordConfirm = it },
+                        label = { Text(uiText(languageCode, "تکرار گذرواژه", "Confirm password")) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    if (encryptedBackupPasswordConfirm.isNotEmpty() &&
+                        encryptedBackupPassword != encryptedBackupPasswordConfirm
+                    ) {
+                        Text(uiText(languageCode, "گذرواژه‌ها یکسان نیستند.", "Passwords do not match."), color = Red, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = encryptedBackupPassword.length >= BackupCrypto.MIN_PASSWORD_LENGTH &&
+                        encryptedBackupPassword == encryptedBackupPasswordConfirm,
+                    onClick = {
+                        showEncryptedBackupExportDialog = false
+                        encryptedBackupExportLauncher.launch("MDFCut-encrypted-backup.mdfcut.enc")
+                    }
+                ) { Text(uiText(languageCode, "ذخیره فایل", "Save file")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showEncryptedBackupExportDialog = false
+                    encryptedBackupPassword = ""
+                    encryptedBackupPasswordConfirm = ""
+                }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+            }
+        )
+    }
+
+    if (showEncryptedBackupImportDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showEncryptedBackupImportDialog = false
+                encryptedBackupPassword = ""
+                encryptedBackupPayload = ""
+            },
+            title = { Text(uiText(languageCode, "بازیابی پشتیبان رمزگذاری‌شده", "Restore encrypted backup")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        uiText(
+                            languageCode,
+                            "گذرواژه‌ای را وارد کنید که هنگام ساخت این فایل استفاده شده است.",
+                            "Enter the password used when this backup was created."
+                        ),
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = encryptedBackupPassword,
+                        onValueChange = { encryptedBackupPassword = it },
+                        label = { Text(uiText(languageCode, "گذرواژه پشتیبان", "Backup password")) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = encryptedBackupPassword.length >= BackupCrypto.MIN_PASSWORD_LENGTH,
+                    onClick = {
+                        runCatching {
+                            val json = BackupCrypto.decrypt(encryptedBackupPayload, encryptedBackupPassword)
+                            store.importBackup(json)
+                            projects = store.loadProjects()
+                            activeId = projects.first().id
+                            projectReloadKey++
+                            offcuts = store.loadOffcuts()
+                            result = null
+                            error = uiText(languageCode, "پشتیبان رمزگذاری‌شده بازیابی شد.", "Encrypted backup restored.")
+                            showEncryptedBackupImportDialog = false
+                            encryptedBackupPayload = ""
+                            encryptedBackupPassword = ""
+                        }.onFailure { error = it.message ?: uiText(languageCode, "گذرواژه نادرست است یا فایل آسیب دیده.", "Wrong password or damaged backup.") }
+                    }
+                ) { Text(uiText(languageCode, "بازیابی", "Restore")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showEncryptedBackupImportDialog = false
+                    encryptedBackupPayload = ""
+                    encryptedBackupPassword = ""
+                }) { Text(uiText(languageCode, "انصراف", "Cancel")) }
+            }
+        )
     }
 
     if (showSafetyRestoreConfirm) {
