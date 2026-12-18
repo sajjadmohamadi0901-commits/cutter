@@ -47,7 +47,8 @@ data class StoredOffcut(
     val thicknessMm: Int = 16,
     val grainDirection: String = "UNKNOWN",
     val sourceProjectId: String? = null,
-    val createdAtEpochMs: Long = System.currentTimeMillis()
+    val createdAtEpochMs: Long = System.currentTimeMillis(),
+    val enabled: Boolean = true
 ) {
     init {
         require(widthMm > 0 && heightMm > 0) { "ابعاد تکه باقی‌مانده باید مثبت باشند." }
@@ -214,7 +215,8 @@ class LocalProjectStore(context: Context) {
                     .put("label", part.label).put("material", part.material).put("grainDirection", part.grainDirection)
                     .put("edgeTop", part.edgeTop).put("edgeLeft", part.edgeLeft)
                     .put("edgeBottom", part.edgeBottom).put("edgeRight", part.edgeRight)
-                    .put("edgeBandingConfigured", part.edgeBandingConfigured).put("thicknessMm", part.thicknessMm))
+                    .put("edgeBandingConfigured", part.edgeBandingConfigured).put("thicknessMm", part.thicknessMm)
+                    .put("enabled", part.enabled))
             }
         })
     }
@@ -230,7 +232,8 @@ class LocalProjectStore(context: Context) {
                     part.optString("grainDirection", "NONE"), part.optString("edgeTop", ""),
                     part.optString("edgeLeft", ""), part.optString("edgeBottom", ""), part.optString("edgeRight", ""),
                     part.optBoolean("edgeBandingConfigured", false),
-                    part.optInt("thicknessMm", 16).coerceIn(1, 100)
+                    part.optInt("thicknessMm", 16).coerceIn(1, 100),
+                    part.optBoolean("enabled", true)
                 )
             }
         }
@@ -276,6 +279,7 @@ class LocalProjectStore(context: Context) {
         put("grainDirection", offcut.grainDirection)
         put("sourceProjectId", offcut.sourceProjectId)
         put("createdAtEpochMs", offcut.createdAtEpochMs)
+        put("enabled", offcut.enabled)
     }
 
     private fun decodeOffcut(value: JSONObject) = StoredOffcut(
@@ -286,7 +290,8 @@ class LocalProjectStore(context: Context) {
         thicknessMm = value.optInt("thicknessMm", 16),
         grainDirection = value.optString("grainDirection", "UNKNOWN"),
         sourceProjectId = value.optString("sourceProjectId").takeIf { it.isNotBlank() && it != "null" },
-        createdAtEpochMs = value.optLong("createdAtEpochMs", 0L)
+        createdAtEpochMs = value.optLong("createdAtEpochMs", 0L),
+        enabled = value.optBoolean("enabled", true)
     )
 
     private companion object {
