@@ -30,6 +30,6 @@
 - Added saving generated reusable offcuts back into inventory with material, grain and thickness metadata.
 - Improved cutting optimizer by testing multiple deterministic part orderings and comparing candidates by selected optimization priority.
 - Corrected waste reporting so reusable offcuts are not counted as unrecoverable waste.
-- Corrected length/width entry mapping and added one-time migration for existing 0.4.0 project data.
+- Preserved the established length-first coordinate convention so existing projects retain their saved dimensions.
 - Preserved stable part IDs across repeated placements and fixed stock selection to maximize fitted parts before tie-breaking by waste or cut count.
 - Added regression tests for inventory selection, duplicate-looking part rows and reusable offcut accounting.
