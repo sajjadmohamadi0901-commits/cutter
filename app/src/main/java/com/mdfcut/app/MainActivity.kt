@@ -429,6 +429,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         HorizontalDivider(color = LineGray)
                     }
                     stockRows.forEachIndexed { index, row ->
+                        val stockGrainLabel = when (row.grainDirection) {
+                            "HORIZONTAL" -> uiText(languageCode, "رگه افقی", "Horizontal grain")
+                            "VERTICAL" -> uiText(languageCode, "رگه عمودی", "Vertical grain")
+                            else -> uiText(languageCode, "رگه نامشخص", "Grain unknown")
+                        }
                         Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
                             if (widthFirst) {
                                 TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), uiText(languageCode, "عرض", "Width"))
@@ -473,6 +478,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
                             }
                         }
+                        Text(
+                            "${row.material} · ${row.thickness} mm · $stockGrainLabel",
+                            Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
+                            fontSize = 10.sp,
+                            color = Color.Gray
+                        )
                     }
                     TextButton(onClick = { stockRows = stockRows + TableRowDraft(-System.currentTimeMillis(), material = active.material) }, modifier = Modifier.align(Alignment.End)) { Text("+ " + uiText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }
                     Text(uiText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
