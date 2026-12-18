@@ -203,7 +203,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             enabled = it.enabled
                         )
                     } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
-                    save(imported)
+                    val updatedProject = active.copy(parts = imported, updatedAtEpochMs = System.currentTimeMillis())
+                    store.saveProject(updatedProject)
+                    projects = projects.map { if (it.id == updatedProject.id) updatedProject else it }
                     result = null
                 }
                 "stock" -> {
@@ -1320,8 +1322,8 @@ private fun subtractPlacedParts(parts: List<Part>, sheets: List<SheetResult>): L
 private fun SectionBar(
     title: String,
     expanded: Boolean,
-    onClick: () -> Unit,
-    actions: @Composable () -> Unit = {}
+    actions: @Composable () -> Unit = {},
+    onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().background(SectionGray).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
