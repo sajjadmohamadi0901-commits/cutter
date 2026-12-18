@@ -66,6 +66,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     val initial = remember { store.loadProjects().ifEmpty { listOf(store.createProject("پروژه اول")) } }
     var projects by remember { mutableStateOf(initial) }
     var activeId by remember { mutableStateOf(initial.first().id) }
+    var projectReloadKey by remember { mutableIntStateOf(0) }
     val active = projects.firstOrNull { it.id == activeId } ?: projects.first()
     var parts by remember { mutableStateOf(active.parts) }
     var kerf by remember { mutableStateOf(active.kerfMm.toString()) }
@@ -123,6 +124,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             store.importBackup(json)
             projects = store.loadProjects()
             activeId = projects.first().id
+            projectReloadKey++
             offcuts = store.loadOffcuts()
             result = null
             error = "بازیابی پشتیبان با موفقیت انجام شد."
@@ -133,7 +135,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var offT by remember { mutableStateOf("16") }
     var offMaterial by remember { mutableStateOf("MDF") }
 
-    LaunchedEffect(activeId) {
+    LaunchedEffect(activeId, projectReloadKey) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         parts = p.parts
         partRows = p.parts.map { TableRowDraft(
