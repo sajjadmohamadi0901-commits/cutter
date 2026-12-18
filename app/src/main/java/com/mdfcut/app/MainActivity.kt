@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.security.MessageDigest
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -120,6 +121,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showWorkshopMode by remember { mutableStateOf(false) }
     var workshopSheetPosition by remember { mutableIntStateOf(0) }
     var workshopCutIndex by remember { mutableIntStateOf(0) }
+    var completedWorkshopCuts by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val workshopPlanFingerprint = remember(result) { result?.let(::cuttingPlanFingerprint).orEmpty() }
+    LaunchedEffect(activeId, workshopPlanFingerprint) {
+        completedWorkshopCuts = if (workshopPlanFingerprint.isBlank()) emptySet()
+        else store.loadWorkshopProgress(activeId, workshopPlanFingerprint)
+    }
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -1159,7 +1166,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
 
                     val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
-                    val cuttingGroups = sheetGroups.filter { it.sheet.cutSteps.isNotEmpty() }
+                    // Workshop mode always walks every physical sheet, even when result view groups identical layouts.
+                    val cuttingGroups = displaySheetGroups(output.sheets, 2).filter { it.sheet.cutSteps.isNotEmpty() }
+                    val totalWorkshopCuts = output.sheets.sumOf { it.cutSteps.size }
+                    val completedWorkshopCutCount = completedWorkshopCuts.size.coerceAtMost(totalWorkshopCuts)
                     val selectedGroupIndex = visibleSheetIndex.coerceIn(0, (sheetGroups.size - 1).coerceAtLeast(0))
                     val selectedGroup = sheetGroups.getOrNull(selectedGroupIndex)
                     if (selectedGroup != null) {
@@ -1341,8 +1351,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         OutlinedButton(
                                             onClick = {
                                                 val currentPosition = cuttingGroups.indexOfFirst { it.sheet.index == sheetForCuts.index }
-                                                workshopSheetPosition = currentPosition.coerceAtLeast(0)
-                                                workshopCutIndex = 0
+                                                val startAt = (currentPosition.coerceAtLeast(0)..cuttingGroups.lastIndex)
+                                                    .firstOrNull { position ->
+                                                        cuttingGroups[position].sheet.cutSteps.any { cut ->
+                                                            "${cuttingGroups[position].sheet.index}:${cut.number}" !in completedWorkshopCuts
+                                                        }
+                                                    } ?: 0
+                                                workshopSheetPosition = startAt
+                                                workshopCutIndex = cuttingGroups[startAt].sheet.cutSteps.indexOfFirst { cut ->
+                                                    "${cuttingGroups[startAt].sheet.index}:${cut.number}" !in completedWorkshopCuts
+                                                }.coerceAtLeast(0)
                                                 showWorkshopMode = true
                                             },
                                             modifier = Modifier.fillMaxWidth()
@@ -1379,6 +1397,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     val workshopSheet = cuttingGroups.getOrNull(safeWorkshopPosition)?.sheet
                     if (showWorkshopMode && workshopSheet != null) {
                         val workshopCut = workshopSheet.cutSteps.getOrNull(workshopCutIndex)
+                        val workshopCutKey = workshopCut?.let { "${workshopSheet.index}:${it.number}" }
+                        val activeCutCompleted = workshopCutKey in completedWorkshopCuts
                         AlertDialog(
                             onDismissRequest = { showWorkshopMode = false },
                             title = { Text(uiText(languageCode, "راهنمای برش کارگاهی", "Workshop cutting guide")) },
@@ -1392,6 +1412,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             uiText(languageCode, "برش", "Cut") + " ${workshopCutIndex + 1} / ${workshopSheet.cutSteps.size}",
                                         fontWeight = FontWeight.SemiBold
                                     )
+                                    Text(
+                                        uiText(languageCode, "پیشرفت کل", "Overall progress") +
+                                            ": $completedWorkshopCutCount / $totalWorkshopCuts  ·  " +
+                                            "${if (totalWorkshopCuts == 0) 100 else (completedWorkshopCutCount * 100 / totalWorkshopCuts)}%",
+                                        fontSize = 12.sp,
+                                        color = Green
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { if (totalWorkshopCuts == 0) 1f else completedWorkshopCutCount.toFloat() / totalWorkshopCuts },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (activeCutCompleted) {
+                                        Text(
+                                            uiText(languageCode, "این برش قبلاً انجام و ثبت شده است.", "This cut has already been marked complete."),
+                                            color = Green,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                     SheetPreview(
                                         workshopSheet,
                                         Modifier.fillMaxWidth().height(230.dp),
@@ -1429,19 +1467,30 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             },
                             confirmButton = {
                                 TextButton(onClick = {
-                                    if (workshopCutIndex < workshopSheet.cutSteps.lastIndex) {
-                                        workshopCutIndex++
-                                    } else if (safeWorkshopPosition < cuttingGroups.lastIndex) {
-                                        workshopSheetPosition = safeWorkshopPosition + 1
-                                        workshopCutIndex = 0
+                                    val updatedCompleted = workshopCutKey?.let { completedWorkshopCuts + it } ?: completedWorkshopCuts
+                                    completedWorkshopCuts = updatedCompleted
+                                    runCatching {
+                                        store.saveWorkshopProgress(activeId, workshopPlanFingerprint, updatedCompleted)
+                                    }.onFailure { error = it.message ?: "خطا در ذخیره پیشرفت برش" }
+
+                                    val nextPosition = (safeWorkshopPosition..cuttingGroups.lastIndex).firstOrNull { position ->
+                                        cuttingGroups[position].sheet.cutSteps.any { cut ->
+                                            "${cuttingGroups[position].sheet.index}:${cut.number}" !in updatedCompleted
+                                        }
+                                    }
+                                    if (nextPosition != null) {
+                                        workshopSheetPosition = nextPosition
+                                        workshopCutIndex = cuttingGroups[nextPosition].sheet.cutSteps.indexOfFirst { cut ->
+                                            "${cuttingGroups[nextPosition].sheet.index}:${cut.number}" !in updatedCompleted
+                                        }.coerceAtLeast(0)
                                     } else {
                                         showWorkshopMode = false
                                     }
                                 }) {
                                     Text(
-                                        if (workshopCutIndex == workshopSheet.cutSteps.lastIndex && safeWorkshopPosition == cuttingGroups.lastIndex)
-                                            uiText(languageCode, "پایان", "Finish")
-                                        else uiText(languageCode, "برش بعدی", "Next cut")
+                                        if (completedWorkshopCutCount + if (activeCutCompleted) 0 else 1 >= totalWorkshopCuts)
+                                            uiText(languageCode, "ثبت و پایان", "Mark done & finish")
+                                        else uiText(languageCode, "ثبت برش و بعدی", "Mark done & next")
                                     )
                                 }
                             },
@@ -1744,6 +1793,33 @@ private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Bo
         Text(label, Modifier.weight(1f), fontSize = 14.sp)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
+}
+
+ 
+internal fun cuttingPlanFingerprint(result: CuttingResult): String {
+    val canonical = buildString {
+        append("kerf=").append(result.kerf).append(';')
+        result.sheets.sortedBy { it.index }.forEach { sheet ->
+            append("S:").append(sheet.index).append(':')
+                .append(sheet.sheetWidth).append('x').append(sheet.sheetHeight).append(':')
+                .append(sheet.material).append(':').append(sheet.thicknessMm).append(':')
+                .append(sheet.grainDirection).append(';')
+            sheet.placements.sortedWith(compareBy<Placement> { it.y }.thenBy { it.x }.thenBy { it.part.id }).forEach { placement ->
+                append("P:").append(placement.part.id).append(':')
+                    .append(placement.x).append(',').append(placement.y).append(',')
+                    .append(placement.width).append('x').append(placement.height).append(',')
+                    .append(placement.rotated).append(';')
+            }
+            sheet.cutSteps.forEach { cut ->
+                append("C:").append(cut.number).append(':').append(cut.axis).append(':')
+                    .append(cut.x1Mm).append(',').append(cut.y1Mm).append(',')
+                    .append(cut.x2Mm).append(',').append(cut.y2Mm).append(';')
+            }
+        }
+    }
+    return MessageDigest.getInstance("SHA-256")
+        .digest(canonical.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
 }
 
 internal data class SheetDisplayGroup(val sheet: SheetResult, val count: Int)

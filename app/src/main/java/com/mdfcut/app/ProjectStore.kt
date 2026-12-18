@@ -137,6 +137,32 @@ class LocalProjectStore(context: Context) {
         }
     }
 
+    fun loadWorkshopProgress(projectId: String, planFingerprint: String): Set<String> = runCatching {
+        require(projectId.isNotBlank() && planFingerprint.isNotBlank())
+        val root = JSONObject(preferences.getString(KEY_WORKSHOP_PROGRESS, "{}") ?: "{}")
+        val project = root.optJSONObject(projectId) ?: return@runCatching emptySet()
+        if (project.optString("planFingerprint") != planFingerprint) return@runCatching emptySet()
+        val completed = project.optJSONArray("completedCuts") ?: JSONArray()
+        (0 until completed.length()).mapNotNull { index ->
+            completed.optString(index).takeIf { it.isNotBlank() }
+        }.toSet()
+    }.getOrDefault(emptySet())
+
+    fun saveWorkshopProgress(projectId: String, planFingerprint: String, completedCuts: Set<String>) {
+        require(projectId.isNotBlank() && planFingerprint.isNotBlank())
+        val root = runCatching {
+            JSONObject(preferences.getString(KEY_WORKSHOP_PROGRESS, "{}") ?: "{}")
+        }.getOrElse { JSONObject() }
+        root.put(projectId, JSONObject().apply {
+            put("planFingerprint", planFingerprint)
+            put("completedCuts", JSONArray().apply { completedCuts.sorted().forEach { put(it) } })
+            put("updatedAtEpochMs", System.currentTimeMillis())
+        })
+        check(preferences.edit().putString(KEY_WORKSHOP_PROGRESS, root.toString()).commit()) {
+            "ذخیره پیشرفت برش روی حافظه انجام نشد."
+        }
+    }
+
     fun loadOffcuts(): List<StoredOffcut> = runCatching {
         val array = JSONArray(preferences.getString(KEY_OFFCUTS, "[]") ?: "[]")
         (0 until array.length()).mapNotNull { index ->
@@ -315,6 +341,7 @@ class LocalProjectStore(context: Context) {
     private companion object {
         const val KEY_PROJECTS = "projects_json"
         const val KEY_OFFCUTS = "offcuts_json"
+        const val KEY_WORKSHOP_PROGRESS = "workshop_progress_json"
         const val KEY_SNAPSHOT_TIME = "snapshot_created_at"
         const val KEY_SNAPSHOT_VERSION = "snapshot_version"
         const val SAFETY_SNAPSHOT_VERSION = "2026-12-18-parity-1"
