@@ -2022,7 +2022,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     if (editingOffcut != null) {
         StockDetailsDialog(
             row = TableRowDraft(
-                id = Long.MIN_VALUE,
+                id = editingOffcut.id.hashCode().toLong(),
                 width = editingOffcut.widthMm.toString(),
                 length = editingOffcut.heightMm.toString(),
                 material = editingOffcut.material,
