@@ -23,14 +23,14 @@ Pushing a version tag matching `v*` (for example, `v0.6.0`) also triggers the si
 
 Set these environment variables before running `gradle assembleRelease`:
 
-- `ANDROID_KEYSTORE_FILE`: filesystem path to the private `.jks` file
+- `ANDROID_KEYSTORE_FILE`: filesystem path to the private `.p12` file
 - `ANDROID_KEYSTORE_PASSWORD`: keystore password
 - `ANDROID_KEY_ALIAS`: `mdfcut-release`
 - `ANDROID_KEY_PASSWORD`: same value as the keystore password
 
 ## Critical key backup notes
 
-- Keep at least two encrypted/offline backups of `mdfcut-release.jks` and its password.
+- Keep at least two encrypted/offline backups of `mdfcut-release.p12` and its password.
 - Never commit the keystore, its password, or its Base64 encoding to Git.
 - Anyone who obtains both the keystore and password can sign app packages as MDFCut.
 - Do not generate a replacement key for routine updates. Updating the app under the same application ID requires signing with the same key; losing it can prevent ordinary in-place updates.
