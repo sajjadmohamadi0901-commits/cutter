@@ -116,6 +116,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var sheetStatsExpanded by remember { mutableStateOf(true) }
     var noFitExpanded by remember { mutableStateOf(true) }
     var cutListExpanded by remember { mutableStateOf(true) }
+    var showWorkshopMode by remember { mutableStateOf(false) }
+    var workshopSheetPosition by remember { mutableIntStateOf(0) }
+    var workshopCutIndex by remember { mutableIntStateOf(0) }
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -1123,6 +1126,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
 
                     val sheetGroups = displaySheetGroups(output.sheets, stackEqualLayouts)
+                    val cuttingGroups = sheetGroups.filter { it.sheet.cutSteps.isNotEmpty() }
                     val selectedGroupIndex = visibleSheetIndex.coerceIn(0, (sheetGroups.size - 1).coerceAtLeast(0))
                     val selectedGroup = sheetGroups.getOrNull(selectedGroupIndex)
                     if (selectedGroup != null) {
@@ -1280,6 +1284,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             val sheetForCuts = selectedGroup?.sheet
                             if (sheetForCuts != null) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                    if (cuttingGroups.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val currentPosition = cuttingGroups.indexOfFirst { it.sheet.index == sheetForCuts.index }
+                                                workshopSheetPosition = currentPosition.coerceAtLeast(0)
+                                                workshopCutIndex = 0
+                                                showWorkshopMode = true
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(uiText(languageCode, "شروع راهنمای برش مرحله‌به‌مرحله", "Start step-by-step cutting guide"))
+                                        }
+                                    }
                                     Row(Modifier.fillMaxWidth().background(Color(0xFFEAEAEA)).padding(vertical = 5.dp)) {
                                         Text("#", Modifier.width(28.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         Text(uiText(languageCode, "قطعه", "Part"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1304,6 +1321,96 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }
                             }
                         }
+                    }
+                    val safeWorkshopPosition = workshopSheetPosition.coerceIn(0, (cuttingGroups.size - 1).coerceAtLeast(0))
+                    val workshopSheet = cuttingGroups.getOrNull(safeWorkshopPosition)?.sheet
+                    if (showWorkshopMode && workshopSheet != null) {
+                        val workshopCut = workshopSheet.cutSteps.getOrNull(workshopCutIndex)
+                        AlertDialog(
+                            onDismissRequest = { showWorkshopMode = false },
+                            title = { Text(uiText(languageCode, "راهنمای برش کارگاهی", "Workshop cutting guide")) },
+                            text = {
+                                Column(
+                                    Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        uiText(languageCode, "ورق", "Sheet") + " ${workshopSheet.index} · " +
+                                            uiText(languageCode, "برش", "Cut") + " ${workshopCutIndex + 1} / ${workshopSheet.cutSteps.size}",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    SheetPreview(
+                                        workshopSheet,
+                                        Modifier.fillMaxWidth().height(230.dp),
+                                        showPanelLabels,
+                                        unitSystem,
+                                        decimalPlaces,
+                                        fractionDenominator,
+                                        highlightedCutNumber = workshopCutIndex + 1
+                                    )
+                                    if (workshopCut != null) {
+                                        val axisLabel = if (workshopCut.axis == CutAxis.VERTICAL)
+                                            uiText(languageCode, "برش عمودی", "Vertical cut")
+                                        else uiText(languageCode, "برش افقی", "Horizontal cut")
+                                        val coordinate = if (workshopCut.axis == CutAxis.VERTICAL) workshopCut.x1Mm else workshopCut.y1Mm
+                                        val cutLength = sqrt(
+                                            (workshopCut.x2Mm - workshopCut.x1Mm) * (workshopCut.x2Mm - workshopCut.x1Mm) +
+                                                (workshopCut.y2Mm - workshopCut.y1Mm) * (workshopCut.y2Mm - workshopCut.y1Mm)
+                                        )
+                                        StatisticsTable(
+                                            uiText(languageCode, "دستور برش فعلی", "Current cut instruction"),
+                                            listOf(
+                                                uiText(languageCode, "قطعه", "Part") to workshopCut.partName,
+                                                uiText(languageCode, "جهت", "Direction") to axisLabel,
+                                                uiText(languageCode, "محل تیغ", "Blade position") to MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator),
+                                                uiText(languageCode, "طول حرکت", "Cut length") to MeasurementUnits.fromMillimetres(cutLength, unitSystem, decimalPlaces, fractionDenominator)
+                                            )
+                                        )
+                                    }
+                                    Text(
+                                        uiText(languageCode, "خط نارنجی، برش فعال را نشان می‌دهد. قبل از اجرا، اندازه و وضعیت گیره‌ها و حفاظ دستگاه را بررسی کنید.", "The orange line marks the active cut. Verify dimensions, clamps and machine guards before cutting."),
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF8A5A16)
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    if (workshopCutIndex < workshopSheet.cutSteps.lastIndex) {
+                                        workshopCutIndex++
+                                    } else if (safeWorkshopPosition < cuttingGroups.lastIndex) {
+                                        workshopSheetPosition = safeWorkshopPosition + 1
+                                        workshopCutIndex = 0
+                                    } else {
+                                        showWorkshopMode = false
+                                    }
+                                }) {
+                                    Text(
+                                        if (workshopCutIndex == workshopSheet.cutSteps.lastIndex && safeWorkshopPosition == cuttingGroups.lastIndex)
+                                            uiText(languageCode, "پایان", "Finish")
+                                        else uiText(languageCode, "برش بعدی", "Next cut")
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                Row {
+                                    TextButton(
+                                        enabled = workshopCutIndex > 0 || safeWorkshopPosition > 0,
+                                        onClick = {
+                                            if (workshopCutIndex > 0) {
+                                                workshopCutIndex--
+                                            } else if (safeWorkshopPosition > 0) {
+                                                workshopSheetPosition = safeWorkshopPosition - 1
+                                                workshopCutIndex = cuttingGroups[safeWorkshopPosition - 1].sheet.cutSteps.lastIndex
+                                            }
+                                        }
+                                    ) { Text(uiText(languageCode, "قبلی", "Previous")) }
+                                    TextButton(onClick = { showWorkshopMode = false }) {
+                                        Text(uiText(languageCode, "بستن", "Close"))
+                                    }
+                                }
+                            }
+                        )
                     }
                     Text("این نقشه قبل از برش واقعی باید با شرایط دستگاه و اپراتور بررسی شود.", color = Color(0xFF8A5A16), fontSize = 11.sp, modifier = Modifier.padding(12.dp))
                 }
@@ -1779,7 +1886,8 @@ private fun SheetPreview(
     showLabels: Boolean = true,
     unitSystem: String = MeasurementUnits.MM,
     decimalPlaces: Int = 2,
-    fractionDenominator: Int = 16
+    fractionDenominator: Int = 16,
+    highlightedCutNumber: Int? = null
 ) {
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
@@ -1955,14 +2063,17 @@ private fun SheetPreview(
                     }
                 }
 
-                if (cutOrderVisible) {
+                if (cutOrderVisible || highlightedCutNumber != null) {
                     sheet.cutSteps.forEachIndexed { index, cut ->
                         val start = mappedPoint(cut.x1Mm, cut.y1Mm)
                         val end = mappedPoint(cut.x2Mm, cut.y2Mm)
-                        val cutColor = if (cut.axis == CutAxis.VERTICAL) Color(0xFFD32F2F) else Color(0xFF304FFE)
-                        drawLine(cutColor, start, end, strokeWidth = 2.5f)
-                        textPaint.color = if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.RED else android.graphics.Color.BLUE
-                        textPaint.textSize = (11f * labelScale / zoom).coerceIn(7f, 16f)
+                        val isHighlighted = highlightedCutNumber == index + 1
+                        val cutColor = if (isHighlighted) Color(0xFFFF8F00)
+                            else if (cut.axis == CutAxis.VERTICAL) Color(0xFFD32F2F) else Color(0xFF304FFE)
+                        drawLine(cutColor, start, end, strokeWidth = if (isHighlighted) 5f else 2.5f)
+                        textPaint.color = if (isHighlighted) android.graphics.Color.rgb(255, 143, 0)
+                            else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.RED else android.graphics.Color.BLUE
+                        textPaint.textSize = ((if (isHighlighted) 15f else 11f) * labelScale / zoom).coerceIn(7f, 18f)
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
                         drawContext.canvas.nativeCanvas.drawText(
                             (index + 1).toString(),
