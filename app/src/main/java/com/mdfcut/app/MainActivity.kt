@@ -1151,9 +1151,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             onClick = {
                                 val newOffcuts = output.sheets.flatMap { sheet ->
                                     sheet.offcuts.map { offcut ->
-                                        StoredOffcut(
-                                            widthMm = offcut.height,
-                                            heightMm = offcut.width,
+                                        offcut.toStoredOffcut(
                                             material = sheet.material,
                                             thicknessMm = sheet.thicknessMm,
                                             grainDirection = sheet.grainDirection,
@@ -1259,9 +1257,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         onClick = {
                                             val newOffcuts = output.sheets.flatMap { sourceSheet ->
                                                 sourceSheet.offcuts.map { offcut ->
-                                                    StoredOffcut(
-                                                        widthMm = offcut.height,
-                                                        heightMm = offcut.width,
+                                                    offcut.toStoredOffcut(
                                                         material = sourceSheet.material,
                                                         thicknessMm = sourceSheet.thicknessMm,
                                                         grainDirection = sourceSheet.grainDirection,
