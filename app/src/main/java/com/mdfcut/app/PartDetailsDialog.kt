@@ -105,6 +105,7 @@ fun PartDetailsDialog(
                     edgeLeft = left,
                     edgeBottom = bottom,
                     edgeRight = right,
+                    edgeBandingConfigured = true,
                     canRotate = if (considerGrainDirection) grain == "NONE" else part.canRotate
                 ))
             }) { Text(if (en) "Save" else "ذخیره") }
