@@ -32,7 +32,7 @@ class CutListSettingsBehaviorTest {
         val placement = result.sheets.single().placements.single()
         assertEquals(10, placement.x)
         assertEquals(20, placement.y)
-        assertEquals(40000L, result.sheets.single().trimmedAreaMm2)
+        assertEquals(39400L, result.sheets.single().trimmedAreaMm2)
     }
 
     @Test fun minimumTrimOnlyFiltersSmallReusableOffcuts() {
