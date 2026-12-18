@@ -58,7 +58,7 @@ object MeasurementUnits {
     /** Formats dimensions inside sheet diagrams using the selected unit and at most one decimal place. */
     fun fromMillimetresForSheetLabel(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
         val formatted = fromMillimetres(mm, unit, decimalPlaces.coerceIn(0, 1), fractionDenominator)
-        return formatted.replace(Regex("""\\.0(?=\"?$)"""), "")
+        return formatted.replace(Regex("""\.0(?="?$)"""), "")
     }
 
     fun formatAreaFromSquareMillimetres(areaMm2: Long, unit: String, decimalPlaces: Int = 2): String {
