@@ -282,9 +282,35 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
+                        // Save every complete, non-empty part row automatically before calculating.
+                        val parsedRows = partRows.mapIndexedNotNull { index, row ->
+                            if (row.length.isBlank() && row.width.isBlank()) return@mapIndexedNotNull null
+                            val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                            val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                            val q = row.quantity.toIntOrNull()
+                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) {
+                                error = "اطلاعات ردیف ${index + 1} کامل یا معتبر نیست."
+                                return@FloatingActionButton
+                            }
+                            val existing = parts.firstOrNull { it.id == row.id }
+                            val id = existing?.id ?: (maxOf(parts.maxOfOrNull { it.id } ?: 0L, System.currentTimeMillis()) + index)
+                            index to (existing?.copy(width = w, height = h, quantity = q) ?: Part(
+                                id, "قطعه ${index + 1}", w, h, q, true,
+                                material = selectedMaterial,
+                                grainDirection = if (considerGrainDirection) grainOrientation else "NONE"
+                            ))
+                        }
+                        val enteredParts = parsedRows.map { it.second }
+                        if (enteredParts.isNotEmpty()) {
+                            parts = enteredParts
+                            partRows = partRows.mapIndexed { index, row ->
+                                parsedRows.firstOrNull { it.first == index }?.second?.let { row.copy(id = it.id) } ?: row
+                            }
+                            save(enteredParts)
+                        }
                         val blade = MeasurementUnits.parseKerfToMillimetres(kerf, unitSystem, fractionDenominator)
-                        if (parts.isEmpty()) {
-                            error = "ابتدا قطعات را در جدول صفحه‌ها وارد کنید."
+                        if (enteredParts.isEmpty()) {
+                            error = "ابتدا ابعاد قطعات را در جدول صفحه‌ها وارد کنید."
                         } else if (blade == null || blade < 0) {
                             error = "ضخامت برش را به میلی‌متر وارد کنید."
                         } else {
@@ -364,27 +390,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), uiText(languageCode, "تعداد", "Qty"))
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(92.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
-                                    val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
-                                    val q = row.quantity.toIntOrNull()
-                                    if (w == null || h == null || q == null || w <= 0 || h <= 0 || q <= 0) error = "اطلاعات این ردیف کامل نیست."
-                                    else {
-                                        val existing = parts.firstOrNull { it.id == row.id }
-                                        val id = existing?.id ?: System.currentTimeMillis()
-                                        val newPart = existing?.copy(width = w, height = h, quantity = q) ?: Part(
-                                            id, "قطعه ${parts.size+1}", w, h, q, true,
-                                            material = selectedMaterial,
-                                            grainDirection = if (considerGrainDirection) grainOrientation else "NONE"
-                                        )
-                                        val updated = parts.filterNot { it.id == row.id } + newPart
-                                        parts = updated; save(updated); partRows = partRows.toMutableList().also { it[index] = row.copy(id = updated.last().id) }; result = null; error = ""
-                                    }
-                                }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✓", color = Green, fontSize = 20.sp) }
+                            Row(Modifier.width(60.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
                                     if (row.id > 0) { val updated = parts.filterNot { it.id == row.id }; parts = updated; save(updated) }
-                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }; result = null
+                                    partRows = partRows.toMutableList().also { it[index] = TableRowDraft(-System.currentTimeMillis()-index) }
+                                    result = null
                                 }, contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f)) { Text("✖", color = Red, fontSize = 18.sp) }
                                 TextButton(
                                     onClick = { if (row.id > 0) editingPartId = row.id },
@@ -397,7 +407,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         HorizontalDivider(color = LineGray)
                     }
                     TextButton(onClick = { partRows = partRows + TableRowDraft(-System.currentTimeMillis()) }, modifier = Modifier.align(Alignment.End)) { Text("+ افزودن ردیف") }
-                    Text(uiText(languageCode, "اطلاعات هر قطعه را مستقیماً در خانه‌های جدول بنویسید و تیک سبز همان ردیف را بزنید.", "Enter each part directly in the table and tap the green check to save the row."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text(uiText(languageCode, "ابعاد و تعداد قطعات را وارد کنید؛ با زدن دکمه محاسبه، همه ردیف‌ها خودکار ثبت می‌شوند.", "Enter part dimensions and quantities; all rows are saved automatically when you tap Calculate."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
                 SectionBar(uiText(languageCode, "موجودی", "Stock inventory"), inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
