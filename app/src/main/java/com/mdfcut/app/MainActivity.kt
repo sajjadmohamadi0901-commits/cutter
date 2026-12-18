@@ -65,6 +65,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     val active = projects.firstOrNull { it.id == activeId } ?: projects.first()
     var parts by remember { mutableStateOf(active.parts) }
     var kerf by remember { mutableStateOf(active.kerfMm.toString()) }
+    var languageCode by remember { mutableStateOf(active.languageCode) }
+    var unitSystem by remember { mutableStateOf(active.unitSystem) }
+    var widthFirst by remember { mutableStateOf(active.widthFirst) }
+    var decimalPlaces by remember { mutableStateOf(active.decimalPlaces) }
+    var fractionDenominator by remember { mutableStateOf(active.fractionDenominator) }
+    var optimizationPriority by remember { mutableStateOf(active.optimizationPriority) }
+    var cutOrientationPreference by remember { mutableStateOf(active.cutOrientationPreference) }
+    var minimumTrimValue by remember { mutableStateOf(active.minimumTrimDimensionMm.toString()) }
+    var stackEqualLayouts by remember { mutableStateOf(active.stackEqualLayouts) }
+    var edgeTrimTop by remember { mutableStateOf(active.edgeTrimTopMm.toString()) }
+    var edgeTrimRight by remember { mutableStateOf(active.edgeTrimRightMm.toString()) }
+    var edgeTrimBottom by remember { mutableStateOf(active.edgeTrimBottomMm.toString()) }
+    var edgeTrimLeft by remember { mutableStateOf(active.edgeTrimLeftMm.toString()) }
     var selectedMaterial by remember { mutableStateOf(active.material) }
     var considerMaterials by remember { mutableStateOf(active.considerMaterials) }
     var showPanelLabels by remember { mutableStateOf(active.showPanelLabels) }
@@ -83,6 +96,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var inventoryExpanded by remember { mutableStateOf(true) }
     var optionsExpanded by remember { mutableStateOf(true) }
     var showProjects by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var showNewProject by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
@@ -95,9 +109,26 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     LaunchedEffect(activeId) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         parts = p.parts
-        partRows = p.parts.map { TableRowDraft(it.id, it.width.toString(), it.height.toString(), it.quantity.toString()) } +
-            (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
-        kerf = p.kerfMm.toString()
+        partRows = p.parts.map { TableRowDraft(
+            it.id,
+            MeasurementUnits.fromMillimetres(it.width, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
+            MeasurementUnits.fromMillimetres(it.height, p.unitSystem, p.decimalPlaces, p.fractionDenominator),
+            it.quantity.toString()
+        ) } + (0 until 5).map { TableRowDraft(-System.currentTimeMillis()-it.toLong()) }
+        kerf = MeasurementUnits.fromMillimetres(p.kerfMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        languageCode = p.languageCode
+        unitSystem = p.unitSystem
+        widthFirst = p.widthFirst
+        decimalPlaces = p.decimalPlaces
+        fractionDenominator = p.fractionDenominator
+        optimizationPriority = p.optimizationPriority
+        cutOrientationPreference = p.cutOrientationPreference
+        minimumTrimValue = MeasurementUnits.fromMillimetres(p.minimumTrimDimensionMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        stackEqualLayouts = p.stackEqualLayouts
+        edgeTrimTop = MeasurementUnits.fromMillimetres(p.edgeTrimTopMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimRight = MeasurementUnits.fromMillimetres(p.edgeTrimRightMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimBottom = MeasurementUnits.fromMillimetres(p.edgeTrimBottomMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
+        edgeTrimLeft = MeasurementUnits.fromMillimetres(p.edgeTrimLeftMm, p.unitSystem, p.decimalPlaces, p.fractionDenominator)
         selectedMaterial = p.material
         considerMaterials = p.considerMaterials
         showPanelLabels = p.showPanelLabels
@@ -119,10 +150,23 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         bandingEnabledValue: Boolean = bandingEnabled,
         bandingDirectionValue: String = bandingDirection,
         considerGrainDirectionValue: Boolean = considerGrainDirection,
-        grainOrientationValue: String = grainOrientation
+        grainOrientationValue: String = grainOrientation,
+        languageCodeValue: String = languageCode,
+        unitSystemValue: String = unitSystem,
+        widthFirstValue: Boolean = widthFirst,
+        decimalPlacesValue: Int = decimalPlaces,
+        fractionDenominatorValue: Int = fractionDenominator,
+        optimizationPriorityValue: Int = optimizationPriority,
+        cutOrientationPreferenceValue: Int = cutOrientationPreference,
+        minimumTrimValueMm: Int = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: active.minimumTrimDimensionMm,
+        stackEqualLayoutsValue: Int = stackEqualLayouts,
+        edgeTrimTopValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: active.edgeTrimTopMm,
+        edgeTrimRightValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: active.edgeTrimRightMm,
+        edgeTrimBottomValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: active.edgeTrimBottomMm,
+        edgeTrimLeftValueMm: Int = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: active.edgeTrimLeftMm
     ) {
         val updated = active.copy(
-            kerfMm = kerfValue.toIntOrNull() ?: active.kerfMm,
+            kerfMm = MeasurementUnits.parseKerfToMillimetres(kerfValue, unitSystemValue, fractionDenominatorValue) ?: active.kerfMm,
             parts = partsToSave,
             updatedAtEpochMs = System.currentTimeMillis(),
             material = materialValue,
@@ -132,7 +176,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             bandingEnabled = bandingEnabledValue,
             bandingDirection = bandingDirectionValue,
             considerGrainDirection = considerGrainDirectionValue,
-            grainOrientation = grainOrientationValue
+            grainOrientation = grainOrientationValue,
+            languageCode = languageCodeValue,
+            unitSystem = unitSystemValue,
+            widthFirst = widthFirstValue,
+            decimalPlaces = decimalPlacesValue.coerceIn(0, 10),
+            fractionDenominator = fractionDenominatorValue,
+            optimizationPriority = optimizationPriorityValue.coerceIn(0, 2),
+            cutOrientationPreference = cutOrientationPreferenceValue.coerceIn(0, 2),
+            minimumTrimDimensionMm = minimumTrimValueMm.coerceAtLeast(0),
+            stackEqualLayouts = stackEqualLayoutsValue.coerceIn(0, 2),
+            edgeTrimTopMm = edgeTrimTopValueMm.coerceAtLeast(0),
+            edgeTrimRightMm = edgeTrimRightValueMm.coerceAtLeast(0),
+            edgeTrimBottomMm = edgeTrimBottomValueMm.coerceAtLeast(0),
+            edgeTrimLeftMm = edgeTrimLeftValueMm.coerceAtLeast(0)
         )
         store.saveProject(updated)
         projects = projects.map { if (it.id == updated.id) updated else it }
@@ -155,14 +212,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(text = { Text("پروژه جدید") }, onClick = { showProjects = false; newName = ""; showNewProject = true })
                             }
                         }
-                        IconButton(onClick = { optionsExpanded = !optionsExpanded }) { Icon(Icons.Default.Settings, "تنظیمات") }
+                        IconButton(onClick = { showSettingsDialog = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
                     }
                 )
             },
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
-                        val blade = kerf.toIntOrNull()
+                        val blade = MeasurementUnits.parseKerfToMillimetres(kerf, unitSystem, fractionDenominator)
                         if (parts.isEmpty()) {
                             error = "ابتدا قطعات را در جدول صفحه‌ها وارد کنید."
                         } else if (blade == null || blade < 0) {
@@ -183,7 +240,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             } else {
                                 val engineParts = if (considerGrainDirection) parts.map { it.copy(canRotate = false) } else parts
                                 result = runCatching {
-                                    optimizeFromInventory(available, engineParts, blade, onlyOneStockSheet)
+                                    optimizeFromInventory(
+                                        available, engineParts, blade, onlyOneStockSheet,
+                                        optimizationPriority,
+                                        CuttingOptions(
+                                            minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
+                                            cutOrientationPreference = cutOrientationPreference,
+                                            edgeTrim = SheetEdgeTrim(
+                                                top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
+                                                right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
+                                                bottom = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: 0,
+                                                left = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: 0
+                                            )
+                                        )
+                                    )
                                 }.onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
                                 if (result != null) error = ""
                             }
