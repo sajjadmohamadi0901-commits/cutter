@@ -31,6 +31,29 @@ class CuttingEngineTest {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())
  }
+
+ @Test fun reusableOffcutsAreNotCountedAsUnrecoverableWaste() {
+  val result = CuttingEngine.optimize(1000, 500, 0, listOf(Part(10, "Half sheet", 500, 500, 1, false)))
+  assertEquals(1, result.sheets.size)
+  assertEquals(250000L, result.usedArea)
+  assertEquals(250000L, result.reusableOffcutArea)
+  assertEquals(0L, result.wasteArea)
+  assertEquals(0.0, result.wastePercent, 0.0001)
+  validate(result)
+ }
+
+ @Test fun multiOrderSearchNeverDropsAPlaceablePart() {
+  val parts = listOf(
+   Part(1, "Tall", 180, 900, 2, true),
+   Part(2, "Wide", 900, 180, 2, true),
+   Part(3, "Square", 450, 450, 2, true),
+   Part(4, "Narrow", 120, 700, 3, true)
+  )
+  val result = CuttingEngine.optimize(1000, 1000, 3, parts)
+  assertEquals(parts.sumOf { it.quantity }, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  validate(result)
+ }
+
  @Test fun fiveHundredRandomLayoutsRemainValid() {
   val random=Random(20261217)
   repeat(500) {
