@@ -9,7 +9,7 @@ internal object CsvExchange {
         rows.joinToString("\r\n") { row -> row.joinToString(",") { escape(it) } } + "\r\n"
 
     private fun escape(value: String): String {
-        if (value.none { it == ',' || it == '"' || it == '\\n' || it == '\\r' }) return value
+        if (value.none { it == ',' || it == '"' || it == '\n' || it == '\r' }) return value
         return "\"" + value.replace("\"", "\"\"") + "\""
     }
 
@@ -40,8 +40,8 @@ internal object CsvExchange {
                         row += cell.toString()
                         cell.setLength(0)
                     }
-                    '\\n' -> {
-                        row += cell.toString().trimEnd('\\r')
+                    '\n' -> {
+                        row += cell.toString().trimEnd('\r')
                         cell.setLength(0)
                         if (row.any { it.isNotBlank() }) rows += row.toList()
                         row.clear()
@@ -54,7 +54,7 @@ internal object CsvExchange {
 
         if (quoted) throw IllegalArgumentException("فایل CSV دارای کوتیشن بسته‌نشده است.")
         if (cell.isNotEmpty() || row.isNotEmpty()) {
-            row += cell.toString().trimEnd('\\r')
+            row += cell.toString().trimEnd('\r')
             if (row.any { it.isNotBlank() }) rows += row.toList()
         }
         return rows
