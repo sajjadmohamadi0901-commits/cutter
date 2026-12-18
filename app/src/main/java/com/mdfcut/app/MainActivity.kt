@@ -980,7 +980,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             HorizontalDivider(color = LineGray)
                         }
                     }
-                }
                     Text(appText(languageCode, "طول، عرض، تعداد، نوع نوار و برچسب را در همان ردیف وارد کن. برای تنظیم نوار هر ضلع، از منوی ردیف وارد مشخصات شو.", "Enter length, width, quantity, banding and label in the same row. Use row details to configure each edge separately."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
 
