@@ -55,6 +55,17 @@ object MeasurementUnits {
         }
     }
 
+    fun formatAreaFromSquareMillimetres(areaMm2: Long, unit: String, decimalPlaces: Int = 2): String {
+        val places = decimalPlaces.coerceIn(0, 10)
+        return when (unit) {
+            CM -> decimal(areaMm2 / 100.0, places) + " cm²"
+            INCHES, INCHES_FRAC -> decimal(areaMm2 / 645.16, places) + " in²"
+            FEET_INCHES, FEET_INCHES_FRAC -> decimal(areaMm2 / 92903.04, places) + " ft²"
+            MM -> decimal(areaMm2.toDouble(), places) + " mm²"
+            else -> decimal(areaMm2.toDouble(), places)
+        }
+    }
+
     fun parseKerfToMillimetres(input: String, unit: String, fractionDenominator: Int): Int? {
         if (input.isBlank()) return null
         val value = if (unit == FEET_INCHES || unit == FEET_INCHES_FRAC) {
