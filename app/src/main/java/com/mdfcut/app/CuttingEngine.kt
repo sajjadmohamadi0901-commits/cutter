@@ -60,6 +60,12 @@ data class CuttingResult(val sheets: List<SheetResult>, val unplaced: List<Part>
 }
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
+internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
+ totalPieces <= 100L -> listOf(0, 1, 2, 3)
+ totalPieces <= 1_000L -> listOf(0, 1, 2)
+ else -> listOf(0, 2)
+}
+
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, all three split-direction strategies.
@@ -123,9 +129,21 @@ object CuttingEngine {
   // An explicit user preference is respected and is never overridden by the search.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2)
    else listOf(options.cutOrientationPreference)
+  // Compare free-rectangle scoring heuristics as well as part order and cut direction.
+  // Large jobs use fewer modes to keep calculation time bounded.
+  val scoringModes = placementScoringModesFor(totalPieces)
   val results = orderings.flatMap { ordered ->
-   splitStrategies.map { strategy ->
-    optimizeSingleOrder(stockW, stockH, kerf, ordered, options.copy(cutOrientationPreference = strategy))
+   splitStrategies.flatMap { strategy ->
+    scoringModes.map { scoringMode ->
+     optimizeSingleOrder(
+      stockW,
+      stockH,
+      kerf,
+      ordered,
+      options.copy(cutOrientationPreference = strategy),
+      scoringMode
+     )
+    }
    }
   }
   val priority = options.optimizationPriority.coerceIn(0, 2)
@@ -146,7 +164,15 @@ object CuttingEngine {
   return results.minWithOrNull(comparator)!!
  }
 
- private fun optimizeSingleOrder(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions): CuttingResult {
+ private fun optimizeSingleOrder(
+  stockW: Int,
+  stockH: Int,
+  kerf: Int,
+  input: List<Part>,
+  options: CuttingOptions,
+  placementScoringMode: Int
+ ): CuttingResult {
+  require(placementScoringMode in 0..3) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -175,7 +201,7 @@ object CuttingEngine {
      val validW = gw == 0 || gw >= kerf
      val validH = gh == 0 || gh >= kerf
      if (w <= r.w && h <= r.h && validW && validH) {
-      val fitScore = minOf(gw, gh).toLong() * 1000000L + maxOf(gw, gh)
+      val fitScore = placementScore(placementScoringMode, r, w, h)
       val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
       val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
@@ -194,12 +220,13 @@ object CuttingEngine {
         (rotatedGw == 0 || rotatedGw >= kerf) &&
         (rotatedGh == 0 || rotatedGh >= kerf)
     if (!normal && !rotated) { unplaced += part; continue }
-    fun fitScore(widthGap: Int, heightGap: Int, rotatedCandidate: Boolean): Long {
-     val base = minOf(widthGap, heightGap).toLong() * 1000000L + maxOf(widthGap, heightGap)
+    val initialFreeRect = FreeRect(0, 0, usableW, usableH)
+    fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
+     val base = placementScore(placementScoringMode, initialFreeRect, width, height)
      return base + if (options.minimizeRotations && rotatedCandidate) 1_000_000_000_000L else 0L
     }
-    val normalScore = if (normal) fitScore(normalGw, normalGh, false) else Long.MAX_VALUE
-    val rotatedScore = if (rotated) fitScore(rotatedGw, rotatedGh, true) else Long.MAX_VALUE
+    val normalScore = if (normal) fitScore(part.width, part.height, false) else Long.MAX_VALUE
+    val rotatedScore = if (rotated) fitScore(part.height, part.width, true) else Long.MAX_VALUE
     val chooseRotated = rotatedScore < normalScore
     placements.add(mutableListOf()); free.add(mutableListOf(FreeRect(0,0,usableW,usableH))); cuts.add(mutableListOf())
     best = Candidate(placements.lastIndex,0,chooseRotated,minOf(normalScore, rotatedScore))
@@ -249,6 +276,19 @@ object CuttingEngine {
    samePart.first().copy(quantity = samePart.size)
   }
   return CuttingResult(sheets,unplacedSummary,kerf)
+ }
+
+ private fun placementScore(mode: Int, rect: FreeRect, width: Int, height: Int): Long {
+  val gapW = rect.w - width
+  val gapH = rect.h - height
+  val shortSide = minOf(gapW, gapH)
+  val longSide = maxOf(gapW, gapH)
+  return when (mode) {
+   1 -> rect.w.toLong() * rect.h - width.toLong() * height
+   2 -> longSide.toLong() * 1_000_000L + shortSide
+   3 -> (rect.y + height).toLong() * 1_000_000L + rect.x
+   else -> shortSide.toLong() * 1_000_000L + longSide
+  }
  }
 
  private const val MAX_DIMENSION_MM = 100_000

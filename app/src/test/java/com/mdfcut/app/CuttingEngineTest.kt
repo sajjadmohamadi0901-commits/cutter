@@ -88,6 +88,33 @@ class CuttingEngineTest {
   validate(result)
  }
 
+
+ @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
+  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(1))
+  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(100))
+  assertEquals(listOf(0, 1, 2), placementScoringModesFor(101))
+  assertEquals(listOf(0, 1, 2), placementScoringModesFor(1000))
+  assertEquals(listOf(0, 2), placementScoringModesFor(1001))
+  assertEquals(listOf(0, 2), placementScoringModesFor(5000))
+ }
+
+ @Test fun expandedPlacementSearchIsDeterministicForTheSameOrder() {
+  val parts = listOf(
+   Part(1, "Side", 720, 560, 2, true),
+   Part(2, "Shelf", 680, 300, 3, false),
+   Part(3, "Rail", 1000, 100, 2, true),
+   Part(4, "Drawer", 450, 250, 4, true)
+  )
+  val first = CuttingEngine.optimize(2800, 2070, 3, parts)
+  val second = CuttingEngine.optimize(2800, 2070, 3, parts)
+  fun layout(result: CuttingResult) = result.sheets.map { sheet ->
+   sheet.placements.map { listOf(it.part.id.toString(), it.x.toString(), it.y.toString(), it.width.toString(), it.height.toString(), it.rotated.toString()) }
+  }
+  assertEquals(layout(first), layout(second))
+  assertEquals(parts.sumOf { it.quantity }, first.sheets.sumOf { it.placements.size } + first.unplaced.sumOf { it.quantity })
+  validate(first)
+ }
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())
