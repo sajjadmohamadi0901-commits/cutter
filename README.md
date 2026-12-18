@@ -1,26 +1,49 @@
 # MDFCut — Android panel-saw cutting optimizer
 
-MDFCut is an independent, offline-first Android app for planning rectangular sheet cuts on a panel saw (دورکن / پنل‌بر). The interface is Persian and right-to-left; dimensions are in millimetres.
+MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface is Persian by default, includes English UI, and dimensions are stored internally in millimetres.
 
-## Current MVP — 0.3.0
-- Enter parts and stock inventory directly in compact editable tables.
-- Read stock dimensions and available quantity from the Inventory table; no separate stock-size fields are shown in Options.
-- Configure saw kerf, material filtering, panel labels, single-sheet mode and grain direction per project.
-- Configure banding for all edges, long edges or short edges and calculate required total edge-band length.
-- Use available inventory sizes and quantities when calculating; optionally restrict a run to one physical sheet.
-- Save projects, settings and inventory locally on the device without requiring Internet access.
+## Current version — 0.4.0
 
-## Build
+### Part and stock tables
+- Enter parts and available stock directly in compact editable tables.
+- Available stock dimensions and quantity are read from the Inventory table.
+- Create and switch between locally saved projects.
+
+### Options and settings
+- Cutting priority: least wasted area or fewest cuts.
+- Cut orientation preference: none, horizontal/width, or vertical/length.
+- Units: generic, mm, cm, decimal inches, fractional inches, feet/inches and fractional feet/inches.
+- Dimension order: length × width or width × length.
+- Decimal places and fractional-inch denominator precision.
+- Minimum reusable offcut dimension.
+- Group identical sheet layouts: Auto, Always or Never.
+- Four-side raw-sheet edge trim.
+- Saw kerf, panel labels, one-sheet-only mode, material consideration, grain direction and edge banding.
+
+### Part details
+- Per-part label/code.
+- Per-part material and grain direction.
+- Individual banding selection for top, left, bottom and right edges.
+- PVC / ABS banding totals by band type.
+
+### Offline behavior
+- Projects and settings are stored on the device.
+- No network permission is needed for the cutting calculation.
+- Server-side calculation is intentionally not provided in this offline edition.
+
+## Build and tests
 Requirements: JDK 17, Android SDK 35 and Gradle 8.9.
 ```bash
 gradle testDebugUnitTest
 gradle assembleDebug
 ```
-GitHub Actions runs Kotlin unit tests and builds a debug APK on pushes and pull requests. The APK is uploaded as the `MDFCut-debug-apk` workflow artifact.
+GitHub Actions runs unit tests and builds a debug APK on pushes and pull requests.
 
-## Important limitations
-- The optimizer is a heuristic, not a guaranteed global optimum.
-- Grain-direction mode currently locks 90-degree rotation for all parts in the project; per-part grain rules are a future refinement.
-- Material consideration currently matches the selected project material to inventory material; mixed-material parts within one project are not yet supported.
-- Banding currently calculates total edge-band length using the selected global edge pattern; individual edge selection per part is planned.
-- The cut sequence is theoretical and is not a certified machine program. Validate every layout with the panel-saw operator and actual machine before production use.
+## Known differences and limits
+- The original CutList Optimizer APK 1.123 lists 17 UI languages. MDFCut currently has Persian and English UI; additional translations are not yet complete.
+- The original APK's Optimization Level control was inside a commented TODO block and was not active. MDFCut does not present it as an original active setting.
+- The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
+- Optimization is a deterministic heuristic, not a globally optimal search.
+- Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
+- The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.
+- Stock material and grain metadata are currently assigned through selected project options when adding inventory rows.
