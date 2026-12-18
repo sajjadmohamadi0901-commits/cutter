@@ -522,6 +522,30 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 result = null
                                 showPartsMenu = false
                             })
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "خروجی CSV قطعات", "Export parts CSV")) }, onClick = {
+                                val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "edgeTop", "edgeLeft", "edgeBottom", "edgeRight", "enabled")
+                                val data = partRows.filter { it.length.isNotBlank() || it.width.isNotBlank() }.map { row ->
+                                    val saved = parts.firstOrNull { it.id == row.id }
+                                    listOf(
+                                        row.length, row.width, row.quantity,
+                                        saved?.label.orEmpty(),
+                                        saved?.material ?: row.material,
+                                        saved?.thicknessMm?.toString() ?: row.thickness,
+                                        saved?.grainDirection ?: row.grainDirection,
+                                        saved?.edgeTop.orEmpty(), saved?.edgeLeft.orEmpty(),
+                                        saved?.edgeBottom.orEmpty(), saved?.edgeRight.orEmpty(),
+                                        row.enabled.toString()
+                                    )
+                                }
+                                csvContentToExport = CsvExchange.encode(listOf(header) + data)
+                                showPartsMenu = false
+                                csvExportLauncher.launch("MDFCut-parts.csv")
+                            })
+                            DropdownMenuItem(text = { Text(uiText(languageCode, "ورود CSV قطعات", "Import parts CSV")) }, onClick = {
+                                csvImportTarget = "parts"
+                                showPartsMenu = false
+                                csvImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "text/*"))
+                            })
                         }
                     }
                     Icon(Icons.Default.ArrowDropDown, null)
@@ -610,6 +634,24 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     offcuts = store.loadOffcuts()
                                     result = null
                                     showInventoryMenu = false
+                                })
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
+                                    val header = listOf("length", "width", "quantity", "material", "thickness", "grainDirection", "enabled")
+                                    val data = offcuts.map { item ->
+                                        listOf(
+                                            MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator),
+                                            MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator),
+                                            "1", item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
+                                        )
+                                    }
+                                    csvContentToExport = CsvExchange.encode(listOf(header) + data)
+                                    showInventoryMenu = false
+                                    csvExportLauncher.launch("MDFCut-stock.csv")
+                                })
+                                DropdownMenuItem(text = { Text(uiText(languageCode, "ورود CSV موجودی", "Import stock CSV")) }, onClick = {
+                                    csvImportTarget = "stock"
+                                    showInventoryMenu = false
+                                    csvImportLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "text/*"))
                                 })
                             }
                         }
