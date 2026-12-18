@@ -29,7 +29,19 @@ data class CuttingOptions(
 )
 enum class CutAxis { VERTICAL, HORIZONTAL }
 data class CutStep(val number: Int, val axis: CutAxis, val x1Mm: Double, val y1Mm: Double, val x2Mm: Double, val y2Mm: Double, val partName: String)
-data class SheetResult(val index: Int, val placements: List<Placement>, val sheetWidth: Int, val sheetHeight: Int, val usedArea: Long, val cutSteps: List<CutStep>, val offcuts: List<Offcut>, val trimmedAreaMm2: Long = 0L) {
+data class SheetResult(
+    val index: Int,
+    val placements: List<Placement>,
+    val sheetWidth: Int,
+    val sheetHeight: Int,
+    val usedArea: Long,
+    val cutSteps: List<CutStep>,
+    val offcuts: List<Offcut>,
+    val trimmedAreaMm2: Long = 0L,
+    val material: String = "MDF",
+    val grainDirection: String = "UNKNOWN",
+    val thicknessMm: Int = 16
+) {
  val sheetArea get() = sheetWidth.toLong() * sheetHeight
  val offcutArea get() = offcuts.sumOf { it.width.toLong() * it.height }
  val kerfAndScrapArea get() = (sheetArea - usedArea - offcutArea).coerceAtLeast(0L)
