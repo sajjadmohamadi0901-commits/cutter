@@ -25,7 +25,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 
 ### Part details
 - Per-part label/code.
-- Per-part material and grain direction.
+- Per-part material, thickness and grain direction.
 - Individual banding selection for top, left, bottom and right edges.
 - PVC / ABS banding totals by band type.
 - Export a printable PDF cutting report with sheet diagrams, cut sequences, reusable offcuts and banding totals.
@@ -53,4 +53,4 @@ GitHub Actions runs unit tests and builds a debug APK on pushes and pull request
 - The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste or cut-count priority.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.
-- Stock material and grain metadata are currently assigned through selected project options when adding inventory rows.
+- Stock material, thickness and grain metadata are assigned per inventory row; thickness filtering is optional and must be enabled in Options.
