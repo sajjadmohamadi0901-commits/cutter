@@ -1010,6 +1010,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 "${sheets.size} × ${dimensions.replace("x", " × ")}"
                             }
                         val usedRatio = if (output.totalArea == 0L) 0 else (100.0 * output.usedArea / output.totalArea).toInt()
+                        val usedPartsForBanding = output.sheets.flatMap { it.placements }.map { it.part.copy(quantity = 1) }
+                        val globalBandingStats = if (bandingEnabled) bandingLengthsByType(usedPartsForBanding, bandingDirection) else emptyMap()
                         StatisticsTable(
                             title = uiText(languageCode, "آمار", "Statistics"),
                             rows = listOf(
@@ -1020,9 +1022,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 uiText(languageCode, "طول کل برش", "Total cut length") to MeasurementUnits.fromMillimetres(totalCutLength, unitSystem, decimalPlaces, fractionDenominator),
                                 uiText(languageCode, "ضخامت تیغ", "Saw kerf") to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator),
                                 uiText(languageCode, "اولویت بهینه‌سازی", "Optimization priority") to if (optimizationPriority == 1) uiText(languageCode, "کمترین تعداد برش", "Fewest cuts") else uiText(languageCode, "کمترین پرت", "Least waste")
-                            ) + if (bandingEnabled) bandingLengthsByType(parts, bandingDirection).map { (type, meters) ->
+                            ) + globalBandingStats.map { (type, meters) ->
                                 type to "${String.format("%.2f", meters)} m"
-                            } else emptyList()
+                            }
                         )
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1116,6 +1118,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
                                 )
+                                val sheetUsedRatio = if (sheet.sheetArea == 0L) 0 else (100.0 * sheet.usedArea / sheet.sheetArea).toInt()
+                                val sheetWasteRatio = if (sheet.sheetArea == 0L) 0 else (100.0 * sheet.wasteArea / sheet.sheetArea).toInt()
+                                val sheetBandingStats = if (bandingEnabled) bandingLengthsByType(
+                                    sheet.placements.map { it.part.copy(quantity = 1) },
+                                    bandingDirection
+                                ) else emptyMap()
                                 StatisticsTable(
                                     title = uiText(languageCode, "مشخصات و آمار", "Details and statistics"),
                                     rows = buildList {
@@ -1123,12 +1131,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             "${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}")
                                         if (considerMaterials) add(uiText(languageCode, "جنس", "Material") to sheet.material)
                                         add(uiText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
+                                        if (selectedGroup.count > 1) add(uiText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
                                         add(uiText(languageCode, "تعداد قطعات", "Placed parts") to sheet.placements.size.toString())
-                                        add(uiText(languageCode, "مساحت مصرفی", "Used area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces))
-                                        add(uiText(languageCode, "مساحت پرت", "Wasted area") to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces))
+                                        add(uiText(languageCode, "مساحت مصرفی", "Used area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces)} · $sheetUsedRatio%")
+                                        add(uiText(languageCode, "مساحت پرت", "Wasted area") to "${MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces)} · $sheetWasteRatio%")
                                         add(uiText(languageCode, "تعداد برش‌ها", "Cuts") to sheet.cutSteps.size.toString())
                                         add(uiText(languageCode, "طول برش", "Cut length") to MeasurementUnits.fromMillimetres(sheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
-                                        add(uiText(languageCode, "تکه‌های باقی‌مانده", "Reusable offcuts") to sheet.offcuts.size.toString())
+                                        add(uiText(languageCode, "قطعات دورریز/باقی‌مانده", "Remaining panels") to sheet.offcuts.size.toString())
+                                        sheetBandingStats.forEach { (type, meters) ->
+                                            add(type to "${String.format("%.2f", meters)} m")
+                                        }
                                     }
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
