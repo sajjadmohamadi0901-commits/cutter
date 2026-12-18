@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.9 — Centimetre-only panel dimensions
+- Dimensions printed inside each panel in the cutting diagram now always use centimetres, independent of the app's selected input/display unit.
+- Panel labels show at most one decimal place; trailing .0 is omitted (for example, 40.0 becomes 40 and 40.2 remains 40.2).
+- Outer stock-sheet dimensions and exported reports keep their existing unit formatting.
+- Increased Android versionCode to 19 and versionName to 0.10.9.
+
 ## 0.10.8 — Cleaner sheet dimension labels
 - Sheet diagrams now preserve the selected measurement unit and show no more than one decimal place; unnecessary trailing .0 is omitted (for example, 40.0 becomes 40 and 40.2 remains 40.2).
 - Kept this formatting limited to the two dimensions printed inside each panel; outer sheet dimensions and exports are unchanged.
