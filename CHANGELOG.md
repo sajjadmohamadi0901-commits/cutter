@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3 — Faster inventory sheet selection
+- Added a bounded-sheet option to the cutting engine while preserving the unrestricted default behavior.
+- Inventory selection now evaluates only one candidate sheet per stock batch; the inventory loop continues to choose subsequent sheets from the remaining panels.
+- Added regression tests for bounded-sheet quantity accounting, unrestricted multi-sheet behavior and continued inventory selection.
+- Increased Android versionCode to 13 and versionName to 0.10.3.
+
 ## 0.10.2 — Lower-memory optimizer search
 - Evaluated candidate layouts incrementally and retained only the current best result instead of building a list of every candidate layout.
 - Expanded repeated part quantities once per source ordering and reused the immutable physical-panel list across split and placement scoring modes.

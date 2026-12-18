@@ -133,6 +133,24 @@ class CuttingEngineTest {
  }
 
 
+ @Test fun maxSheetLimitKeepsTheFirstSheetAndReportsAllRemainingPanels() {
+  val parts = listOf(Part(71, "Full sheet panel", 100, 100, 5, false))
+  val firstSheetOnly = CuttingEngine.optimize(100, 100, 0, parts, maxSheets = 1)
+  assertEquals(1, firstSheetOnly.sheets.size)
+  assertEquals(1, firstSheetOnly.sheets.single().placements.size)
+  assertEquals(4, firstSheetOnly.unplaced.single().quantity)
+  assertEquals(5, firstSheetOnly.sheets.sumOf { it.placements.size } + firstSheetOnly.unplaced.sumOf { it.quantity })
+  validate(firstSheetOnly)
+
+  val unrestricted = CuttingEngine.optimize(100, 100, 0, parts)
+  assertEquals(5, unrestricted.sheets.size)
+  assertTrue(unrestricted.unplaced.isEmpty())
+  assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(100, 100, 0, parts, maxSheets = 0)
+  }
+ }
+
+
  @Test fun fullSheetHasNoInternalCut() {
   val r=CuttingEngine.optimize(1000,500,3,listOf(Part(1,"Full",1000,500,1,false)))
   assertTrue(r.sheets.single().cutSteps.isEmpty())

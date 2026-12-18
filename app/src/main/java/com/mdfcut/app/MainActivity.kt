@@ -2116,7 +2116,14 @@ internal fun optimizeFromInventory(
             }
             if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {
-                CuttingEngine.optimize(batch.width, batch.height, kerfMm, eligibleParts, cuttingOptions.copy(optimizationPriority = priority))
+                CuttingEngine.optimize(
+                    batch.width,
+                    batch.height,
+                    kerfMm,
+                    eligibleParts,
+                    cuttingOptions.copy(optimizationPriority = priority),
+                    maxSheets = 1
+                )
             }.getOrNull() ?: return@mapIndexedNotNull null
             val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
             val after = subtractPlacedParts(remaining, listOf(firstSheet))

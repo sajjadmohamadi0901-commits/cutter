@@ -25,6 +25,24 @@ class CutListSettingsBehaviorTest {
         assertEquals(600, result.sheets.single().sheetHeight)
     }
 
+    @Test fun inventoryOptimizerUsesOneSheetPerCandidateAndContinuesAcrossSheets() {
+        // Stored width is the displayed width; stored height maps to the engine's X axis.
+        val inventory = listOf(
+            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF")
+        )
+        val result = optimizeFromInventory(
+            inventory,
+            listOf(Part(801, "Full sheet", 1000, 500, 2, false)),
+            kerfMm = 0,
+            onlyOneSheet = false
+        )
+        assertEquals(2, result.sheets.size)
+        assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertTrue(result.unplaced.isEmpty())
+    }
+
+
     @Test fun minimizeRotationsOnlyUsesRotationWhenItImprovesFitEnough() {
         val part = listOf(Part(1, "Panel", 700, 400, 1, true))
         val normalPreference = CuttingEngine.optimize(

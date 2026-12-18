@@ -72,11 +72,19 @@ internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
  * The selected plan is still a heuristic result, not a proof of global optimality.
  */
 object CuttingEngine {
- fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
+ fun optimize(
+  stockW: Int,
+  stockH: Int,
+  kerf: Int,
+  input: List<Part>,
+  options: CuttingOptions = CuttingOptions(),
+  maxSheets: Int? = null
+ ): CuttingResult {
   require(stockW in 1..MAX_DIMENSION_MM && stockH in 1..MAX_DIMENSION_MM) {
    "ابعاد ورق باید بین ۱ تا ۱۰۰٬۰۰۰ میلی‌متر باشد."
   }
   require(kerf in 0 until 100) { "ضخامت تیغ باید بین صفر تا ۹۹ میلی‌متر باشد." }
+  require(maxSheets == null || maxSheets > 0) { "حداکثر تعداد ورق باید بزرگ‌تر از صفر باشد." }
   require(options.cutOrientationPreference in 0..2) { "جهت برش انتخاب‌شده معتبر نیست." }
   require(options.optimizationPriority in 0..2) { "اولویت بهینه‌سازی معتبر نیست." }
   require(options.minimumTrimDimensionMm in 0..MAX_DIMENSION_MM) { "حداقل اندازه دورریز معتبر نیست." }
@@ -164,7 +172,8 @@ object CuttingEngine {
       kerf,
       expandedOrder,
       strategyOptions,
-      scoringMode
+      scoringMode,
+      maxSheets
      )
      val currentBest = bestResult
      if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
@@ -182,7 +191,8 @@ object CuttingEngine {
   kerf: Int,
   input: List<Part>,
   options: CuttingOptions,
-  placementScoringMode: Int
+  placementScoringMode: Int,
+  maxSheets: Int?
  ): CuttingResult {
   require(placementScoringMode in 0..3) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
@@ -234,6 +244,10 @@ object CuttingEngine {
         (rotatedGw == 0 || rotatedGw >= kerf) &&
         (rotatedGh == 0 || rotatedGh >= kerf)
     if (!normal && !rotated) { unplaced += part; continue }
+    // Inventory selection only needs a candidate's first sheet. Once that sheet
+    // exists, panels that do not fit its remaining free rectangles stay unplaced
+    // instead of triggering expensive simulations of later sheets.
+    if (maxSheets != null && placements.size >= maxSheets) { unplaced += part; continue }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
      val base = placementScore(placementScoringMode, initialFreeRect, width, height)
