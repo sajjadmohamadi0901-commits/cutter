@@ -166,9 +166,9 @@ object MdfCutPdfExporter {
             val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
-            if (rect.width > 35f && rect.height > 22f) {
+            if (rect.width() > 35f && rect.height() > 22f) {
                 val label = placement.part.label.ifBlank { placement.part.name }
-                paragraph(canvas, label, rect.left + 2f, rect.centerY - 8f, rect.width - 4f, 8f, true, Color.DKGRAY)
+                paragraph(canvas, label, rect.left + 2f, rect.centerY() - 8f, rect.width() - 4f, 8f, true, Color.DKGRAY)
             }
         }
         sheet.cutSteps.forEach { cut ->
@@ -203,6 +203,9 @@ object MdfCutPdfExporter {
         "${part.label.ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · تعداد ${part.quantity} · ${part.material}"
 
     private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =
+        MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
+
+    private fun fmt(mm: Double, unit: String, decimals: Int, denominator: Int) =
         MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
 
     private fun paragraph(
