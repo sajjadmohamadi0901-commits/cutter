@@ -441,6 +441,61 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         }
     }
 
+    if (showSettingsDialog) {
+        MdfSettingsDialog(
+            project = active,
+            onDismiss = { showSettingsDialog = false },
+            onSave = { updated ->
+                val oldUnit = unitSystem
+                val oldFraction = fractionDenominator
+                val newUnit = updated.unitSystem
+                fun convertCell(value: String): String {
+                    if (value.isBlank()) return value
+                    val mm = MeasurementUnits.toMillimetres(value, oldUnit, oldFraction, allowZero = true) ?: return value
+                    return MeasurementUnits.fromMillimetres(mm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                }
+                val convertedPartsRows = partRows.map { it.copy(length = convertCell(it.length), width = convertCell(it.width)) }
+                val convertedStockRows = stockRows.map { it.copy(length = convertCell(it.length), width = convertCell(it.width)) }
+                val oldKerfMm = MeasurementUnits.parseKerfToMillimetres(kerf, oldUnit, oldFraction) ?: active.kerfMm
+                val newKerf = MeasurementUnits.fromMillimetres(oldKerfMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                partRows = convertedPartsRows
+                stockRows = convertedStockRows
+                kerf = newKerf
+                languageCode = updated.languageCode
+                unitSystem = updated.unitSystem
+                widthFirst = updated.widthFirst
+                decimalPlaces = updated.decimalPlaces
+                fractionDenominator = updated.fractionDenominator
+                optimizationPriority = updated.optimizationPriority
+                cutOrientationPreference = updated.cutOrientationPreference
+                minimumTrimValue = MeasurementUnits.fromMillimetres(updated.minimumTrimDimensionMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                stackEqualLayouts = updated.stackEqualLayouts
+                edgeTrimTop = MeasurementUnits.fromMillimetres(updated.edgeTrimTopMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                edgeTrimRight = MeasurementUnits.fromMillimetres(updated.edgeTrimRightMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                edgeTrimBottom = MeasurementUnits.fromMillimetres(updated.edgeTrimBottomMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                edgeTrimLeft = MeasurementUnits.fromMillimetres(updated.edgeTrimLeftMm, newUnit, updated.decimalPlaces, updated.fractionDenominator)
+                save(
+                    partsToSave = parts,
+                    kerfValue = newKerf,
+                    languageCodeValue = updated.languageCode,
+                    unitSystemValue = updated.unitSystem,
+                    widthFirstValue = updated.widthFirst,
+                    decimalPlacesValue = updated.decimalPlaces,
+                    fractionDenominatorValue = updated.fractionDenominator,
+                    optimizationPriorityValue = updated.optimizationPriority,
+                    cutOrientationPreferenceValue = updated.cutOrientationPreference,
+                    minimumTrimValueMm = updated.minimumTrimDimensionMm,
+                    stackEqualLayoutsValue = updated.stackEqualLayouts,
+                    edgeTrimTopValueMm = updated.edgeTrimTopMm,
+                    edgeTrimRightValueMm = updated.edgeTrimRightMm,
+                    edgeTrimBottomValueMm = updated.edgeTrimBottomMm,
+                    edgeTrimLeftValueMm = updated.edgeTrimLeftMm
+                )
+                showSettingsDialog = false
+            }
+        )
+    }
+
     if (showNewProject) {
         AlertDialog(onDismissRequest = { showNewProject = false }, title = { Text("پروژه جدید") },
             text = { OutlinedTextField(newName, { newName = it }, label = { Text("نام پروژه یا سفارش") }, singleLine = true) },
