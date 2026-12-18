@@ -61,31 +61,48 @@ object MdfCutPdfExporter {
             y += paragraph(summary.canvas, "مساحت قطعات: ${result.usedArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 8f
             y += paragraph(summary.canvas, "مساحت تکه‌های قابل استفاده: ${result.reusableOffcutArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 8f
             y += paragraph(summary.canvas, "مساحت پرت و تیغ: ${result.wasteArea} mm²", MARGIN, y, PAGE_W - MARGIN * 2, 13f) + 18f
-            y += paragraph(summary.canvas, "فهرست قطعات", MARGIN, y, PAGE_W - MARGIN * 2, 16f, true) + 8f
-            parts.take(30).forEach { part ->
-                if (y < PAGE_H - 105f) {
-                    y += paragraph(summary.canvas, partLine(part, unit, decimals, denominator), MARGIN, y, PAGE_W - MARGIN * 2, 11f) + 6f
-                }
-            }
-            if (parts.size > 30 && y < PAGE_H - 80f) {
-                paragraph(summary.canvas, "و ${parts.size - 30} ردیف دیگر؛ فهرست کامل قطعات در لیبل‌ها قابل چاپ است.", MARGIN, y, PAGE_W - MARGIN * 2, 10f)
-                y += 18f
-            }
-            if (result.unplaced.isNotEmpty() && y < PAGE_H - 65f) {
+            if (result.unplaced.isNotEmpty()) {
                 y += 12f
-                paragraph(summary.canvas, "قطعات جانشده: ${result.unplaced.sumOf { it.quantity }}", MARGIN, y, PAGE_W - MARGIN * 2, 13f, true)
-                y += 25f
+                y += paragraph(summary.canvas, "قطعات برش‌نخورده: ${result.unplaced.sumOf { it.quantity }}", MARGIN, y, PAGE_W - MARGIN * 2, 13f, true) + 8f
             }
-            if (bandingEnabled && bandingTotals.isNotEmpty() && y < PAGE_H - 65f) {
-                paragraph(summary.canvas, "جمع متراژ نوار لبه", MARGIN, y, PAGE_W - MARGIN * 2, 14f, true)
-                y += 24f
+            if (bandingEnabled && bandingTotals.isNotEmpty()) {
+                y += paragraph(summary.canvas, "جمع متراژ نوار لبه", MARGIN, y, PAGE_W - MARGIN * 2, 14f, true) + 8f
                 bandingTotals.forEach { (type, meters) ->
-                    if (y < PAGE_H - 45f) {
-                        y += paragraph(summary.canvas, "$type: ${String.format(Locale.US, "%.2f", meters)} متر", MARGIN, y, PAGE_W - MARGIN * 2, 12f) + 5f
-                    }
+                    y += paragraph(summary.canvas, "$type: ${String.format(Locale.US, "%.2f", meters)} متر", MARGIN, y, PAGE_W - MARGIN * 2, 12f) + 5f
                 }
             }
+            footer(summary.canvas, pageNumber - 1)
             document.finishPage(summary)
+
+            // Keep the summary compact and print every part on continuation pages.
+            parts.chunked(24).forEachIndexed { index, pageParts ->
+                val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
+                drawHeader(page.canvas, "فهرست کامل قطعات", projectName)
+                var partY = 112f
+                partY += paragraph(page.canvas, "صفحه ${index + 1} از ${(parts.size + 23) / 24}", MARGIN, partY, PAGE_W - MARGIN * 2, 10f) + 12f
+                pageParts.forEach { part ->
+                    partY += paragraph(page.canvas, partLine(part, unit, decimals, denominator), MARGIN, partY, PAGE_W - MARGIN * 2, 10.5f) + 5f
+                }
+                footer(page.canvas, pageNumber - 1)
+                document.finishPage(page)
+            }
+
+            // List the exact remaining panels, not only their aggregate quantity.
+            result.unplaced.chunked(24).forEachIndexed { index, pageParts ->
+                val page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
+                drawHeader(page.canvas, "قطعات برش‌نخورده", projectName)
+                var unplacedY = 112f
+                unplacedY += paragraph(
+                    page.canvas,
+                    "این قطعات در نقشه فعلی جای‌گذاری نشده‌اند و باید پیش از تولید بررسی شوند. صفحه ${index + 1} از ${(result.unplaced.size + 23) / 24}",
+                    MARGIN, unplacedY, PAGE_W - MARGIN * 2, 10f
+                ) + 14f
+                pageParts.forEach { part ->
+                    unplacedY += paragraph(page.canvas, partLine(part, unit, decimals, denominator), MARGIN, unplacedY, PAGE_W - MARGIN * 2, 10.5f) + 5f
+                }
+                footer(page.canvas, pageNumber - 1)
+                document.finishPage(page)
+            }
 
             result.sheets.forEach { sheet ->
                 val cutsPerPage = if (sheet.cutSteps.isEmpty()) {

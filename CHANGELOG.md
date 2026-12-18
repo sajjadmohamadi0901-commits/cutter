@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — Complete workshop PDF reports
+- Added paginated full part lists to PDF reports; reports no longer stop after the first 30 rows.
+- Added paginated details for every unplaced panel, including dimensions, material, thickness and quantity, alongside the summary count.
+- Kept the report summary focused on sheet usage, waste, reusable offcuts and edge-banding totals.
+- Increased Android versionCode to 21 and versionName to 0.11.1.
+
 ## 0.11.0 — Complete stock-entry and inventory optimization workflow
 - Added a raw-sheet entry table with at least five editable rows and automatic row growth after a complete stock batch is entered.
 - Added editable saved offcut dimensions and metadata, including material, thickness and grain direction.
