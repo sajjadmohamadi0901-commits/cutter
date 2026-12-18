@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 — Responsive background calculations
+- Moved the inventory-driven cutting search to a background dispatcher so large calculations do not block the Android UI thread.
+- Added a visible progress indicator to the Calculate action and guarded against starting duplicate calculations.
+- Preserved a calculation snapshot of parts, stock and options before dispatching the background work.
+- Increased Android versionCode to 11 and versionName to 0.10.1.
+
 ## 0.10.0 — Expanded guillotine placement search
 - Added four free-rectangle placement scoring heuristics: short-side fit, area fit, long-side fit and bottom-left.
 - The optimizer compares those scores across deterministic part orderings and allowed guillotine split directions, then selects the best result according to the configured priority.

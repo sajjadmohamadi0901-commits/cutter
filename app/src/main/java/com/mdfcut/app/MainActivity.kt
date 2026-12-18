@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -80,6 +83,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MdfCutScreen(store: LocalProjectStore) {
     val context = LocalContext.current
+    val calculationScope = rememberCoroutineScope()
     val initial = remember { store.loadProjects().ifEmpty { listOf(store.createProject("پروژه اول")) } }
     var projects by remember { mutableStateOf(initial) }
     var activeId by remember { mutableStateOf(initial.first().id) }
@@ -130,6 +134,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     }
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var isCalculating by remember { mutableStateOf(false) }
 
     var pagesExpanded by remember { mutableStateOf(true) }
     var inventoryExpanded by remember { mutableStateOf(true) }
@@ -509,6 +514,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
+                        if (isCalculating) return@FloatingActionButton
                         // Save every complete, non-empty part row automatically before calculating.
                         val parsedRows = partRows.mapIndexedNotNull { index, row ->
                             if (row.length.isBlank() && row.width.isBlank()) return@mapIndexedNotNull null
@@ -606,37 +612,77 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     return@FloatingActionButton
                                 }
                                 offcutsSavedForResult = false
-                                result = runCatching {
-                                    optimizeFromInventory(
-                                        available, engineParts, blade, onlyOneStockSheet,
-                                        optimizationPriority,
-                                        CuttingOptions(
-                                            minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
-                                            cutOrientationPreference = cutOrientationPreference,
-                                            optimizationPriority = optimizationPriority,
-                                            minimizeRotations = minimizeRotations,
-                                            edgeTrim = SheetEdgeTrim(
-                                                top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
-                                                right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
-                                                bottom = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: 0,
-                                                left = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: 0
-                                            )
-                                        ),
-                                        considerMaterials = considerMaterials,
-                                        considerGrainDirection = considerGrainDirection,
-                                        considerThickness = considerThickness
+                                result = null
+                                error = ""
+                                val calculationOptions = CuttingOptions(
+                                    minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
+                                    cutOrientationPreference = cutOrientationPreference,
+                                    optimizationPriority = optimizationPriority,
+                                    minimizeRotations = minimizeRotations,
+                                    edgeTrim = SheetEdgeTrim(
+                                        top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
+                                        right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
+                                        bottom = MeasurementUnits.toMillimetres(edgeTrimBottom, unitSystem, fractionDenominator) ?: 0,
+                                        left = MeasurementUnits.toMillimetres(edgeTrimLeft, unitSystem, fractionDenominator) ?: 0
                                     )
-                                }.onFailure { error = it.message ?: "خطا در محاسبه" }.getOrNull()
-                                if (result != null) {
-                                    visibleSheetIndex = 0
-                                    error = ""
+                                )
+                                val calculationStock = available.toList()
+                                val calculationParts = engineParts.toList()
+                                val calculationKerf = blade
+                                val calculationUseOneSheet = onlyOneStockSheet
+                                val calculationPriority = optimizationPriority
+                                val calculationMatchMaterials = considerMaterials
+                                val calculationMatchGrain = considerGrainDirection
+                                val calculationMatchThickness = considerThickness
+                                isCalculating = true
+                                calculationScope.launch {
+                                    try {
+                                        val calculation = withContext(Dispatchers.Default) {
+                                            runCatching {
+                                                optimizeFromInventory(
+                                                    calculationStock,
+                                                    calculationParts,
+                                                    calculationKerf,
+                                                    calculationUseOneSheet,
+                                                    calculationPriority,
+                                                    calculationOptions,
+                                                    considerMaterials = calculationMatchMaterials,
+                                                    considerGrainDirection = calculationMatchGrain,
+                                                    considerThickness = calculationMatchThickness
+                                                )
+                                            }
+                                        }
+                                        calculation.fold(
+                                            onSuccess = { output ->
+                                                result = output
+                                                visibleSheetIndex = 0
+                                                error = ""
+                                            },
+                                            onFailure = { failure ->
+                                                result = null
+                                                error = failure.message ?: "خطا در محاسبه"
+                                            }
+                                        )
+                                    } finally {
+                                        isCalculating = false
+                                    }
                                 }
                             }
                         }
                     },
                     containerColor = Green,
                     contentColor = Color.White
-                ) { Icon(Icons.Default.PlayArrow, "محاسبه", modifier = Modifier.size(38.dp)) }
+                ) {
+                    if (isCalculating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(32.dp),
+                            color = Color.White,
+                            strokeWidth = 3.dp
+                        )
+                    } else {
+                        Icon(Icons.Default.PlayArrow, "محاسبه", modifier = Modifier.size(38.dp))
+                    }
+                }
             }
         ) { padding ->
             Column(
