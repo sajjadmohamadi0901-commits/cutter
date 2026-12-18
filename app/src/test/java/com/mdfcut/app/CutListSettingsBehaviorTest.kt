@@ -70,6 +70,38 @@ class CutListSettingsBehaviorTest {
         assertTrue(result.unplaced.isEmpty())
     }
 
+    @Test fun thicknessFilterUsesOnlyStockWithMatchingPanelThickness() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF", thicknessMm = 16),
+            StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF", thicknessMm = 18)
+        )
+        val parts = listOf(
+            Part(16, "16 mm shelf", 300, 300, 1, false, thicknessMm = 16),
+            Part(18, "18 mm shelf", 300, 300, 1, false, thicknessMm = 18)
+        )
+        val result = optimizeFromInventory(
+            inventory, parts, 3, false,
+            considerThickness = true
+        )
+        assertEquals(2, result.sheets.size)
+        assertTrue(result.unplaced.isEmpty())
+        result.sheets.forEach { sheet ->
+            assertTrue(sheet.placements.all { it.part.thicknessMm == sheet.thicknessMm })
+        }
+        assertEquals(setOf(16, 18), result.sheets.map { it.thicknessMm }.toSet())
+    }
+
+    @Test fun thicknessFilterLeavesPartUnplacedWhenMatchingStockIsUnavailable() {
+        val inventory = listOf(StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF", thicknessMm = 16))
+        val parts = listOf(Part(1, "18 mm panel", 300, 300, 1, false, thicknessMm = 18))
+        val result = optimizeFromInventory(
+            inventory, parts, 3, false,
+            considerThickness = true
+        )
+        assertTrue(result.sheets.isEmpty())
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+    }
+
     @Test fun identicalPartRowsKeepTheirOwnIdentityWhenOnlyOneFits() {
         val inventory = listOf(StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"))
         val parts = listOf(
