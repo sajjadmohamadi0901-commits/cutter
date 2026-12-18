@@ -70,6 +70,18 @@ class CutListSettingsBehaviorTest {
         assertTrue(result.unplaced.isEmpty())
     }
 
+    @Test fun identicalPartRowsKeepTheirOwnIdentityWhenOnlyOneFits() {
+        val inventory = listOf(StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"))
+        val parts = listOf(
+            Part(101, "Shelf", 300, 300, 1, false, label = "A"),
+            Part(202, "Shelf", 300, 300, 1, false, label = "B")
+        )
+        val result = optimizeFromInventory(inventory, parts, 3, true)
+        assertEquals(1, result.sheets.sumOf { it.placements.size })
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+        assertEquals(202L, result.unplaced.single().id)
+    }
+
     @Test fun materialFilterMatchesPartsToTheCorrectStockType() {
         val inventory = listOf(
             StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF"),
