@@ -23,26 +23,59 @@ data class CuttingOptions(
     val minimumTrimDimensionMm: Int = 0,
     /** 0=optimal, 1=prefer cuts along width (horizontal lines), 2=prefer cuts along length (vertical lines). */
     val cutOrientationPreference: Int = 0,
-    val edgeTrim: SheetEdgeTrim = SheetEdgeTrim()
+    val edgeTrim: SheetEdgeTrim = SheetEdgeTrim(),
+    /** 0=minimise unrecoverable waste; 1=minimise the number of saw cuts. */
+    val optimizationPriority: Int = 0
 )
 enum class CutAxis { VERTICAL, HORIZONTAL }
 data class CutStep(val number: Int, val axis: CutAxis, val x1Mm: Double, val y1Mm: Double, val x2Mm: Double, val y2Mm: Double, val partName: String)
 data class SheetResult(val index: Int, val placements: List<Placement>, val sheetWidth: Int, val sheetHeight: Int, val usedArea: Long, val cutSteps: List<CutStep>, val offcuts: List<Offcut>, val trimmedAreaMm2: Long = 0L) {
  val sheetArea get() = sheetWidth.toLong() * sheetHeight
  val offcutArea get() = offcuts.sumOf { it.width.toLong() * it.height }
- val wasteArea get() = sheetArea - usedArea
  val kerfAndScrapArea get() = (sheetArea - usedArea - offcutArea).coerceAtLeast(0L)
+ val wasteArea get() = kerfAndScrapArea
 }
 data class CuttingResult(val sheets: List<SheetResult>, val unplaced: List<Part>, val kerf: Int) {
  val totalArea get() = sheets.sumOf { it.sheetArea }
  val usedArea get() = sheets.sumOf { it.usedArea }
- val wastePercent get() = if (totalArea == 0L) 0.0 else 100.0 * (totalArea - usedArea) / totalArea
+ val wasteArea get() = sheets.sumOf { it.wasteArea }
+ val reusableOffcutArea get() = sheets.sumOf { it.offcutArea }
+ val wastePercent get() = if (totalArea == 0L) 0.0 else 100.0 * wasteArea / totalArea
 }
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /** First-fit guillotine MVP. The cut list is theoretical and must be checked against the actual saw. */
 object CuttingEngine {
  fun optimize(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions = CuttingOptions()): CuttingResult {
+  if (input.isEmpty()) return CuttingResult(emptyList(), emptyList(), kerf)
+  val orderings = listOf(
+   input.sortedByDescending { it.width.toLong() * it.height },
+   input.sortedByDescending { maxOf(it.width, it.height) },
+   input.sortedByDescending { minOf(it.width, it.height) },
+   input.sortedByDescending { it.width },
+   input.sortedByDescending { it.height },
+   input.sortedByDescending { it.width.toLong() + it.height }
+  )
+  val results = orderings.map { optimizeSingleOrder(stockW, stockH, kerf, it, options) }
+  val priority = options.optimizationPriority.coerceIn(0, 1)
+  return if (priority == 1) {
+   results.minWithOrNull(
+    compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+     .thenBy { it.sheets.size }
+     .thenBy { it.wasteArea }
+   )!!
+  } else {
+   results.minWithOrNull(
+    compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+     .thenBy { it.wasteArea }
+     .thenBy { it.sheets.size }
+     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+   )!!
+  }
+ }
+
+ private fun optimizeSingleOrder(stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions): CuttingResult {
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -52,7 +85,7 @@ object CuttingEngine {
   val usableH = stockH - trim.top - trim.bottom
   require(usableW > 0 && usableH > 0) { "لبه‌گیری انتخاب‌شده فضای قابل برش ورق را از بین می‌برد." }
   require(input.all { it.width > 0 && it.height > 0 && it.quantity >= 0 }) { "ابعاد قطعات باید مثبت و تعداد غیرمنفی باشد." }
-  val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(id = p.id * 1000003L + it + 1L) } }.sortedByDescending { it.width.toLong() * it.height }
+  val expanded = input.flatMap { p -> (0 until p.quantity).map { p.copy(id = p.id * 1000003L + it + 1L) } }
   val placements = mutableListOf<MutableList<Placement>>()
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
