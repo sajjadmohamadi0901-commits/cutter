@@ -277,9 +277,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 }
                 if (pagesExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text("طول", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (widthFirst) "عرض" else "طول", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("عرض", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (widthFirst) "طول" else "عرض", Modifier.weight(1f).padding(start = 7.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Text("تعداد", Modifier.weight(.75f).padding(start = 5.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -287,9 +287,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     partRows.forEachIndexed { index, row ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)), verticalAlignment = Alignment.CenterVertically) {
-                            TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            if (widthFirst) {
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                            } else {
+                                TableCell(row.length, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TableCell(row.width, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> partRows = partRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -320,9 +326,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 SectionBar("موجودی", inventoryExpanded) { inventoryExpanded = !inventoryExpanded }
                 if (inventoryExpanded) {
                     Row(Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                        Text("طول", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (widthFirst) "عرض" else "طول", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                        Text("عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (widthFirst) "طول" else "عرض", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                         Text("تعداد", Modifier.weight(.75f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -330,9 +336,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     offcuts.forEach { item ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFE0E5E8)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
+                            Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
+                            Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             Text("1", Modifier.weight(.75f), fontSize = 14.sp)
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -342,9 +348,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     stockRows.forEachIndexed { index, row ->
                         Row(Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
-                            TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            if (widthFirst) {
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                            } else {
+                                TableCell(row.length, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(length = v) } }, Modifier.weight(1f), "طول")
+                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
+                                TableCell(row.width, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(width = v) } }, Modifier.weight(1f), "عرض")
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
                             TableCell(row.quantity, { v -> stockRows = stockRows.toMutableList().also { it[index] = row.copy(quantity = v) } }, Modifier.weight(.75f), "تعداد")
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
@@ -512,7 +524,7 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
     Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
         BasicTextField(
             value = value,
-            onValueChange = { next -> if (next.all { it.isDigit() }) onValueChange(next) },
+            onValueChange = { next -> if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Start, color = Color(0xFF222222)),
@@ -526,6 +538,15 @@ private fun TableCell(value: String, onValueChange: (String) -> Unit, modifier: 
     }
 }
 
+
+private fun unitLabel(unit: String): String = when (unit) {
+    MeasurementUnits.GENERIC -> "عمومی"
+    MeasurementUnits.MM -> "میلی‌متر"
+    MeasurementUnits.CM -> "سانتی‌متر"
+    MeasurementUnits.INCHES, MeasurementUnits.INCHES_FRAC -> "اینچ"
+    MeasurementUnits.FEET_INCHES, MeasurementUnits.FEET_INCHES_FRAC -> "فوت/اینچ"
+    else -> "میلی‌متر"
+}
 
 @Composable
 private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
@@ -633,7 +654,7 @@ private fun SectionBar(title: String, expanded: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SimpleNumber(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(value, { next -> if (next.all { it.isDigit() }) onChange(next) },
+    OutlinedTextField(value, { next -> if (next.all { it.isDigit() || it == '.' || it == '/' || it == '-' || it == ' ' }) onChange(next) },
         label = { Text(label, fontSize = 11.sp) }, modifier = modifier, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
