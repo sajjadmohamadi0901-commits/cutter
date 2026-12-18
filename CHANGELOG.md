@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.6 — Reusable offcut quality tie-breaker
+- When candidate layouts tie on unplaced panels and the selected primary objectives, prefer the plan with the largest reusable offcut; equal-area remnants are ranked by the width of their shorter side.
+- Kept least-waste, fewest-cuts and smallest-stock priorities ahead of the new secondary offcut-quality comparison.
+- Added tests for equal-area square versus narrow offcuts and empty reusable-offcut results.
+- Increased Android versionCode to 16 and versionName to 0.10.6.
+
 ## 0.10.5 — Reasons for unplaced panels
 - Added per-panel explanations for unplaced parts: disabled/empty stock, material/thickness/grain incompatibility, sheet dimensions after edge trim and kerf, single-sheet mode, or exhausted compatible stock.
 - Mirrored inventory compatibility and first-sheet dimensional-fit rules in a focused diagnostic helper.

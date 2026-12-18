@@ -58,6 +58,34 @@ data class CuttingResult(val sheets: List<SheetResult>, val unplaced: List<Part>
  val reusableOffcutArea get() = sheets.sumOf { it.offcutArea }
  val wastePercent get() = if (totalArea == 0L) 0.0 else 100.0 * wasteArea / totalArea
 }
+
+/**
+ * Secondary layout quality used only after the selected optimization objectives tie.
+ * Larger and squarer reusable remnants are easier to store and reuse in later jobs.
+ */
+internal data class ReusableOffcutQuality(
+ val largestAreaMm2: Long,
+ val largestShortSideMm: Int
+) : Comparable<ReusableOffcutQuality> {
+ override fun compareTo(other: ReusableOffcutQuality): Int {
+  val areaComparison = largestAreaMm2.compareTo(other.largestAreaMm2)
+  if (areaComparison != 0) return areaComparison
+  return largestShortSideMm.compareTo(other.largestShortSideMm)
+ }
+}
+
+internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality {
+ val largest = result.sheets.asSequence()
+  .flatMap { it.offcuts.asSequence() }
+  .maxWithOrNull(
+   compareBy<Offcut> { it.width.toLong() * it.height }
+    .thenBy { minOf(it.width, it.height) }
+  )
+ return ReusableOffcutQuality(
+  largestAreaMm2 = largest?.let { it.width.toLong() * it.height } ?: 0L,
+  largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
+ )
+}
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
@@ -146,14 +174,17 @@ object CuttingEngine {
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
     .thenBy { it.sheets.size }
     .thenBy { it.wasteArea }
+    .thenByDescending { reusableOffcutQuality(it) }
    2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
     .thenBy { result -> result.sheets.sumOf { it.sheetArea } }
     .thenBy { it.wasteArea }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+    .thenByDescending { reusableOffcutQuality(it) }
    else -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
     .thenBy { it.wasteArea }
     .thenBy { it.sheets.size }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+    .thenByDescending { reusableOffcutQuality(it) }
   }
   // Keep only the best candidate instead of retaining every full layout in memory.
   // Expand quantities once per part ordering, then reuse that immutable list for each

@@ -238,6 +238,39 @@ class CuttingEngineTest {
   assertTrue(r.sheets.single().cutSteps.isEmpty())
  }
 
+
+ @Test fun equalAreaOffcutsPreferTheLargerAndSquarerReusableRemnant() {
+  fun result(offcut: Offcut) = CuttingResult(
+   sheets = listOf(
+    SheetResult(
+     index = 1,
+     placements = emptyList(),
+     sheetWidth = 1000,
+     sheetHeight = 1000,
+     usedArea = 0L,
+     cutSteps = emptyList(),
+     offcuts = listOf(offcut)
+    )
+   ),
+   unplaced = emptyList(),
+   kerf = 3
+  )
+
+  val square = reusableOffcutQuality(result(Offcut(0, 0, 300, 300)))
+  val narrowStrip = reusableOffcutQuality(result(Offcut(0, 0, 100, 900)))
+
+  assertEquals(90_000L, square.largestAreaMm2)
+  assertEquals(square.largestAreaMm2, narrowStrip.largestAreaMm2)
+  assertEquals(300, square.largestShortSideMm)
+  assertEquals(100, narrowStrip.largestShortSideMm)
+  assertTrue(square > narrowStrip)
+ }
+
+ @Test fun layoutsWithoutReusableOffcutsHaveNeutralQuality() {
+  val result = CuttingResult(sheets = emptyList(), unplaced = emptyList(), kerf = 3)
+  assertEquals(ReusableOffcutQuality(0L, 0), reusableOffcutQuality(result))
+ }
+
  @Test fun reusableOffcutsAreNotCountedAsUnrecoverableWaste() {
   val result = CuttingEngine.optimize(1000, 500, 0, listOf(Part(10, "Half sheet", 500, 500, 1, false)))
   assertEquals(1, result.sheets.size)
