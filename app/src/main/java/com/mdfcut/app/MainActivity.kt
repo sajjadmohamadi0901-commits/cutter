@@ -447,6 +447,46 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             error = "ضخامت برش را به میلی‌متر وارد کنید."
                         } else {
                             save()
+                            var stockInputError = ""
+                            val validStockRows = stockRows.mapIndexedNotNull { index, row ->
+                                if (row.length.isBlank() && row.width.isBlank()) return@mapIndexedNotNull null
+                                val widthMm = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
+                                val lengthMm = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
+                                val quantity = row.quantity.toIntOrNull()
+                                val thickness = row.thickness.toIntOrNull()
+                                if (widthMm == null || lengthMm == null || quantity == null || thickness == null ||
+                                    widthMm <= 0 || lengthMm <= 0 || quantity <= 0 || thickness !in 1..100 || row.material.isBlank()) {
+                                    stockInputError = "اطلاعات ردیف موجودی ${index + 1} کامل یا معتبر نیست."
+                                    return@mapIndexedNotNull null
+                                }
+                                row to listOf(widthMm, lengthMm, quantity, thickness)
+                            }
+                            if (stockInputError.isNotBlank()) {
+                                error = stockInputError
+                                result = null
+                                return@FloatingActionButton
+                            }
+                            if (validStockRows.isNotEmpty()) {
+                                validStockRows.forEach { (row, dimensions) ->
+                                    val (widthMm, lengthMm, quantity, thickness) = dimensions
+                                    repeat(quantity.coerceAtMost(1000)) {
+                                        store.saveOffcut(
+                                            StoredOffcut(
+                                                widthMm = widthMm,
+                                                heightMm = lengthMm,
+                                                material = row.material,
+                                                thicknessMm = thickness,
+                                                grainDirection = row.grainDirection,
+                                                sourceProjectId = activeId,
+                                                enabled = row.enabled,
+                                                label = row.label
+                                            )
+                                        )
+                                    }
+                                }
+                                stockRows = (0 until 3).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
+                                offcuts = store.loadOffcuts()
+                            }
                             val available = store.loadOffcuts()
                             if (available.isEmpty()) {
                                 error = if (considerMaterials) "در موجودی، ورقی با جنس انتخاب‌شده پیدا نشد." else "ابتدا ابعاد ورق خام را در جدول موجودی وارد کنید."
