@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1 — Multi-row compact part entry
+- Fixed the part-entry layout so its header, five initial rows and additional rows stack vertically instead of overlapping.
+- Kept dimensions, quantity, banding, label, optional material and grain/action controls inside the available screen width.
+- Set the part-entry grid direction to left-to-right and reduced row height and column spacing for two-digit values.
+- Added a regression test that ensures a single-row starting table expands to five editable rows.
+- Increased Android versionCode to 23 and versionName to 0.12.1.
+
 ## 0.12.0 — CutList settings parity
 - Added editable top, right, bottom and left raw-sheet edge-trim margins to Settings.
 - Preserved edge-trim values when changing measurement units or fraction precision; invalid or negative edge values are rejected.

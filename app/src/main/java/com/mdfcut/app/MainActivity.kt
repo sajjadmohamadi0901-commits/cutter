@@ -811,11 +811,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 }
                 if (pagesExpanded) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        // All primary entry fields stay within the phone width; optional material
-                        // information shares the available space instead of forcing horizontal scroll.
+                        // Measure the available phone width, then stack the header and every part row vertically.
+                        // BoxWithConstraints itself is a Box, so all grid content must live inside this Column.
                         val actionWidth = 54.dp
-                        val materialWeight = if (considerMaterials) 0.62f else 0f
+                        val materialWeight = if (considerMaterials) 0.42f else 0f
                         val dividerModifier = Modifier.width(1.dp).fillMaxHeight().background(LineGray)
+
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Column(Modifier.fillMaxWidth()) {
 
                         Row(
                             Modifier.fillMaxWidth().height(31.dp).background(Color(0xFFE5E5E5)),
@@ -833,13 +836,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false
                             )
                             Box(dividerModifier)
-                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.55f).padding(horizontal = 2.dp),
+                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.48f).padding(horizontal = 2.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             Box(dividerModifier)
-                            Text(appText(languageCode, "نوار", "Banding"), Modifier.weight(.95f).padding(horizontal = 2.dp),
+                            Text(appText(languageCode, "نوار", "Banding"), Modifier.weight(.85f).padding(horizontal = 2.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             Box(dividerModifier)
-                            Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.85f).padding(horizontal = 2.dp),
+                            Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.72f).padding(horizontal = 2.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             if (considerMaterials) {
                                 Box(dividerModifier)
@@ -853,7 +856,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         partRows.forEachIndexed { index, row ->
                             var rowMenuExpanded by remember(row.id) { mutableStateOf(false) }
                             Row(
-                                Modifier.fillMaxWidth().height(34.dp).background(
+                                Modifier.fillMaxWidth().height(32.dp).background(
                                     if (!row.enabled) Color(0xFFE7E7E7)
                                     else if (index % 2 == 0) Color.White else Color(0xFFF7F7F7)
                                 ),
@@ -880,15 +883,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 TableCell(
                                     row.quantity,
                                     { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value)) },
-                                    Modifier.weight(.55f),
+                                    Modifier.weight(.48f),
                                     appText(languageCode, "تعداد", "Qty"),
                                     keyboardType = KeyboardType.Number
                                 )
                                 Box(dividerModifier)
-                                TextButton(
-                                    onClick = { editingBandingRowIndex = index },
-                                    modifier = Modifier.weight(.95f).height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 2.dp)
+                                Box(
+                                    Modifier.weight(.85f).fillMaxHeight()
+                                        .clickable { editingBandingRowIndex = index },
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     val summary = partRowBandingSummary(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
                                     Text(
@@ -906,7 +909,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 TextCell(
                                     row.label,
                                     { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) } },
-                                    Modifier.weight(.85f),
+                                    Modifier.weight(.72f),
                                     appText(languageCode, "برچسب", "Label"),
                                     fontSizeSp = 10
                                 )
@@ -1010,6 +1013,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                     Text(appText(languageCode, "طول، عرض، تعداد و برچسب را در ردیف وارد کن؛ روی خانه نوار بزن تا بانداژ چهار ضلع را یکسان یا جداگانه تنظیم کنی. علامت رگه بین بدون رگه، افقی و عمودی جابه‌جا می‌شود.", "Enter dimensions, quantity and label in each row. Tap Banding to set all four edges together or separately. Tap the grain icon to cycle through none, horizontal and vertical."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            }
+                        }
+                    }
                 }
 
                 SectionBar(

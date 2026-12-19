@@ -90,6 +90,17 @@ class PartTableBehaviorTest {
     }
 
     @Test
+    fun aSingleStartingRowIsExpandedToTheFiveRowEntryGrid() {
+        val initial = listOf(TableRowDraft(-1, grainDirection = "NONE"))
+
+        val updated = updatePartTableRow(initial, 0, initial.single().copy(label = "Door"))
+
+        assertEquals(5, updated.size)
+        assertEquals("Door", updated.first().label)
+        assertTrue(updated.drop(1).all { it.length.isBlank() && it.width.isBlank() && it.quantity.isBlank() })
+    }
+
+    @Test
     fun tableDoesNotGrowUntilAllRequiredFieldsAreEntered() {
         val initial = (0 until 5).map { TableRowDraft(-it.toLong() - 1, grainDirection = "NONE") }
         val partial = initial.last().copy(length = "200", width = "100")
