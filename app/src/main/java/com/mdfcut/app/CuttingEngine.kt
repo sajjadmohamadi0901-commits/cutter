@@ -103,6 +103,10 @@ internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
 internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenByDescending { result ->
+   result.sheets.flatMap { sheet -> sheet.placements }
+    .map { placement -> placement.part.id }.distinct().size
+  }
+  .thenByDescending { result ->
    result.sheets.sumOf { sheet ->
     sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
    }
