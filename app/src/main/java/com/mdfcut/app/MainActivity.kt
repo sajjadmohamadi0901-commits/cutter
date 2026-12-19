@@ -2686,6 +2686,16 @@ private fun StatisticsTable(title: String, rows: List<Pair<String, String>>) {
 }
 
 @Composable
+private fun SheetToolbarDivider() {
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(25.dp)
+            .background(Color(0xFFB7C0C4))
+    )
+}
+
+@Composable
 private fun SheetPreview(
     sheet: SheetResult,
     modifier: Modifier = Modifier,
@@ -2729,6 +2739,7 @@ private fun SheetPreview(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+                SheetToolbarDivider()
                 IconButton(
                     onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f },
                     enabled = resetEnabled,
@@ -2736,27 +2747,35 @@ private fun SheetPreview(
                 ) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3f) }, enabled = zoom < 3f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.35f) }, enabled = zoom > 0.35f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.35f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { labelScale = (labelScale + 0.2f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { labelScale = (labelScale - 0.2f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Blue, modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                 }
+                SheetToolbarDivider()
                 if (showRotate) {
                     IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
