@@ -6,7 +6,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
-- The raw-sheet entry grid starts with at least five rows and automatically adds a blank row when a complete stock batch is entered.
+- The raw-sheet entry grid starts with at least five rows, automatically adds a blank row when a complete stock batch is entered, and uses compact right-to-left columns that fit the phone width without horizontal scrolling.
 - Available stock dimensions and quantity are read from the Inventory table.
 - Each stock row stores its own material, thickness and grain direction; saved inventory metadata and offcut dimensions can be edited later.
 - Exact stock-batch identity is retained during optimization so only the physical sheets actually selected are consumed.

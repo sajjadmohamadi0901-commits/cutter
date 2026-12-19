@@ -1070,191 +1070,252 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 )
                 if (inventoryExpanded) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + 24.dp + (if (considerThickness) 68.dp else 0.dp)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"), Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            if (showPanelLabels) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.9f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        val stockActionWidth = 76.dp
+                        val stockDivider = Modifier.width(1.dp).fillMaxHeight().background(LineGray)
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().height(30.dp).background(Color(0xFFE5E5E5)),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"),
+                                    Modifier.weight(.95f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
+                                )
+                                Box(stockDivider)
+                                Text(
+                                    if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"),
+                                    Modifier.weight(.95f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
+                                )
+                                if (showPanelLabels) {
+                                    Box(stockDivider)
+                                    Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                }
+                                if (considerMaterials) {
+                                    Box(stockDivider)
+                                    Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.58f).padding(horizontal = 2.dp),
+                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                }
+                                if (considerThickness) {
+                                    Box(stockDivider)
+                                    Text(appText(languageCode, "ضخامت", "Thick."), Modifier.weight(.48f).padding(horizontal = 2.dp),
+                                        fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false)
+                                }
+                                Box(stockDivider)
+                                Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                Box(stockDivider)
+                                Text(appText(languageCode, "رگه / عملیات", "Grain / actions"), Modifier.width(stockActionWidth),
+                                    fontWeight = FontWeight.Bold, fontSize = 8.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
                             }
-                            if (considerMaterials) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                            if (considerThickness) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(appText(languageCode, "ضخامت mm", "Thickness mm"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.65f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(appText(languageCode, "رگه / عملیات", "Grain / actions"), Modifier.width(116.dp),
-                                fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                    offcuts.forEach { item ->
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        Row(Modifier.width(stockGridWidth).height(32.dp).background(if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)), verticalAlignment = Alignment.CenterVertically) {
-                            Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text(MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator), Modifier.weight(1f), fontSize = 14.sp)
-                            if (showPanelLabels) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(item.label.ifBlank { "—" }, Modifier.weight(.9f), fontSize = 12.sp, maxLines = 1)
-                            }
-                            if (considerMaterials) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(item.material, Modifier.weight(.8f), fontSize = 12.sp, maxLines = 1)
-                            }
-                            if (considerThickness) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                Text(item.thicknessMm.toString(), Modifier.weight(.65f), fontSize = 12.sp)
-                            }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Text("1", Modifier.weight(.65f), fontSize = 14.sp)
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(
-                                    onClick = {
-                                        val nextGrain = nextStockGrainDirection(item.grainDirection)
-                                        store.saveOffcut(item.copy(grainDirection = nextGrain))
-                                        offcuts = store.loadOffcuts()
-                                        if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
-                                            considerGrainDirection = true
-                                            save(considerGrainDirectionValue = true)
+
+                            offcuts.forEach { item ->
+                                Column {
+                                    Row(
+                                        Modifier.fillMaxWidth().height(32.dp).background(
+                                            if (item.enabled) Color(0xFFE0E5E8) else Color(0xFFECECEC)
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            MeasurementUnits.fromMillimetres(if (widthFirst) item.widthMm else item.heightMm, unitSystem, decimalPlaces, fractionDenominator),
+                                            Modifier.weight(.95f).padding(horizontal = 2.dp),
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 12.sp,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                            ),
+                                            maxLines = 1, softWrap = false
+                                        )
+                                        Box(stockDivider)
+                                        Text(
+                                            MeasurementUnits.fromMillimetres(if (widthFirst) item.heightMm else item.widthMm, unitSystem, decimalPlaces, fractionDenominator),
+                                            Modifier.weight(.95f).padding(horizontal = 2.dp),
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 12.sp,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                            ),
+                                            maxLines = 1, softWrap = false
+                                        )
+                                        if (showPanelLabels) {
+                                            Box(stockDivider)
+                                            Text(item.label.ifBlank { "—" }, Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
                                         }
-                                        result = null
-                                    },
-                                    modifier = Modifier.width(24.dp),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
-                                TextButton(
-                                    onClick = {
-                                        store.saveOffcut(item.copy(enabled = !item.enabled))
-                                        offcuts = store.loadOffcuts()
-                                        result = null
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) { Text(if (item.enabled) "✓" else "□", color = Blue, fontSize = 18.sp) }
-                                TextButton(
-                                    onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) { Text("✖", color = Red, fontSize = 17.sp) }
-                                TextButton(
-                                    onClick = { editingOffcutId = item.id },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) { Text("⚙", color = Color(0xFF455A64), fontSize = 16.sp) }
+                                        if (considerMaterials) {
+                                            Box(stockDivider)
+                                            Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
+                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                        }
+                                        if (considerThickness) {
+                                            Box(stockDivider)
+                                            Text(item.thicknessMm.toString(), Modifier.weight(.48f).padding(horizontal = 2.dp),
+                                                fontSize = 10.sp, maxLines = 1, softWrap = false)
+                                        }
+                                        Box(stockDivider)
+                                        Text("1", Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 11.sp,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                            ),
+                                            maxLines = 1, softWrap = false)
+                                        Box(stockDivider)
+                                        Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(
+                                                onClick = {
+                                                    val nextGrain = nextStockGrainDirection(item.grainDirection)
+                                                    store.saveOffcut(item.copy(grainDirection = nextGrain))
+                                                    offcuts = store.loadOffcuts()
+                                                    if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
+                                                        considerGrainDirection = true
+                                                        save(considerGrainDirectionValue = true)
+                                                    }
+                                                    result = null
+                                                },
+                                                modifier = Modifier.width(22.dp),
+                                                contentPadding = PaddingValues(0.dp)
+                                            ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 14.sp) }
+                                            TextButton(
+                                                onClick = {
+                                                    store.saveOffcut(item.copy(enabled = !item.enabled))
+                                                    offcuts = store.loadOffcuts()
+                                                    result = null
+                                                },
+                                                modifier = Modifier.width(18.dp),
+                                                contentPadding = PaddingValues(0.dp)
+                                            ) { Text(if (item.enabled) "✓" else "□", color = Blue, fontSize = 15.sp) }
+                                            TextButton(
+                                                onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
+                                                modifier = Modifier.width(18.dp),
+                                                contentPadding = PaddingValues(0.dp)
+                                            ) { Text("✖", color = Red, fontSize = 14.sp) }
+                                            TextButton(
+                                                onClick = { editingOffcutId = item.id },
+                                                modifier = Modifier.width(18.dp),
+                                                contentPadding = PaddingValues(0.dp)
+                                            ) { Text("⚙", color = Color(0xFF455A64), fontSize = 14.sp) }
+                                        }
+                                    }
+                                    if (!considerMaterials || !considerThickness || item.grainDirection != "UNKNOWN") {
+                                        Text(
+                                            listOfNotNull(
+                                                if (!considerMaterials) item.material else null,
+                                                if (!considerThickness) item.thicknessMm.toString() + " mm" else null,
+                                                if (item.grainDirection != "UNKNOWN") when (item.grainDirection) {
+                                                    "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
+                                                    "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
+                                                    else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
+                                                } else null
+                                            ).joinToString(" · "),
+                                            Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 8.dp, bottom = 3.dp),
+                                            fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false
+                                        )
+                                    }
+                                    HorizontalDivider(color = LineGray)
+                                }
                             }
-                        }
-                        }
-                        if (considerMaterials || considerThickness || item.grainDirection != "UNKNOWN") {
+
+                            stockRows.forEachIndexed { index, row ->
+                                val stockGrainLabel = when (row.grainDirection) {
+                                    "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
+                                    "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
+                                    else -> appText(languageCode, "رگه نامشخص", "Grain unknown")
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().height(32.dp).background(Color(0xFFF8F8F8)),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (widthFirst) {
+                                        TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
+                                            Modifier.weight(.95f), appText(languageCode, "عرض", "Width"))
+                                        Box(stockDivider)
+                                        TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
+                                            Modifier.weight(.95f), appText(languageCode, "طول", "Length"))
+                                    } else {
+                                        TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
+                                            Modifier.weight(.95f), appText(languageCode, "طول", "Length"))
+                                        Box(stockDivider)
+                                        TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
+                                            Modifier.weight(.95f), appText(languageCode, "عرض", "Width"))
+                                    }
+                                    if (showPanelLabels) {
+                                        Box(stockDivider)
+                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v)) },
+                                            Modifier.weight(.68f), appText(languageCode, "برچسب", "Label"), fontSizeSp = 9)
+                                    }
+                                    if (considerMaterials) {
+                                        Box(stockDivider)
+                                        TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v)) },
+                                            Modifier.weight(.58f), appText(languageCode, "جنس", "Material"), fontSizeSp = 9)
+                                    }
+                                    if (considerThickness) {
+                                        Box(stockDivider)
+                                        TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v)) },
+                                            Modifier.weight(.48f), "mm", keyboardType = KeyboardType.Number)
+                                    }
+                                    Box(stockDivider)
+                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v)) },
+                                        Modifier.weight(.45f), appText(languageCode, "تعداد", "Qty"), keyboardType = KeyboardType.Number)
+                                    Box(stockDivider)
+                                    Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            onClick = {
+                                                val nextGrain = nextStockGrainDirection(row.grainDirection)
+                                                stockRows = updateStockTableRow(stockRows, index, row.copy(grainDirection = nextGrain))
+                                                if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
+                                                    considerGrainDirection = true
+                                                    save(considerGrainDirectionValue = true)
+                                                }
+                                                result = null
+                                            },
+                                            modifier = Modifier.width(22.dp),
+                                            contentPadding = PaddingValues(0.dp)
+                                        ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 14.sp) }
+                                        TextButton(
+                                            onClick = {
+                                                stockRows = updateStockTableRow(stockRows, index, row.copy(enabled = !row.enabled))
+                                                result = null
+                                            },
+                                            contentPadding = PaddingValues(0.dp),
+                                            modifier = Modifier.width(24.dp)
+                                        ) { Text(if (row.enabled) "✓" else "□", color = Blue, fontSize = 16.sp) }
+                                        TextButton(
+                                            onClick = {
+                                                stockRows = stockRows.toMutableList().also {
+                                                    it[index] = TableRowDraft(-System.currentTimeMillis() - index, material = active.material)
+                                                }
+                                                result = null
+                                            },
+                                            contentPadding = PaddingValues(0.dp),
+                                            modifier = Modifier.width(22.dp)
+                                        ) { Text("✖", color = Red, fontSize = 15.sp) }
+                                    }
+                                }
+                                if (considerMaterials || considerThickness || row.grainDirection != "UNKNOWN") {
+                                    Text(
+                                        listOfNotNull(
+                                            if (considerMaterials) row.material else null,
+                                            if (considerThickness) row.thickness + " mm" else null,
+                                            if (row.grainDirection != "UNKNOWN") stockGrainLabel else null
+                                        ).joinToString(" · "),
+                                        Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 8.dp, bottom = 3.dp),
+                                        fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false
+                                    )
+                                }
+                                HorizontalDivider(color = LineGray)
+                            }
                             Text(
-                                listOfNotNull(
-                                    if (considerMaterials) item.material else null,
-                                    if (considerThickness) "${item.thicknessMm} mm" else null,
-                                    if (item.grainDirection != "UNKNOWN") when (item.grainDirection) {
-                                        "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
-                                        "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
-                                        else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
-                                    } else null
-                                ).joinToString(" · "),
-                                Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 10.dp, bottom = 5.dp),
-                                fontSize = 11.sp,
-                                color = Color.Gray
+                                appText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."),
+                                fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        HorizontalDivider(color = LineGray)
-                    }
-                    stockRows.forEachIndexed { index, row ->
-                        val stockGrainLabel = when (row.grainDirection) {
-                            "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
-                            "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
-                            else -> appText(languageCode, "رگه نامشخص", "Grain unknown")
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        Row(Modifier.width(stockGridWidth).height(32.dp).background(Color(0xFFF8F8F8)), verticalAlignment = Alignment.CenterVertically) {
-                            if (widthFirst) {
-                                TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
-                            } else {
-                                TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
-                            }
-                            if (showPanelLabels) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v)) }, Modifier.weight(.9f), appText(languageCode, "برچسب", "Label"))
-                            }
-                            if (considerMaterials) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v)) }, Modifier.weight(.8f), appText(languageCode, "جنس", "Material"))
-                            }
-                            if (considerThickness) {
-                                Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                                TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v)) }, Modifier.weight(.65f), "mm")
-                            }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v)) }, Modifier.weight(.65f), appText(languageCode, "تعداد", "Qty"))
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(LineGray))
-                            Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(
-                                    onClick = {
-                                        val nextGrain = nextStockGrainDirection(row.grainDirection)
-                                        stockRows = updateStockTableRow(stockRows, index, row.copy(grainDirection = nextGrain))
-                                        if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
-                                            considerGrainDirection = true
-                                            save(considerGrainDirectionValue = true)
-                                        }
-                                        result = null
-                                    },
-                                    modifier = Modifier.width(24.dp),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) { Text(when (row.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 16.sp) }
-                                TextButton(
-                                    onClick = {
-                                        stockRows = updateStockTableRow(stockRows, index, row.copy(enabled = !row.enabled))
-                                        result = null
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(if (row.enabled) "✓" else "□", color = Blue, fontSize = 20.sp) }
-                                TextButton(
-                                    onClick = {
-                                        stockRows = stockRows.toMutableList().also {
-                                            it[index] = TableRowDraft(-System.currentTimeMillis() - index, material = active.material)
-                                        }
-                                        result = null
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("✖", color = Red, fontSize = 18.sp) }
-                            }
-                        }
-                        }
-                        if (considerMaterials || considerThickness || row.grainDirection != "UNKNOWN") {
-                            Text(
-                                listOfNotNull(
-                                    if (considerMaterials) row.material else null,
-                                    if (considerThickness) "${row.thickness} mm" else null,
-                                    if (row.grainDirection != "UNKNOWN") stockGrainLabel else null
-                                ).joinToString(" · "),
-                                Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 10.dp, bottom = 4.dp),
-                                fontSize = 10.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
-                    Text(appText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
-
                 SectionBar(appText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
                 if (optionsExpanded) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
