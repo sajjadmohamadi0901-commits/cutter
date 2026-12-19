@@ -91,13 +91,16 @@ fun MdfSettingsDialog(
                     MeasurementUnits.options.map { it.id to if (language == "en") it.titleEn else it.titleFa }
                 ) { newUnit ->
                     val oldMinTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
-                    val oldEdgeTrimMm = edgeTrim.toMillimetres(units, fractionDenominator)
+                    edgeTrim = edgeTrim.converted(
+                        fromUnit = units,
+                        toUnit = newUnit,
+                        fromFractionDenominator = fractionDenominator,
+                        toFractionDenominator = fractionDenominator,
+                        decimalPlaces = decimals
+                    )
                     units = newUnit
                     if (oldMinTrimMm != null) {
                         minTrim = MeasurementUnits.fromMillimetres(oldMinTrimMm, newUnit, decimals, fractionDenominator)
-                    }
-                    if (oldEdgeTrimMm != null) {
-                        edgeTrim = edgeTrimDraftFromMillimetres(oldEdgeTrimMm, newUnit, decimals, fractionDenominator)
                     }
                     validationError = ""
                 }
@@ -123,13 +126,16 @@ fun MdfSettingsDialog(
                 ) { nextValue ->
                     val nextDenominator = nextValue.toIntOrNull()?.takeIf { it in listOf(2, 4, 8, 16, 32, 64) } ?: fractionDenominator
                     val oldMinTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
-                    val oldEdgeTrimMm = edgeTrim.toMillimetres(units, fractionDenominator)
+                    edgeTrim = edgeTrim.converted(
+                        fromUnit = units,
+                        toUnit = units,
+                        fromFractionDenominator = fractionDenominator,
+                        toFractionDenominator = nextDenominator,
+                        decimalPlaces = decimals
+                    )
                     fractionDenominator = nextDenominator
                     if (oldMinTrimMm != null) {
                         minTrim = MeasurementUnits.fromMillimetres(oldMinTrimMm, units, decimals, nextDenominator)
-                    }
-                    if (oldEdgeTrimMm != null) {
-                        edgeTrim = edgeTrimDraftFromMillimetres(oldEdgeTrimMm, units, decimals, nextDenominator)
                     }
                     validationError = ""
                 }
