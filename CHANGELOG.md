@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.8 — Align parts table columns
+- Align the header separators with the part-entry row separators, including the grain/actions column.
+- Center the grain/actions heading over its fixed-width controls column so headings and editable cells line up consistently.
+- Increase Android versionCode to 33 and versionName to 0.13.8.
+
 ## 0.13.7 — Fit all parts optimization priority
 - Add a fourth Optimization priority option in Settings: “Fit all parts”.
 - Prioritize the maximum number of physical panels placed; on ties, prefer more distinct part rows and greater placed-panel area before waste and cut count.
