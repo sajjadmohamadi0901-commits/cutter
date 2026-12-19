@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.2 — CutList right-to-left table layout
+- Reversed both part-entry and raw-sheet inventory tables to right-to-left column order, matching CutList Optimizer's Persian workflow.
+- Right-aligned numeric input values while preserving the standard left-to-right order of digit strings and decimal values.
+- Kept labels and text fields right-to-left.
+- Preserved material, thickness, grain direction and active state when a completed stock row automatically creates the next blank row.
+- Added regression coverage for stock-row metadata inheritance and unique row IDs.
+- Increased Android versionCode to 24 and versionName to 0.12.2.
+
 ## 0.12.1 — Multi-row compact part entry
 - Fixed the part-entry layout so its header, five initial rows and additional rows stack vertically instead of overlapping.
 - Kept dimensions, quantity, banding, label, optional material and grain/action controls inside the available screen width.
