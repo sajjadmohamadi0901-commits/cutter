@@ -157,12 +157,12 @@ fun MdfSettingsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SettingNumberRow(appText(language, "بالا", "Top"), edgeTrim.top, onChange = { edgeTrim = edgeTrim.copy(top = it) }, modifier = Modifier.weight(1f))
-                    SettingNumberRow(appText(language, "راست", "Right"), edgeTrim.right, onChange = { edgeTrim = edgeTrim.copy(right = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "لبه بالا", "Top edge"), edgeTrim.top, onChange = { edgeTrim = edgeTrim.copy(top = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "لبه راست", "Right edge"), edgeTrim.right, onChange = { edgeTrim = edgeTrim.copy(right = it) }, modifier = Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SettingNumberRow(appText(language, "پایین", "Bottom"), edgeTrim.bottom, onChange = { edgeTrim = edgeTrim.copy(bottom = it) }, modifier = Modifier.weight(1f))
-                    SettingNumberRow(appText(language, "چپ", "Left"), edgeTrim.left, onChange = { edgeTrim = edgeTrim.copy(left = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "لبه پایین", "Bottom edge"), edgeTrim.bottom, onChange = { edgeTrim = edgeTrim.copy(bottom = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "لبه چپ", "Left edge"), edgeTrim.left, onChange = { edgeTrim = edgeTrim.copy(left = it) }, modifier = Modifier.weight(1f))
                 }
                 if (validationError.isNotBlank()) {
                     Text(validationError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
