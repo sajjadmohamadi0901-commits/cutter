@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -85,11 +86,11 @@ class MdfCutThousandPieceStressTest {
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(120_000) {
                 runCatching {
-                    composeRule.onNodeWithTag("parts-length-999").assertExists()
+                    composeRule.onNodeWithTag("parts-length-999").performScrollTo().assertExists()
                     true
                 }.getOrDefault(false)
             }
-            composeRule.onNodeWithTag("parts-length-999").assertExists()
+            composeRule.onNodeWithTag("parts-length-999").performScrollTo().assertExists()
 
             val startedAt = SystemClock.elapsedRealtime()
             composeRule.onNodeWithContentDescription("محاسبه").performClick()
