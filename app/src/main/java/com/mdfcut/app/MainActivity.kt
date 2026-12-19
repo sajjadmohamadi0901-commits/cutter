@@ -2419,11 +2419,26 @@ private fun unitLabel(unit: String, languageCode: String = "fa"): String = when 
 @Composable
 private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        Modifier.fillMaxWidth().heightIn(min = 30.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, Modifier.weight(1f), fontSize = 12.sp)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            label,
+            Modifier.weight(1f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF303C42)
+        )
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.size(32.dp),
+            colors = CheckboxDefaults.colors(
+                checkedColor = Blue,
+                uncheckedColor = Blue.copy(alpha = 0.65f),
+                checkmarkColor = Color.White
+            )
+        )
     }
 }
 
