@@ -37,6 +37,24 @@ class EdgeTrimSettingsTest {
     }
 
     @Test
+    fun changingUnitsPreservesValidSidesEvenWhileAnotherFieldIsBeingEdited() {
+        val entered = EdgeTrimDraft(top = "10", right = "", bottom = "25", left = "5")
+
+        val converted = entered.converted(
+            fromUnit = MeasurementUnits.MM,
+            toUnit = MeasurementUnits.CM,
+            fromFractionDenominator = 16,
+            toFractionDenominator = 16,
+            decimalPlaces = 1
+        )
+
+        assertEquals("1.0", converted.top)
+        assertEquals("", converted.right)
+        assertEquals("2.5", converted.bottom)
+        assertEquals("0.5", converted.left)
+    }
+
+    @Test
     fun projectEdgeTrimIsLoadedIntoCurrentUnit() {
         val project = MdfProject(
             id = "trim-project",
