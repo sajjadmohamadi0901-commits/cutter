@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SheetDimensionLabelTest {
+    @Test fun thirtyFiveByFiftyFiveCentimetresStayTheSameOnSheetPreview() {
+        val widthMm = MeasurementUnits.toMillimetres("35", MeasurementUnits.CM)
+        val heightMm = MeasurementUnits.toMillimetres("55", MeasurementUnits.CM)
+        assertEquals(350, widthMm)
+        assertEquals(550, heightMm)
+        assertEquals("35" to "55", MeasurementUnits.panelDimensionLabels(widthMm!!, heightMm!!))
+    }
+
     @Test fun panelDimensionLabelsAreSeparateAndMatchPanelOrientation() {
         val (width, height) = MeasurementUnits.panelDimensionLabels(200, 500)
         assertEquals("20", width)
