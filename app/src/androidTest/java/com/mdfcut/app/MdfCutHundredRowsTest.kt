@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,5 +75,13 @@ class MdfCutHundredRowsTest {
             .performScrollTo().assertExists()
         composeRule.onNodeWithText("100").assertExists()
         composeRule.onNodeWithText("قطعات جا نشده", substring = true).assertDoesNotExist()
+
+        val controlsBounds = composeRule.onNodeWithTag("sheet-preview-controls")
+            .fetchSemanticsNode().boundsInRoot
+        val canvasBounds = composeRule.onNodeWithTag("sheet-preview-canvas")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Zoom controls must stay above the sheet drawing", controlsBounds.bottom < canvasBounds.top)
+        composeRule.onNodeWithContentDescription("بزرگ‌نمایی").performClick()
+        composeRule.onNodeWithContentDescription("بازنشانی نمایش").assertExists()
     }
 }
