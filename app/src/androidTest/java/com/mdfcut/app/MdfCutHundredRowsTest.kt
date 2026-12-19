@@ -69,6 +69,7 @@ class MdfCutHundredRowsTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
+        composeRule.onNodeWithText("طول: 280   عرض: 207").performScrollTo().assertExists()
         composeRule.onNodeWithText("تعداد قطعات برش‌خورده", substring = true)
             .performScrollTo().assertExists()
         composeRule.onNodeWithText("100").assertExists()
