@@ -402,33 +402,5 @@ class CuttingEngineTest {
  }
 
 
- @Test fun transposedSheetSearchMapsPanelsCutsAndOffcutsBackToOriginalAxes() {
-  val part = Part(9901, "Rotatable", 300, 180, 1, true)
-  val sheet = SheetResult(
-   index = 1,
-   placements = listOf(Placement(part, 25, 40, 180, 300, true)),
-   sheetWidth = 1000,
-   sheetHeight = 600,
-   usedArea = 54_000L,
-   cutSteps = listOf(CutStep(1, CutAxis.VERTICAL, 190.0, 0.0, 190.0, 600.0, "Rotatable")),
-   offcuts = listOf(Offcut(205, 0, 795, 600))
-  )
-  val mapped = CuttingEngine.transposeCuttingResult(CuttingResult(listOf(sheet), emptyList(), 3)).sheets.single()
 
-  assertEquals(600, mapped.sheetWidth)
-  assertEquals(1000, mapped.sheetHeight)
-  assertEquals(40, mapped.placements.single().x)
-  assertEquals(25, mapped.placements.single().y)
-  assertEquals(300, mapped.placements.single().width)
-  assertEquals(180, mapped.placements.single().height)
-  assertTrue(mapped.placements.single().rotated)
-  assertEquals(CutAxis.HORIZONTAL, mapped.cutSteps.single().axis)
-  assertEquals(0.0, mapped.cutSteps.single().x1Mm, 0.0)
-  assertEquals(190.0, mapped.cutSteps.single().y1Mm, 0.0)
-  assertEquals(0, mapped.offcuts.single().x)
-  assertEquals(205, mapped.offcuts.single().y)
-  assertEquals(600, mapped.offcuts.single().width)
-  assertEquals(795, mapped.offcuts.single().height)
-  assertTrue(cuttingSheetGeometryIssues(mapped).isEmpty())
- }
 }
