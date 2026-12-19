@@ -1,6 +1,5 @@
 package com.mdfcut.app
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -65,9 +64,9 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText("ضخامت را در نظر بگیرد").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("MDF").assertDoesNotExist()
-        composeRule.onNodeWithText("16").assertDoesNotExist()
-        composeRule.onNodeWithText("—").assertDoesNotExist()
+        assertTrue(composeRule.onAllNodesWithText("MDF").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("16").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("—").fetchSemanticsNodes().isEmpty())
     }
 
 }
