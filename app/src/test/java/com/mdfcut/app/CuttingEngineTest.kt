@@ -413,7 +413,7 @@ class CuttingEngineTest {
    cutSteps = listOf(CutStep(1, CutAxis.VERTICAL, 190.0, 0.0, 190.0, 600.0, "Rotatable")),
    offcuts = listOf(Offcut(205, 0, 795, 600))
   )
-  val mapped = transposeCuttingResult(CuttingResult(listOf(sheet), emptyList(), 3)).sheets.single()
+  val mapped = CuttingEngine.transposeCuttingResult(CuttingResult(listOf(sheet), emptyList(), 3)).sheets.single()
 
   assertEquals(600, mapped.sheetWidth)
   assertEquals(1000, mapped.sheetHeight)
