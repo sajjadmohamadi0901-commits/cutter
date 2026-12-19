@@ -2741,7 +2741,7 @@ private fun SheetPreview(
                 }
                 SheetToolbarDivider()
                 IconButton(
-                    onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f },
+                    onClick = { zoom = 1f; labelScale = 1.15f; panX = 0f; panY = 0f },
                     enabled = resetEnabled,
                     modifier = Modifier.size(34.dp)
                 ) {
@@ -2785,7 +2785,7 @@ private fun SheetPreview(
                 }
                 SheetToolbarDivider()
                 if (showRotate) {
-                    IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
                     }
                 }
