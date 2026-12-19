@@ -107,6 +107,53 @@ class CuttingEngineTest {
   validate(result)
  }
 
+ @Test fun fitAllPartsPriorityIsAcceptedAndRejectsUnknownValues() {
+  val parts = listOf(
+   Part(11, "Wide", 400, 400, 2, false),
+   Part(12, "Rail", 600, 200, 2, false)
+  )
+  val result = CuttingEngine.optimize(
+   1000, 800, 3, parts,
+   CuttingOptions(optimizationPriority = 3)
+  )
+  assertEquals(
+   parts.sumOf { it.quantity },
+   result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity }
+  )
+  validate(result)
+
+  assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(1000, 800, 3, parts, CuttingOptions(optimizationPriority = 4))
+  }
+ }
+
+ @Test fun fitAllPartsComparatorPrefersMorePlacedPanelAreaAfterMaximizingCount() {
+  fun result(part: Part, area: Long, unplaced: List<Part> = emptyList()): CuttingResult {
+   val placement = Placement(part, 0, 0, part.width, part.height, false)
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(placement),
+    sheetWidth = 100,
+    sheetHeight = 100,
+    usedArea = area,
+    cutSteps = emptyList(),
+    offcuts = emptyList()
+   )
+   return CuttingResult(listOf(sheet), unplaced, 3)
+  }
+  val smallerPanel = result(Part(21, "Small", 40, 40, 1, false), 1_600L)
+  val largerPanel = result(Part(22, "Large", 80, 50, 1, false), 4_000L)
+  val largerPanelWithMissingPart = result(
+   Part(23, "Placed", 90, 90, 1, false),
+   8_100L,
+   listOf(Part(24, "Missing", 10, 10, 1, false))
+  )
+  val comparator = fitAllPartsComparator()
+
+  assertTrue(comparator.compare(largerPanel, smallerPanel) < 0)
+  assertTrue(comparator.compare(smallerPanel, largerPanelWithMissingPart) < 0)
+ }
+
 
  @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
   assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(1))
