@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.7 — Fit all parts optimization priority
+- Add a fourth Optimization priority option in Settings: “Fit all parts”.
+- Prioritize the maximum number of physical panels placed; on ties, prefer more distinct part rows and greater placed-panel area before waste and cut count.
+- Persist the new priority value in saved projects and preserve older priority values.
+- Increase Android versionCode to 32 and versionName to 0.13.7.
+
 ## 0.13.6 — Two-row stock entry and clean output labels
 - Start raw-sheet inventory entry with two blank rows; append another blank row after the last row has dimensions and a positive quantity.
 - Stop generating P1/P2 and S1/S2 placeholder labels when panel-label display is enabled; hide legacy generated P-number codes in result, PDF, Excel, SVG and DXF output while preserving user-entered labels.
