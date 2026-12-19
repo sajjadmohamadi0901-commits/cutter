@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -2746,7 +2747,7 @@ private fun SheetPreview(
         }
 
         Box(
-            Modifier.fillMaxWidth().weight(1f).padding(5.dp)
+            Modifier.fillMaxWidth().weight(1f).padding(5.dp).clipToBounds()
                 .pointerInput(panZoomEnabled) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
                         if (panZoomEnabled) {
@@ -2884,8 +2885,10 @@ private fun SheetPreview(
                     native.drawLine(leftX, bottomY, rightEdge, bottomY, dimensionPaint)
                     native.drawLine(leftX, bottomY - 4f, leftX, bottomY + 4f, dimensionPaint)
                     native.drawLine(rightEdge, bottomY - 4f, rightEdge, bottomY + 4f, dimensionPaint)
+                    val horizontalDimensionName = if (displayWidth >= displayHeight) "طول" else "عرض"
+                    val verticalDimensionName = if (displayHeight >= displayWidth) "طول" else "عرض"
                     native.drawText(
-                        MeasurementUnits.fromMillimetres(displayWidth, unitSystem, decimalPlaces, fractionDenominator),
+                        "$horizontalDimensionName: ${MeasurementUnits.fromMillimetres(displayWidth, unitSystem, decimalPlaces, fractionDenominator)}",
                         (leftX + rightEdge) / 2f,
                         bottomY + 14f,
                         dimensionPaint
@@ -2896,7 +2899,7 @@ private fun SheetPreview(
                     native.save()
                     native.rotate(-90f, rightX + 11f, (topY + bottomEdge) / 2f)
                     native.drawText(
-                        MeasurementUnits.fromMillimetres(displayHeight, unitSystem, decimalPlaces, fractionDenominator),
+                        "$verticalDimensionName: ${MeasurementUnits.fromMillimetres(displayHeight, unitSystem, decimalPlaces, fractionDenominator)}",
                         rightX + 11f,
                         (topY + bottomEdge) / 2f,
                         dimensionPaint
