@@ -923,6 +923,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Text(appText(languageCode, "جنس", "Material"), Modifier.weight(materialWeight).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                             }
+                            if (considerThickness) {
+                                Box(dividerModifier)
+                                Text(appText(languageCode, "ضخامت", "Thick."), Modifier.weight(.48f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false)
+                            }
                             Box(dividerModifier)
                             Text(
                                 appText(languageCode, "رگه", "Grain"),
@@ -1000,9 +1005,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     TextCell(
                                         row.material,
                                         { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = value) }
-                                        invalidateCuttingResult() },
+                                            invalidateCuttingResult() },
                                         Modifier.weight(materialWeight),
                                         fontSizeSp = 9
+                                    )
+                                }
+                                if (considerThickness) {
+                                    Box(dividerModifier)
+                                    TableCell(
+                                        row.thickness,
+                                        { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(thickness = value) }
+                                            invalidateCuttingResult() },
+                                        Modifier.weight(.48f),
+                                        keyboardType = KeyboardType.Number
                                     )
                                 }
                                 Box(dividerModifier)
