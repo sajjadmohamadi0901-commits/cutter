@@ -25,6 +25,68 @@ class MdfCutHundredRowsTest {
     }
 
     @Test
+    fun appProcessesOneThousandDecimalSizedPanelsWithoutFreezing() {
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("منوی جدول").performScrollTo().performClick()
+        composeRule.onNodeWithText("حذف همه قطعات").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("منوی موجودی").performScrollTo().performClick()
+        composeRule.onNodeWithText("حذف همه موجودی").performClick()
+        composeRule.waitForIdle()
+
+        val entryStartedAt = android.os.SystemClock.elapsedRealtime()
+
+        // 20 different decimal-size rows × 50 pieces = exactly 1,000 physical panels.
+        repeat(20) { index ->
+            val lengthTenths = 241 + index * 5
+            val widthTenths = 132 + (index % 10) * 6 + (index / 10) * 3
+            val length = "${lengthTenths / 10}.${lengthTenths % 10}"
+            val width = "${widthTenths / 10}.${widthTenths % 10}"
+            replaceCell("parts-length-$index", length)
+            replaceCell("parts-width-$index", width)
+            replaceCell("parts-quantity-$index", "50")
+        }
+
+        if (composeRule.onAllNodesWithTag("parts-thickness-0").fetchSemanticsNodes().isNotEmpty()) {
+            repeat(20) { index -> replaceCell("parts-thickness-$index", "16") }
+        }
+
+        // 30 sheets provide enough reserve stock for this stress workload.
+        replaceCell("stock-length-0", "280")
+        replaceCell("stock-width-0", "207")
+        if (composeRule.onAllNodesWithTag("stock-thickness-0").fetchSemanticsNodes().isNotEmpty()) {
+            replaceCell("stock-thickness-0", "16")
+        }
+        replaceCell("stock-quantity-0", "30")
+        composeRule.waitForIdle()
+        val entryDurationMs = android.os.SystemClock.elapsedRealtime() - entryStartedAt
+
+        val calculationStartedAt = android.os.SystemClock.elapsedRealtime()
+        composeRule.onNodeWithContentDescription("محاسبه").performClick()
+
+        // A main-thread freeze/ANR or an optimizer stall will fail this bounded wait.
+        composeRule.waitUntil(240_000) {
+            composeRule.onAllNodesWithText("نتیجه برش", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        val calculationDurationMs = android.os.SystemClock.elapsedRealtime() - calculationStartedAt
+
+        composeRule.onNodeWithText("تعداد قطعات برش‌خورده", substring = true)
+            .performScrollTo().assertExists()
+        composeRule.onNodeWithText("1000").assertExists()
+        composeRule.onNodeWithText("قطعات جا نشده", substring = true).assertDoesNotExist()
+
+        // The app must remain interactive after the large calculation completes.
+        composeRule.onNodeWithContentDescription("بزرگ‌نمایی").performClick()
+        composeRule.onNodeWithContentDescription("بازنشانی نمایش").assertExists()
+
+        println("MDFCUT_1000_STRESS entry_ms=$entryDurationMs calculation_ms=$calculationDurationMs pieces=1000 decimal=true")
+    }
+
+    @Test
     fun appAcceptsOneHundredDifferentPartRowsAndRendersTheOptimizationResult() {
         composeRule.waitForIdle()
 
