@@ -288,6 +288,44 @@ class CutListSettingsBehaviorTest {
         assertTrue(totals.isEmpty())
     }
 
+    @Test fun rectangularInventoryUsesLengthOnHorizontalAxisAndKeepsGrainLockedPanelsUnrotated() {
+        // The inventory table stores Width in widthMm and Length in heightMm.
+        // The cutting engine's horizontal X axis must therefore receive heightMm (Length).
+        val stock = StoredOffcut(
+            widthMm = 2070,
+            heightMm = 2800,
+            material = "MDF",
+            grainDirection = "HORIZONTAL"
+        )
+        val panel = Part(
+            id = 501,
+            name = "Long grain panel",
+            width = 2500,
+            height = 1800,
+            quantity = 1,
+            canRotate = true,
+            grainDirection = "HORIZONTAL"
+        )
+
+        val result = optimizeFromInventory(
+            inventory = listOf(stock),
+            parts = listOf(panel),
+            kerfMm = 3,
+            onlyOneSheet = false,
+            considerGrainDirection = true
+        )
+
+        assertEquals(1, result.sheets.size)
+        assertTrue(result.unplaced.isEmpty())
+        val sheet = result.sheets.single()
+        assertEquals(2800, sheet.sheetWidth)
+        assertEquals(2070, sheet.sheetHeight)
+        val placement = sheet.placements.single()
+        assertEquals(2500, placement.width)
+        assertEquals(1800, placement.height)
+        assertTrue(!placement.rotated)
+    }
+
     @Test fun identicalLayoutsAreGroupedOnlyWhenRequested() {
         val one = CuttingEngine.optimize(
             1000, 800, 3, singlePart()
