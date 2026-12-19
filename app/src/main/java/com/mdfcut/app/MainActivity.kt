@@ -2714,63 +2714,12 @@ private fun SheetPreview(
     val resetEnabled = zoom != 1f || labelScale != 1f || panX != 0f || panY != 0f
 
     Column(modifier.background(Color(0xFFF3F3F3))) {
-        BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFFE7EAEC))) {
-            val showRotate = true
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 1.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                        contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی",
-                        tint = if (panZoomEnabled) Blue else Color(0xFF455A64),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                IconButton(
-                    onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f },
-                    enabled = resetEnabled,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2f) }, enabled = zoom < 2f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 2f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
-                }
-                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }, enabled = zoom > 0.5f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.5f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
-                }
-                IconButton(onClick = { labelScale = (labelScale + 0.2f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { labelScale = (labelScale - 0.2f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Blue, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
-                }
-                if (showRotate) {
-                    IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-
         Box(
             Modifier.fillMaxWidth().weight(1f).padding(5.dp).clipToBounds()
                 .pointerInput(panZoomEnabled) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
                         if (panZoomEnabled) {
-                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 2f)
+                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 4f)
                             panX += pan.x
                             panY += pan.y
                         }
@@ -2787,8 +2736,13 @@ private fun SheetPreview(
                     (size.height - dimensionMargin).coerceAtLeast(1f) / displayHeight.coerceAtLeast(1)
                 )
                 val scale = baseScale * zoom
-                val ox = (size.width - displayWidth * scale) / 2f + panX
-                val oy = (size.height - displayHeight * scale) / 2f + panY
+                // Keep the sheet inside the preview viewport while allowing it to be panned at higher zoom.
+                val maxPanX = ((displayWidth * scale - size.width) / 2f).coerceAtLeast(0f)
+                val maxPanY = ((displayHeight * scale - size.height) / 2f).coerceAtLeast(0f)
+                val boundedPanX = panX.coerceIn(-maxPanX, maxPanX)
+                val boundedPanY = panY.coerceIn(-maxPanY, maxPanY)
+                val ox = (size.width - displayWidth * scale) / 2f + boundedPanX
+                val oy = (size.height - displayHeight * scale) / 2f + boundedPanY
 
                 fun mappedRect(x: Int, y: Int, width: Int, height: Int): Pair<Offset, Size> {
                     val left = if (rotated90) y else x
@@ -2924,6 +2878,59 @@ private fun SheetPreview(
                         dimensionPaint
                     )
                     native.restore()
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFFE7EAEC))) {
+            val showRotate = true
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 1.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                        contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی",
+                        tint = if (panZoomEnabled) Blue else Color(0xFF455A64),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f },
+                    enabled = resetEnabled,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(4f) }, enabled = zoom < 4f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 2f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                }
+                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }, enabled = zoom > 0.5f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.5f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                }
+                IconButton(onClick = { labelScale = (labelScale + 0.2f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { labelScale = (labelScale - 0.2f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Blue, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                }
+                if (showRotate) {
+                    IconButton(onClick = { rotated90 = !rotated90 }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else Color(0xFF455A64), modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
