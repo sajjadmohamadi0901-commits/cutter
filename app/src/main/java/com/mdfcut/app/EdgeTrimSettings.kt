@@ -20,7 +20,7 @@ internal data class EdgeTrimDraft(
             ) ?: return value
             val safePrecision = maxOf(decimalPlaces.coerceIn(0, 10), if (toUnit == MeasurementUnits.CM) 1 else 0)
             return MeasurementUnits.fromMillimetres(
-                millimetres, toUnit, safePrecision, toFractionDenominator
+                millimetres, toUnit, safePrecision, toFractionDenominator, trimTrailingZeros = false
             )
         }
         return EdgeTrimDraft(
@@ -49,10 +49,10 @@ internal fun edgeTrimDraftFromMillimetres(
     // Centimetres need at least one decimal place to represent whole-millimetre margins.
     val safePrecision = maxOf(decimalPlaces.coerceIn(0, 10), if (unit == MeasurementUnits.CM) 1 else 0)
     return EdgeTrimDraft(
-        top = MeasurementUnits.fromMillimetres(trim.top, unit, safePrecision, fractionDenominator),
-        right = MeasurementUnits.fromMillimetres(trim.right, unit, safePrecision, fractionDenominator),
-        bottom = MeasurementUnits.fromMillimetres(trim.bottom, unit, safePrecision, fractionDenominator),
-        left = MeasurementUnits.fromMillimetres(trim.left, unit, safePrecision, fractionDenominator)
+        top = MeasurementUnits.fromMillimetres(trim.top, unit, safePrecision, fractionDenominator, trimTrailingZeros = false),
+        right = MeasurementUnits.fromMillimetres(trim.right, unit, safePrecision, fractionDenominator, trimTrailingZeros = false),
+        bottom = MeasurementUnits.fromMillimetres(trim.bottom, unit, safePrecision, fractionDenominator, trimTrailingZeros = false),
+        left = MeasurementUnits.fromMillimetres(trim.left, unit, safePrecision, fractionDenominator, trimTrailingZeros = false)
     )
 }
 
