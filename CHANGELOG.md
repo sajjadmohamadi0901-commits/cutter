@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 — CutList settings parity
+- Added editable top, right, bottom and left raw-sheet edge-trim margins to Settings.
+- Preserved edge-trim values when changing measurement units or fraction precision; invalid or negative edge values are rejected.
+- Added selectable fractional input precision from 1/2 to 1/64.
+- Added regression tests for edge-trim parsing, validation, project loading and unit conversion.
+- Increased Android versionCode to 22 and versionName to 0.12.0.
+
 ## 0.11.1 — Complete workshop PDF reports
 - Added paginated full part lists to PDF reports; reports no longer stop after the first 30 rows.
 - Added paginated details for every unplaced panel, including dimensions, material, thickness and quantity, alongside the summary count.
