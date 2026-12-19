@@ -37,6 +37,23 @@ class EdgeTrimSettingsTest {
     }
 
     @Test
+    fun centimetreFormattingKeepsMillimetrePrecisionEvenWhenProjectDecimalsAreZero() {
+        val draft = edgeTrimDraftFromMillimetres(
+            SheetEdgeTrim(top = 5, right = 1, bottom = 10, left = 0),
+            MeasurementUnits.CM,
+            decimalPlaces = 0,
+            fractionDenominator = 16
+        )
+
+        assertEquals("0.5", draft.top)
+        assertEquals("0.1", draft.right)
+        assertEquals("1.0", draft.bottom)
+        assertEquals("0.0", draft.left)
+        assertEquals(SheetEdgeTrim(top = 5, right = 1, bottom = 10, left = 0),
+            draft.toMillimetres(MeasurementUnits.CM, 16))
+    }
+
+    @Test
     fun changingUnitsPreservesValidSidesEvenWhileAnotherFieldIsBeingEdited() {
         val entered = EdgeTrimDraft(top = "10", right = "", bottom = "25", left = "5")
 
