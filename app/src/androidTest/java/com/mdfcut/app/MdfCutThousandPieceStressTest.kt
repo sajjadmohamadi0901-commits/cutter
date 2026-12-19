@@ -1,11 +1,10 @@
 package com.mdfcut.app
 
 import android.os.SystemClock
-import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -84,8 +83,9 @@ class MdfCutThousandPieceStressTest {
             // Calculate action. Optimization runs on Dispatchers.Default in production.
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(30_000) {
-                composeRule.onNodeWithTag("parts-length-999")
-                    .fetchSemanticsNodes().isNotEmpty()
+                runCatching {
+                    composeRule.onNodeWithTag("parts-length-999").assertExists()
+                }.isSuccess
             }
 
             val startedAt = SystemClock.elapsedRealtime()
@@ -100,14 +100,11 @@ class MdfCutThousandPieceStressTest {
             // A 3-minute upper bound makes a severe hang or ANR-style stall fail CI.
             assertTrue("1,000-piece calculation exceeded 180 seconds: ${elapsedMs} ms",
                 elapsedMs < 180_000L)
-            composeRule.onAllNodesWithText("1000", substring = true)
-                .fetchSemanticsNodes().let { nodes ->
-                    assertTrue("Overall placed-part count of 1,000 must be visible", nodes.isNotEmpty())
-                }
-            composeRule.onAllNodesWithText("قطعات جا نشده", substring = true)
-                .fetchSemanticsNodes().let { nodes ->
-                    assertTrue("All 1,000 physical pieces should fit in the supplied stock", nodes.isEmpty())
-                }
+            composeRule.onNodeWithText("تعداد قطعات برش‌خورده", substring = true)
+                .assertExists()
+            composeRule.onNodeWithText("1000").assertExists()
+            composeRule.onNodeWithText("قطعات جا نشده", substring = true)
+                .assertDoesNotExist()
         } finally {
             store.deleteProject(testProjectId)
             store.deleteAllOffcuts()
