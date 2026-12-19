@@ -2560,9 +2560,11 @@ internal fun optimizeFromInventory(
             }
             if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
             val packed = runCatching {
+                // Stored inventory keeps displayed Width in widthMm and Length in heightMm.
+                // The cutting engine uses its X axis for Length and Y axis for Width.
                 CuttingEngine.optimize(
-                    batch.width,
                     batch.height,
+                    batch.width,
                     kerfMm,
                     eligibleParts,
                     cuttingOptions.copy(optimizationPriority = priority),
