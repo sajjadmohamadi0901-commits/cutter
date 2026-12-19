@@ -58,6 +58,16 @@ object MdfCutExcelExporter {
             }
         }
 
+        val cutListRows = parts.map { part ->
+            listOf(
+                part.id, part.name, part.label, part.material, part.thicknessMm,
+                part.grainDirection, part.width, part.height, part.quantity,
+                if (part.canRotate) "بله" else "خیر",
+                if (part.enabled) "فعال" else "غیرفعال",
+                part.edgeTop, part.edgeRight, part.edgeBottom, part.edgeLeft
+            )
+        }
+
         val panelRows = result.sheets.flatMap { sheet ->
             sheet.placements.map { placement ->
                 val part = placement.part
@@ -106,6 +116,15 @@ object MdfCutExcelExporter {
 
         val sheets = listOf(
             WorkbookSheet("Summary", listOf("شاخص", "مقدار"), summaryRows),
+            WorkbookSheet(
+                "CutList",
+                listOf(
+                    "شناسه قطعه", "نام قطعه", "برچسب", "جنس", "ضخامت (mm)", "جهت رگه",
+                    "عرض (mm)", "ارتفاع (mm)", "تعداد", "چرخش مجاز", "وضعیت",
+                    "نوار بالا", "نوار راست", "نوار پایین", "نوار چپ"
+                ),
+                cutListRows
+            ),
             WorkbookSheet(
                 "Panels",
                 listOf(
