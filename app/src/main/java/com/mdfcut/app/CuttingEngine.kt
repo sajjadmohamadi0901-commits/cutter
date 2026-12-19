@@ -233,9 +233,35 @@ object CuttingEngine {
       scoringMode,
       maxSheets
      )
-     val currentBest = bestResult
-     if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
-      bestResult = candidate
+     val transposedOptions = strategyOptions.copy(
+      cutOrientationPreference = when (strategyOptions.cutOrientationPreference) {
+       1 -> 2
+       2 -> 1
+       else -> 0
+      },
+      edgeTrim = SheetEdgeTrim(
+       top = strategyOptions.edgeTrim.left,
+       right = strategyOptions.edgeTrim.bottom,
+       bottom = strategyOptions.edgeTrim.right,
+       left = strategyOptions.edgeTrim.top
+      )
+     )
+     val transposedCandidate = transposeCuttingResult(
+      optimizeSingleOrder(
+       stockH,
+       stockW,
+       kerf,
+       expandedOrder,
+       transposedOptions,
+       scoringMode,
+       maxSheets
+      )
+     )
+     for (evaluated in listOf(candidate, transposedCandidate)) {
+      val currentBest = bestResult
+      if (currentBest == null || comparator.compare(evaluated, currentBest) < 0) {
+       bestResult = evaluated
+      }
      }
     }
    }
@@ -243,6 +269,51 @@ object CuttingEngine {
   val best = checkNotNull(bestResult)
   validateCuttingResultGeometry(best, options.edgeTrim)
   return best
+ }
+
+ /**
+  * Search the same physical stock with its axes exchanged, then map the plan back
+  * to the entered sheet orientation. This explores layouts that are missed when
+  * the first guillotine split is constrained by the original width/height order.
+  * Part rotation flags remain unchanged: only the sheet coordinate system is transposed.
+  */
+ private fun transposeCuttingResult(result: CuttingResult): CuttingResult {
+  val sheets = result.sheets.map { sheet ->
+   SheetResult(
+    index = sheet.index,
+    placements = sheet.placements.map { placement ->
+     Placement(
+      part = placement.part,
+      x = placement.y,
+      y = placement.x,
+      width = placement.height,
+      height = placement.width,
+      rotated = placement.rotated
+     )
+    },
+    sheetWidth = sheet.sheetHeight,
+    sheetHeight = sheet.sheetWidth,
+    usedArea = sheet.usedArea,
+    cutSteps = sheet.cutSteps.map { cut ->
+     CutStep(
+      number = cut.number,
+      axis = if (cut.axis == CutAxis.VERTICAL) CutAxis.HORIZONTAL else CutAxis.VERTICAL,
+      x1Mm = cut.y1Mm,
+      y1Mm = cut.x1Mm,
+      x2Mm = cut.y2Mm,
+      y2Mm = cut.x2Mm,
+      partName = cut.partName
+     )
+    },
+    offcuts = sheet.offcuts.map { Offcut(it.y, it.x, it.height, it.width) },
+    trimmedAreaMm2 = sheet.trimmedAreaMm2,
+    material = sheet.material,
+    grainDirection = sheet.grainDirection,
+    thicknessMm = sheet.thicknessMm,
+    sourceStockId = sheet.sourceStockId
+   )
+  }
+  return CuttingResult(sheets, result.unplaced, result.kerf)
  }
 
  private fun optimizeSingleOrder(
