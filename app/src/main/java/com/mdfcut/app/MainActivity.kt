@@ -1604,7 +1604,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 SheetPreview(
                                     sheet,
-                                    Modifier.fillMaxWidth().height(300.dp),
+                                    Modifier.fillMaxWidth().height(360.dp),
                                     showPanelLabels,
                                     unitSystem,
                                     decimalPlaces,
@@ -2711,7 +2711,7 @@ private fun SheetPreview(
         listOf(Color(0xFFE8D7C3), Color(0xFFD7E4D5), Color(0xFFD9DFEA), Color(0xFFF0D8D8), Color(0xFFE5E0D2))
     )
     val baseTextSize = 12.sp
-    val resetEnabled = zoom != 1f || labelScale != 1f || panX != 0f || panY != 0f
+    val resetEnabled = zoom != 1f || labelScale != 1.15f || panX != 0f || panY != 0f
 
     Column(modifier.background(Color(0xFFF3F3F3))) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFFE7EAEC))) {
@@ -2736,11 +2736,11 @@ private fun SheetPreview(
                 ) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2f) }, enabled = zoom < 2f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 2f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3f) }, enabled = zoom < 3f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
-                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }, enabled = zoom > 0.5f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.5f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.35f) }, enabled = zoom > 0.35f, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.35f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
                 IconButton(onClick = { labelScale = (labelScale + 0.2f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
@@ -2767,12 +2767,26 @@ private fun SheetPreview(
 
         Box(
             Modifier.fillMaxWidth().weight(1f).padding(5.dp).clipToBounds()
-                .pointerInput(panZoomEnabled) {
+                .pointerInput(panZoomEnabled, rotated90, dimensionsVisible) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
-                        if (panZoomEnabled) {
-                            zoom = (zoom * gestureZoom).coerceIn(0.5f, 2f)
-                            panX += pan.x
-                            panY += pan.y
+                        // Once enlarged, allow dragging even with the gesture lock closed.
+                        if (panZoomEnabled || zoom > 1f) {
+                            val nextZoom = if (panZoomEnabled) (zoom * gestureZoom).coerceIn(0.35f, 3f) else zoom
+                            val shownWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
+                            val shownHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
+                            val rightSpace = if (dimensionsVisible) 48f else 8f
+                            val bottomSpace = if (dimensionsVisible) 42f else 8f
+                            val availableW = (size.width.toFloat() - rightSpace).coerceAtLeast(1f)
+                            val availableH = (size.height.toFloat() - bottomSpace).coerceAtLeast(1f)
+                            val fit = min(
+                                availableW / shownWidth.coerceAtLeast(1),
+                                availableH / shownHeight.coerceAtLeast(1)
+                            )
+                            val maxX = ((shownWidth * fit * nextZoom - availableW) / 2f).coerceAtLeast(0f)
+                            val maxY = ((shownHeight * fit * nextZoom - availableH) / 2f).coerceAtLeast(0f)
+                            zoom = nextZoom
+                            panX = (panX + pan.x).coerceIn(-maxX, maxX)
+                            panY = (panY + pan.y).coerceIn(-maxY, maxY)
                         }
                     }
                 },
@@ -2781,14 +2795,23 @@ private fun SheetPreview(
             Canvas(Modifier.fillMaxSize()) {
                 val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
                 val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
-                val dimensionMargin = if (dimensionsVisible) 52f else 10f
+                // Reserve independent right/bottom space for the dimension callouts.
+                val rightMargin = if (dimensionsVisible) 48f else 8f
+                val bottomMargin = if (dimensionsVisible) 42f else 8f
+                val availableWidth = (size.width - rightMargin).coerceAtLeast(1f)
+                val availableHeight = (size.height - bottomMargin).coerceAtLeast(1f)
                 val baseScale = min(
-                    (size.width - dimensionMargin).coerceAtLeast(1f) / displayWidth.coerceAtLeast(1),
-                    (size.height - dimensionMargin).coerceAtLeast(1f) / displayHeight.coerceAtLeast(1)
+                    availableWidth / displayWidth.coerceAtLeast(1),
+                    availableHeight / displayHeight.coerceAtLeast(1)
                 )
                 val scale = baseScale * zoom
-                val ox = (size.width - displayWidth * scale) / 2f + panX
-                val oy = (size.height - displayHeight * scale) / 2f + panY
+                // Clamp pan to the actual overflow so every edge of a zoomed sheet remains reachable.
+                val maxPanX = ((displayWidth * scale - availableWidth) / 2f).coerceAtLeast(0f)
+                val maxPanY = ((displayHeight * scale - availableHeight) / 2f).coerceAtLeast(0f)
+                val effectivePanX = panX.coerceIn(-maxPanX, maxPanX)
+                val effectivePanY = panY.coerceIn(-maxPanY, maxPanY)
+                val ox = (availableWidth - displayWidth * scale) / 2f + effectivePanX
+                val oy = (availableHeight - displayHeight * scale) / 2f + effectivePanY
 
                 fun mappedRect(x: Int, y: Int, width: Int, height: Int): Pair<Offset, Size> {
                     val left = if (rotated90) y else x
@@ -2830,20 +2853,36 @@ private fun SheetPreview(
                     val (origin, rectSize) = mappedRect(part.x, part.y, part.width, part.height)
                     val fill = palettes[paletteIndex][index % palettes[paletteIndex].size]
                     drawRect(fill, origin, rectSize)
-                    drawRect(Color(0xFF455A64), origin, rectSize, style = Stroke(1f))
+                    drawRect(Color(0xFF161616), origin, rectSize, style = Stroke(1.25f))
 
-                    if (dimensionsVisible && rectSize.width > 22f && rectSize.height > 22f) {
-                        textPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f * labelScale).coerceIn(8f, 16f)
-                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    if (dimensionsVisible && rectSize.width > 18f && rectSize.height > 24f) {
                         val widthValue = if (rotated90) part.height else part.width
                         val heightValue = if (rotated90) part.width else part.height
-                        val dimensionLabel = MeasurementUnits.panelDimensionsLabel(widthValue, heightValue)
-                        drawContext.canvas.nativeCanvas.drawText(
-                            dimensionLabel,
-                            origin.x + rectSize.width / 2f,
-                            origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f,
-                            textPaint
-                        )
+                        val (horizontalLabel, verticalLabel) =
+                            MeasurementUnits.panelDimensionLabels(widthValue, heightValue)
+                        textPaint.color = android.graphics.Color.DKGRAY
+                        textPaint.textAlign = Paint.Align.CENTER
+                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        textPaint.textSize = (rectSize.width * 0.30f * labelScale).coerceIn(8f, 15f)
+                        if (textPaint.measureText(horizontalLabel) <= rectSize.width - 4f) {
+                            drawContext.canvas.nativeCanvas.drawText(
+                                horizontalLabel, origin.x + rectSize.width / 2f,
+                                origin.y + textPaint.textSize + 2f, textPaint
+                            )
+                        }
+                        textPaint.textSize = (rectSize.width * 0.30f * labelScale).coerceIn(8f, 15f)
+                        if (rectSize.height > textPaint.textSize + 10f &&
+                            textPaint.measureText(verticalLabel) <= rectSize.height - 4f
+                        ) {
+                            val native = drawContext.canvas.nativeCanvas
+                            native.save()
+                            native.rotate(-90f, origin.x + rectSize.width / 2f, origin.y + rectSize.height / 2f)
+                            native.drawText(
+                                verticalLabel, origin.x + rectSize.width / 2f,
+                                origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f, textPaint
+                            )
+                            native.restore()
+                        }
                     }
 
                     if (showLabels && panelLabelForOutput(part.part.label).isNotBlank() && rectSize.width > 18f && rectSize.height > 18f) {
@@ -2890,39 +2929,29 @@ private fun SheetPreview(
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(190, 83, 83)
                         strokeWidth = 1.4f
-                        textSize = 15f * labelScale
+                        textSize = (14f * labelScale).coerceIn(11f, 19f)
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     }
-                    val bottomY = oy + displayHeight * scale + 13f
-                    val rightX = ox + displayWidth * scale + 13f
                     val leftX = ox
                     val rightEdge = ox + displayWidth * scale
                     val topY = oy
                     val bottomEdge = oy + displayHeight * scale
+                    val bottomLineY = bottomEdge + 11f
+                    val rightLineX = rightEdge + 14f
                     val native = drawContext.canvas.nativeCanvas
-                    native.drawLine(leftX, bottomY, rightEdge, bottomY, dimensionPaint)
-                    native.drawLine(leftX, bottomY - 4f, leftX, bottomY + 4f, dimensionPaint)
-                    native.drawLine(rightEdge, bottomY - 4f, rightEdge, bottomY + 4f, dimensionPaint)
-                    val horizontalDimensionName = if (displayWidth >= displayHeight) "طول" else "عرض"
-                    val verticalDimensionName = if (displayHeight >= displayWidth) "طول" else "عرض"
-                    native.drawText(
-                        "$horizontalDimensionName: ${MeasurementUnits.fromMillimetres(displayWidth, unitSystem, decimalPlaces, fractionDenominator)}",
-                        (leftX + rightEdge) / 2f,
-                        bottomY + 14f,
-                        dimensionPaint
-                    )
-                    native.drawLine(rightX, topY, rightX, bottomEdge, dimensionPaint)
-                    native.drawLine(rightX - 4f, topY, rightX + 4f, topY, dimensionPaint)
-                    native.drawLine(rightX - 4f, bottomEdge, rightX + 4f, bottomEdge, dimensionPaint)
+                    native.drawLine(leftX, bottomLineY, rightEdge, bottomLineY, dimensionPaint)
+                    native.drawLine(leftX, bottomLineY - 4f, leftX, bottomLineY + 4f, dimensionPaint)
+                    native.drawLine(rightEdge, bottomLineY - 4f, rightEdge, bottomLineY + 4f, dimensionPaint)
+                    val horizontalValue = MeasurementUnits.fromMillimetresForSheetLabel(displayWidth, unitSystem, decimalPlaces, fractionDenominator)
+                    val verticalValue = MeasurementUnits.fromMillimetresForSheetLabel(displayHeight, unitSystem, decimalPlaces, fractionDenominator)
+                    native.drawText(horizontalValue, (leftX + rightEdge) / 2f, bottomLineY + dimensionPaint.textSize + 5f, dimensionPaint)
+                    native.drawLine(rightLineX, topY, rightLineX, bottomEdge, dimensionPaint)
+                    native.drawLine(rightLineX - 4f, topY, rightLineX + 4f, topY, dimensionPaint)
+                    native.drawLine(rightLineX - 4f, bottomEdge, rightLineX + 4f, bottomEdge, dimensionPaint)
                     native.save()
-                    native.rotate(-90f, rightX + 11f, (topY + bottomEdge) / 2f)
-                    native.drawText(
-                        "$verticalDimensionName: ${MeasurementUnits.fromMillimetres(displayHeight, unitSystem, decimalPlaces, fractionDenominator)}",
-                        rightX + 11f,
-                        (topY + bottomEdge) / 2f,
-                        dimensionPaint
-                    )
+                    native.rotate(-90f, rightLineX + 13f, (topY + bottomEdge) / 2f)
+                    native.drawText(verticalValue, rightLineX + 13f, (topY + bottomEdge) / 2f + dimensionPaint.textSize * 0.35f, dimensionPaint)
                     native.restore()
                 }
             }
