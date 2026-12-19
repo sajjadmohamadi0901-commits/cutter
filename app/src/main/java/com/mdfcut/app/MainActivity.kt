@@ -2716,7 +2716,7 @@ private fun SheetPreview(
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
 
     val palettes = listOf(
-        listOf(Color(0xFFE9E1EB), Color(0xFFDDE8F0), Color(0xFFE8E8E8), Color(0xFFE2E9E0), Color(0xFFF0E5D8)),
+        listOf(Color(0xFFE9E1EB), Color(0xFFE9E1EB), Color(0xFFE9E1EB), Color(0xFFE9E1EB), Color(0xFFE9E1EB)),
         listOf(Color(0xFFD6EAF5), Color(0xFFCDE8D5), Color(0xFFFFE5BF), Color(0xFFE2D7F2), Color(0xFFF5D5D5)),
         listOf(Color(0xFFE8D7C3), Color(0xFFD7E4D5), Color(0xFFD9DFEA), Color(0xFFF0D8D8), Color(0xFFE5E0D2))
     )
