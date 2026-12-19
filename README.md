@@ -2,11 +2,11 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.13.5
+## Current version — 0.13.6
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
-- The raw-sheet entry grid starts with at least five rows, automatically adds a blank row when a complete stock batch is entered, and uses compact right-to-left columns that fit the phone width without horizontal scrolling.
+- The raw-sheet entry grid starts with two blank rows, automatically adds a blank row when the last stock batch is completed, and uses compact right-to-left columns that fit the phone width without horizontal scrolling.
 - Available stock dimensions and quantity are read from the Inventory table.
 - Each stock row stores its own material, thickness and grain direction; saved inventory metadata and offcut dimensions can be edited later.
 - Exact stock-batch identity is retained during optimization so only the physical sheets actually selected are consumed.
@@ -30,7 +30,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - The interface uses a blue accent and compact option controls; measurement choices are limited to Generic, millimetres and centimetres.
 - Automatic optimization first fits the maximum number of parts, then minimizes stock-sheet count, then unrecoverable waste; remaining offcuts are considered for reuse.
 - Per-sheet results appear before overall statistics. The selected cutting map can be sent directly to the Android system print dialog.
-- Panel dimensions printed inside sheet diagrams always use centimetres with at most one decimal place; unnecessary trailing .0 is omitted. Outer sheet dimensions and exported reports retain their existing formatting.
+- Panel dimensions printed inside sheet diagrams always use centimetres with at most one decimal place; unnecessary trailing zeroes are omitted from displayed measurements (for example, 279.00 becomes 279 and 40.20 becomes 40.2). Dimensions for each panel are shown together on one line (for example, 40×20). Outer sheet dimensions and exported reports retain their existing formatting.
 - Cutting calculations run on a background dispatcher, keeping the interface responsive during longer searches and showing an in-progress indicator.
 - Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
 - Cut orientation preference: none, horizontal/width, or vertical/length.

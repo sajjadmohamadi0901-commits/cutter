@@ -129,7 +129,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var grainOrientation by remember { mutableStateOf(active.grainOrientation) }
     var showMaterialMenu by remember { mutableStateOf(false) }
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
-    var stockRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-100L-it) }) }
+    var stockRows by remember { mutableStateOf(initialStockEntryRows()) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
     var overallStatsExpanded by remember { mutableStateOf(true) }
@@ -368,7 +368,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         val simpleUnit = MeasurementUnits.supportedUnit(p.unitSystem)
         parts = p.parts
-        stockRows = (0 until 5).map { TableRowDraft(-100L-it) }
+        stockRows = initialStockEntryRows()
         partRows = p.parts.map { TableRowDraft(
             it.id,
             MeasurementUnits.fromMillimetres(it.width, simpleUnit, p.decimalPlaces, p.fractionDenominator),
@@ -661,7 +661,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 }
                                 store.saveOffcuts(newStockSheets)
-                                stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                                stockRows = initialStockEntryRows(-System.currentTimeMillis())
                                 offcuts = store.loadOffcuts()
                             }
                             val available = store.loadOffcuts()
@@ -803,7 +803,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     val saved = parts.firstOrNull { it.id == row.id }
                                     listOf(
                                         row.length, row.width, row.quantity,
-                                        saved?.label.orEmpty(),
+                                        panelLabelForOutput(saved?.label.orEmpty()),
                                         saved?.material ?: row.material,
                                         saved?.thicknessMm?.toString() ?: row.thickness,
                                         saved?.grainDirection ?: row.grainDirection,
@@ -915,14 +915,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         .clickable { editingBandingRowIndex = index },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val summary = partRowBandingSummary(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
-                                    if (summary.isNotBlank()) {
-                                        Text(
-                                            if (summary == "MIXED") appText(languageCode, "متفاوت", "Mixed") else summary,
-                                            fontSize = 9.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                    val hasBanding = listOf(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
+                                        .any { it.isNotBlank() }
+                                    if (hasBanding) {
+                                        Text("✓", fontSize = 12.sp, color = Blue, maxLines = 1, softWrap = false)
                                     }
                                 }
                                 Box(dividerModifier)
@@ -1061,7 +1057,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(text = { Text(appText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
                                     store.deleteAllOffcuts()
                                     offcuts = store.loadOffcuts()
-                                    stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
+                                    stockRows = initialStockEntryRows(-System.currentTimeMillis())
                                     result = null
                                     showInventoryMenu = false
                                 })
@@ -1340,25 +1336,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         SettingsToggle(appText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
                             showPanelLabels = enabled
-                            if (enabled) {
-                                val labeledParts = parts.mapIndexed { index, part ->
-                                    if (part.label.isBlank()) part.copy(label = "P${index + 1}") else part
-                                }
-                                parts = labeledParts
-                                partRows = partRows.mapIndexed { index, row ->
-                                    if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "P${index + 1}") else row
-                                }
-                                store.saveOffcuts(offcuts.mapIndexed { index, item ->
-                                    if (item.label.isBlank()) item.copy(label = "S${index + 1}") else item
-                                })
-                                offcuts = store.loadOffcuts()
-                                stockRows = stockRows.mapIndexed { index, row ->
-                                    if (row.label.isBlank() && (row.width.isNotBlank() || row.length.isNotBlank())) row.copy(label = "S${index + 1}") else row
-                                }
-                                save(labeledParts, showPanelLabelsValue = true)
-                            } else {
-                                save(showPanelLabelsValue = false)
-                            }
+                            // Show only labels explicitly entered by the user; never invent P1/P2 codes.
+                            save(showPanelLabelsValue = enabled)
                             invalidateCuttingResult()
                         }
                         SettingsToggle(appText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) {
@@ -1726,7 +1705,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 color = Color(0xFF8A5A00)
                                             )
                                         }
-                                        if (showPanelLabels) Text(part.label.ifBlank { "—" }, Modifier.weight(1f), fontSize = 12.sp)
+                                        if (showPanelLabels && panelLabelForOutput(part.label).isNotBlank()) Text(panelLabelForOutput(part.label), Modifier.weight(1f), fontSize = 12.sp)
                                         if (considerMaterials) Text(part.material, Modifier.weight(1f), fontSize = 12.sp)
                                         Text("× ${part.quantity}", fontSize = 12.sp, color = Red)
                                     }
@@ -2764,37 +2743,28 @@ private fun SheetPreview(
                     drawRect(Color(0xFF455A64), origin, rectSize, style = Stroke(1f))
 
                     if (dimensionsVisible && rectSize.width > 22f && rectSize.height > 22f) {
-                        textPaint.textSize = (maxOf(12f, min(rectSize.width, rectSize.height) * 0.16f) * labelScale).coerceIn(12f, 24f)
+                        textPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f * labelScale).coerceIn(8f, 16f)
                         textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         val widthValue = if (rotated90) part.height else part.width
                         val heightValue = if (rotated90) part.width else part.height
+                        val dimensionLabel = MeasurementUnits.panelDimensionsLabel(widthValue, heightValue)
                         drawContext.canvas.nativeCanvas.drawText(
-                            MeasurementUnits.fromMillimetresForSheetLabel(widthValue, unitSystem, decimalPlaces, fractionDenominator),
-                            origin.x + rectSize.width / 2f,
-                            origin.y + textPaint.textSize * 1.2f,
-                            textPaint
-                        )
-                        val nativeCanvas = drawContext.canvas.nativeCanvas
-                        val cx = origin.x + textPaint.textSize * 1.15f
-                        val cy = origin.y + rectSize.height / 2f
-                        nativeCanvas.save()
-                        nativeCanvas.rotate(-90f, cx, cy)
-                        nativeCanvas.drawText(
-                            MeasurementUnits.fromMillimetresForSheetLabel(heightValue, unitSystem, decimalPlaces, fractionDenominator),
-                            cx,
-                            cy,
-                            textPaint
-                        )
-                        nativeCanvas.restore()
-                    }
-
-                    if (showLabels && rectSize.width > 18f && rectSize.height > 18f) {
-                        textPaint.textSize = (min(18f, min(rectSize.width, rectSize.height) * 0.24f) * labelScale).coerceIn(11f, 22f)
-                        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        drawContext.canvas.nativeCanvas.drawText(
-                            part.part.label.ifBlank { "P" + (index + 1) },
+                            dimensionLabel,
                             origin.x + rectSize.width / 2f,
                             origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f,
+                            textPaint
+                        )
+                    }
+
+                    if (showLabels && panelLabelForOutput(part.part.label).isNotBlank() && rectSize.width > 18f && rectSize.height > 18f) {
+                        textPaint.textSize = (min(12f, min(rectSize.width, rectSize.height) * 0.15f) * labelScale).coerceIn(8f, 12f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        val labelY = if (dimensionsVisible) origin.y + textPaint.textSize * 1.2f
+                            else origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f
+                        drawContext.canvas.nativeCanvas.drawText(
+                            panelLabelForOutput(part.part.label),
+                            origin.x + rectSize.width / 2f,
+                            labelY,
                             textPaint
                         )
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)

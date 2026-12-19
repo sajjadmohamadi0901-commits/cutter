@@ -64,12 +64,14 @@ internal object VectorCutExporter {
         appendLine("</g>")
 
         appendLine("""<g id="labels" fill="#263238" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">""")
-        sheet.placements.forEachIndexed { index, placement ->
-            val label = placement.part.label.ifBlank { placement.part.name.ifBlank { "P${index + 1}" } }
-            val fontSize = minOf(placement.width, placement.height).div(8).coerceIn(12, 80)
-            appendLine(
-                """<text x="${placement.x + placement.width / 2}" y="${placement.y + placement.height / 2}" font-size="$fontSize">${xmlEscape(label)}</text>"""
-            )
+        sheet.placements.forEach { placement ->
+            val label = panelLabelForOutput(placement.part.label)
+            if (label.isNotBlank()) {
+                val fontSize = minOf(placement.width, placement.height).div(8).coerceIn(12, 80)
+                appendLine(
+                    """<text x="${placement.x + placement.width / 2}" y="${placement.y + placement.height / 2}" font-size="$fontSize">${xmlEscape(label)}</text>"""
+                )
+            }
         }
         sheet.cutSteps.forEach { cut ->
             val x = (cut.x1Mm + cut.x2Mm) / 2.0
@@ -147,17 +149,19 @@ internal object VectorCutExporter {
         group(2, "ENTITIES")
         rectangle("SHEET", 0, 0, sheet.sheetWidth, sheet.sheetHeight)
         sheet.offcuts.forEach { rectangle("OFFCUTS", it.x, it.y, it.width, it.height) }
-        sheet.placements.forEachIndexed { index, placement ->
+        sheet.placements.forEach { placement ->
             rectangle("PANELS", placement.x, placement.y, placement.width, placement.height)
-            val label = placement.part.label.ifBlank { "P${index + 1}" }
-            val bottom = sheet.sheetHeight - placement.y - placement.height
-            addText(
-                "LABELS",
-                placement.x + placement.width / 2.0,
-                bottom + placement.height / 2.0,
-                minOf(placement.width, placement.height) / 10.0,
-                label
-            )
+            val label = panelLabelForOutput(placement.part.label)
+            if (label.isNotBlank()) {
+                val bottom = sheet.sheetHeight - placement.y - placement.height
+                addText(
+                    "LABELS",
+                    placement.x + placement.width / 2.0,
+                    bottom + placement.height / 2.0,
+                    minOf(placement.width, placement.height) / 10.0,
+                    label
+                )
+            }
         }
         sheet.cutSteps.forEachIndexed { index, cut ->
             addLine(

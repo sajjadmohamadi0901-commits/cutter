@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.6 — Two-row stock entry and clean output labels
+- Start raw-sheet inventory entry with two blank rows; append another blank row after the last row has dimensions and a positive quantity.
+- Stop generating P1/P2 and S1/S2 placeholder labels when panel-label display is enabled; hide legacy generated P-number codes in result, PDF, Excel, SVG and DXF output while preserving user-entered labels.
+- Remove unnecessary trailing decimal zeroes from displayed measurements, so 279.00 is shown as 279 and 40.20 as 40.2; entering 279 cm still converts internally to 2,790 mm.
+- Present banding as four simple on/off edge choices (top, bottom, left, right); no thickness/type dropdown is shown. A fixed internal default is used for metering.
+- Display the two dimensions of each panel together inside the cutting-sheet diagram, for example `40×20`, matching the compact Cut List Optimizer-style presentation.
+- Increase Android versionCode to 31 and versionName to 0.13.6.
+
 ## 0.13.5 — Stabilize blank-cell UI regression tests
 - Invalidate calculated cutting output after dimension edits in either column order for both parts and inventory.
 - Replace the unsupported Compose `assertDoesNotExist` import with an empty-semantics-query assertion compatible with the pinned Compose UI test dependency.

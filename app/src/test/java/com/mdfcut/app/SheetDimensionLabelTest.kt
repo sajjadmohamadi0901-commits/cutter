@@ -4,8 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SheetDimensionLabelTest {
+    @Test fun panelDimensionsAreCombinedOnOneCompactLine() {
+        assertEquals("279×207", MeasurementUnits.panelDimensionsLabel(2790, 2070))
+        assertEquals("40.2×20.5", MeasurementUnits.panelDimensionsLabel(402, 205))
+    }
+
     @Test fun removesTrailingZeroAndKeepsAtMostOneDecimal() {
         assertEquals("40", MeasurementUnits.fromMillimetresForSheetLabel(400, MeasurementUnits.CM))
+        assertEquals("279", MeasurementUnits.fromMillimetresForSheetLabel(2790, MeasurementUnits.CM))
         assertEquals("40.2", MeasurementUnits.fromMillimetresForSheetLabel(402, MeasurementUnits.CM))
         assertEquals("40.5", MeasurementUnits.fromMillimetresForSheetLabel(405, MeasurementUnits.CM))
         assertEquals("40.3", MeasurementUnits.fromMillimetresForSheetLabel(403, MeasurementUnits.CM))

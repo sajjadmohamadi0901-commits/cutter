@@ -9,7 +9,10 @@ import org.junit.Test
 class MeasurementUnitsTest {
     @Test fun millimetresAndCentimetresConvertCorrectly() {
         assertEquals(1000, MeasurementUnits.toMillimetres("100", MeasurementUnits.CM))
-        assertEquals("100.00", MeasurementUnits.fromMillimetres(1000, MeasurementUnits.CM, 2))
+        assertEquals("100", MeasurementUnits.fromMillimetres(1000, MeasurementUnits.CM, 2))
+        assertEquals(2790, MeasurementUnits.toMillimetres("279", MeasurementUnits.CM))
+        assertEquals("279", MeasurementUnits.fromMillimetres(2790, MeasurementUnits.CM, 2))
+        assertEquals("40.2", MeasurementUnits.fromMillimetres(402, MeasurementUnits.CM, 2))
         assertEquals(1000, MeasurementUnits.toMillimetres("1000", MeasurementUnits.MM))
     }
 

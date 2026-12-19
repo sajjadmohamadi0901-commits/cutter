@@ -1,5 +1,6 @@
 package com.mdfcut.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,16 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
-
-private val edgeBandTypes = listOf(
-    "" to "بدون نوار",
-    "PVC 0.4 mm" to "PVC ۰٫۴ میلی‌متر",
-    "PVC 1 mm" to "PVC ۱ میلی‌متر",
-    "PVC 2 mm" to "PVC ۲ میلی‌متر",
-    "PVC 3 mm" to "PVC ۳ میلی‌متر",
-    "ABS 1 mm" to "ABS ۱ میلی‌متر",
-    "ABS 2 mm" to "ABS ۲ میلی‌متر"
-)
 
 @Composable
 fun PartDetailsDialog(
@@ -129,12 +120,12 @@ fun PartDetailsDialog(
                 if (bandingEnabled) {
                     HorizontalDivider()
                     Text(appText(languageCode, "نوار لبه به تفکیک ضلع", "Edge banding by side"), style = MaterialTheme.typography.titleSmall)
-                    BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top, languageCode) { top = it }
-                    BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left, languageCode) { left = it }
-                    BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom, languageCode) { bottom = it }
-                    BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right, languageCode) { right = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top) { top = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left) { left = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom) { bottom = it }
+                    BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right) { right = it }
                     Text(
-                        appText(languageCode, "برای هر ضلع نوع نوار را انتخاب کن؛ برای ضلع بدون نوار، گزینه «بدون نوار» را بزن.", "Choose a banding type for each edge. Choose No band for edges that remain unbanded."),
+                        appText(languageCode, "فقط ضلع‌هایی را انتخاب کن که باید نوار داشته باشند.", "Select only the edges that need banding."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -169,14 +160,20 @@ fun PartDetailsDialog(
 }
 
 @Composable
-private fun BandingEdgeChoice(label: String, value: String, languageCode: String, onChange: (String) -> Unit) {
-    ChoiceRow(
-        label = label,
-        value = value,
-        options = edgeBandTypes.map { it.first },
-        labels = edgeBandTypes.map { appText(languageCode, it.second, it.first.ifBlank { "No band" }) },
-        onChange = onChange
-    )
+private fun BandingEdgeChoice(label: String, value: String, onChange: (String) -> Unit) {
+    val selected = value.isNotBlank()
+    Row(
+        Modifier.fillMaxWidth().clickable {
+            onChange(bandingSelectionValue(value, !selected))
+        },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 13.sp)
+        Checkbox(
+            checked = selected,
+            onCheckedChange = { onChange(bandingSelectionValue(value, it)) }
+        )
+    }
 }
 
 @Composable
@@ -223,9 +220,6 @@ fun PartBandingDialog(
     var left by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialLeft) }
     var bottom by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialBottom) }
     var right by remember(initialTop, initialLeft, initialBottom, initialRight) { mutableStateOf(initialRight) }
-    val allValues = listOf(top, left, bottom, right)
-    val common = allValues.firstOrNull()?.takeIf { value -> allValues.all { it == value } } ?: "MIXED"
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(appText(languageCode, "بانداژ چهار ضلع قطعه", "Panel edge banding")) },
@@ -234,28 +228,13 @@ fun PartBandingDialog(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                ChoiceRow(
-                    label = appText(languageCode, "اعمال یکسان به چهار ضلع", "Apply to all four edges"),
-                    value = common,
-                    options = listOf("MIXED") + edgeBandTypes.map { it.first },
-                    labels = listOf(appText(languageCode, "متفاوت", "Mixed")) +
-                        edgeBandTypes.map { appText(languageCode, it.second, it.first.ifBlank { "No band" }) }
-                ) { selected ->
-                    if (selected != "MIXED") {
-                        top = selected
-                        left = selected
-                        bottom = selected
-                        right = selected
-                    }
-                }
-                HorizontalDivider()
-                Text(appText(languageCode, "تنظیم جداگانه هر ضلع", "Set each edge separately"), style = MaterialTheme.typography.titleSmall)
-                BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top, languageCode) { top = it }
-                BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left, languageCode) { left = it }
-                BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom, languageCode) { bottom = it }
-                BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right, languageCode) { right = it }
+                Text(appText(languageCode, "انتخاب ضلع‌های دارای نوار", "Select edges to band"), style = MaterialTheme.typography.titleSmall)
+                BandingEdgeChoice(appText(languageCode, "لبه بالا", "Top edge"), top) { top = it }
+                BandingEdgeChoice(appText(languageCode, "لبه چپ", "Left edge"), left) { left = it }
+                BandingEdgeChoice(appText(languageCode, "لبه پایین", "Bottom edge"), bottom) { bottom = it }
+                BandingEdgeChoice(appText(languageCode, "لبه راست", "Right edge"), right) { right = it }
                 Text(
-                    appText(languageCode, "برای هر ضلع می‌توانی نوع و ضخامت نوار را جدا انتخاب کنی یا یک نوع را به هر چهار ضلع اعمال کنی.", "Choose a band type and thickness for each edge, or apply one type to all four edges."),
+                    appText(languageCode, "برای افزودن یا حذف نوار، ضلع موردنظر را فعال یا غیرفعال کن.", "Turn each edge on or off to add or remove banding."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

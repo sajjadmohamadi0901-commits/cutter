@@ -1,5 +1,6 @@
 package com.mdfcut.app
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +30,21 @@ class VectorCutExporterTest {
         assertTrue(svg.contains("id=\"cut-lines\""))
         assertTrue(svg.contains("Door &amp; &lt;A&gt;"))
         assertTrue(svg.contains("Kitchen &amp; bath"))
+    }
+
+    @Test fun svgAndDxfDoNotInventPNumberLabels() {
+        val noLabelSheet = sampleSheet().copy(
+            placements = listOf(
+                Placement(Part(9, "Shelf", 300, 200, 1, label = ""), 0, 0, 300, 200, false),
+                Placement(Part(10, "Door", 300, 200, 1, label = "P1"), 300, 0, 300, 200, false)
+            )
+        )
+        val svg = VectorCutExporter.svgDocument(noLabelSheet)
+        val dxf = VectorCutExporter.dxfDocument(noLabelSheet)
+        assertFalse(svg.contains(">P1</text>"))
+        assertFalse(svg.contains(">P2</text>"))
+        assertFalse(dxf.contains("P1"))
+        assertFalse(dxf.contains("P2"))
     }
 
     @Test fun dxfIsR12AndContainsSeparateLayersForPanelsOffcutsAndCuts() {

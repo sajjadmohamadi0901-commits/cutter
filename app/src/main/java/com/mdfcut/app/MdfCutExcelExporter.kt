@@ -60,7 +60,7 @@ object MdfCutExcelExporter {
 
         val cutListRows = parts.map { part ->
             listOf(
-                part.id, part.name, part.label, part.material, part.thicknessMm,
+                part.id, part.name, panelLabelForOutput(part.label), part.material, part.thicknessMm,
                 part.grainDirection, part.width, part.height, part.quantity,
                 if (part.canRotate) "بله" else "خیر",
                 if (part.enabled) "فعال" else "غیرفعال",
@@ -72,7 +72,7 @@ object MdfCutExcelExporter {
             sheet.placements.map { placement ->
                 val part = placement.part
                 listOf(
-                    sheet.index, part.id, part.name, part.label, sheet.material,
+                    sheet.index, part.id, part.name, panelLabelForOutput(part.label), sheet.material,
                     sheet.thicknessMm, part.grainDirection,
                     part.width, part.height, placement.width, placement.height,
                     placement.x, placement.y, if (placement.rotated) "بله" else "خیر",
@@ -108,7 +108,7 @@ object MdfCutExcelExporter {
 
         val unplacedRows = result.unplaced.map { part ->
             listOf(
-                part.id, part.name, part.label, part.material, part.thicknessMm,
+                part.id, part.name, panelLabelForOutput(part.label), part.material, part.thicknessMm,
                 part.grainDirection, part.width, part.height, part.quantity,
                 part.edgeTop, part.edgeRight, part.edgeBottom, part.edgeLeft
             )

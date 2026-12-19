@@ -61,6 +61,10 @@ object MeasurementUnits {
         return centimetres.removeSuffix(".0")
     }
 
+    /** One-line CutList-style dimensions for each panel inside the cutting-sheet diagram. */
+    fun panelDimensionsLabel(widthMm: Int, heightMm: Int): String =
+        fromMillimetresForSheetLabel(widthMm, CM) + "×" + fromMillimetresForSheetLabel(heightMm, CM)
+
     fun formatAreaFromSquareMillimetres(areaMm2: Long, unit: String, decimalPlaces: Int = 2): String {
         val places = decimalPlaces.coerceIn(0, 10)
         return when (unit) {
@@ -86,8 +90,12 @@ object MeasurementUnits {
         return if (mm.isFinite() && mm >= 0.0 && mm < 100.0) mm.roundToInt() else null
     }
 
-    private fun decimal(value: Double, places: Int): String =
-        String.format(Locale.US, "%." + places + "f", value)
+    private fun decimal(value: Double, places: Int): String {
+        val formatted = String.format(Locale.US, "%." + places + "f", value)
+        if (!formatted.contains('.')) return formatted
+        val trimmed = formatted.trimEnd('0').trimEnd('.')
+        return if (trimmed == "-0") "0" else trimmed
+    }
 
     private fun normalizeDenominator(value: Int): Int =
         if (value in listOf(2, 4, 8, 16, 32, 64)) value else 16

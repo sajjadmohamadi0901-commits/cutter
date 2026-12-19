@@ -55,6 +55,18 @@ internal fun nextPartGrainDirection(current: String): String = when (current) {
     else -> "NONE"
 }
 
+internal const val DEFAULT_EDGE_BANDING_TYPE = "PVC 1 mm"
+
+/** Toggle one edge without exposing band-thickness choices in the UI. */
+internal fun bandingSelectionValue(currentValue: String, selected: Boolean): String =
+    if (selected) currentValue.ifBlank { DEFAULT_EDGE_BANDING_TYPE } else ""
+
+internal fun panelLabelForOutput(label: String): String {
+    val trimmed = label.trim()
+    return if (Regex("P\\s*\\d+", RegexOption.IGNORE_CASE).matches(trimmed)) "" else label
+}
+
+/** Cycles inventory grain state through unknown, horizontal and vertical. */
 internal fun nextStockGrainDirection(current: String): String = when (current) {
     "UNKNOWN", "NONE" -> "HORIZONTAL"
     "HORIZONTAL" -> "VERTICAL"
@@ -90,6 +102,13 @@ internal fun updatePartTableRow(
 }
 
 
+/** The stock inventory keeps two editable rows ready for entry. */
+internal const val MINIMUM_STOCK_ENTRY_ROWS = 2
+
+/** Creates the compact initial stock-entry grid. */
+internal fun initialStockEntryRows(idSeed: Long = -100L): List<TableRowDraft> =
+    (0 until MINIMUM_STOCK_ENTRY_ROWS).map { TableRowDraft(idSeed - it) }
+
 /** A stock row is complete when dimensions and a positive sheet quantity are entered. */
 internal fun TableRowDraft.hasRequiredStockInput(): Boolean =
     length.isNotBlank() && width.isNotBlank() && (quantity.toIntOrNull() ?: 0) > 0
@@ -102,7 +121,7 @@ internal fun updateStockTableRow(
     rows: List<TableRowDraft>,
     index: Int,
     updatedRow: TableRowDraft,
-    minimumRows: Int = 5
+    minimumRows: Int = MINIMUM_STOCK_ENTRY_ROWS
 ): List<TableRowDraft> {
     require(index in rows.indices) { "Stock row index is out of bounds." }
     val updated = rows.toMutableList().also { it[index] = updatedRow }

@@ -7,6 +7,21 @@ import org.junit.Test
 
 class PartTableBehaviorTest {
     @Test
+    fun bandingSelectionOnlyTogglesAnEdgeAndUsesTheDefaultBand() {
+        assertEquals(DEFAULT_EDGE_BANDING_TYPE, bandingSelectionValue("", true))
+        assertEquals("ABS 2 mm", bandingSelectionValue("ABS 2 mm", true))
+        assertEquals("", bandingSelectionValue("PVC 3 mm", false))
+    }
+
+    @Test
+    fun generatedPanelCodesAreHiddenButUserLabelsAreKept() {
+        assertEquals("", panelLabelForOutput("P1"))
+        assertEquals("", panelLabelForOutput("p 12"))
+        assertEquals("Door-A", panelLabelForOutput("Door-A"))
+        assertEquals("", panelLabelForOutput(""))
+    }
+
+    @Test
     fun newRowsLeaveQuantityMaterialAndThicknessBlankUntilEntered() {
         val row = TableRowDraft(id = -1)
         assertEquals("", row.quantity)
@@ -173,26 +188,28 @@ class PartTableBehaviorTest {
 
 
     @Test
-    fun stockTableStartsWithFiveRowsAndGrowsAfterACompleteBatch() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
-        val completed = initial.last().copy(length = "280", width = "207", quantity = "3")
+    fun stockTableStartsWithTwoRowsAndGrowsAfterTheLastRowIsComplete() {
+        val initial = initialStockEntryRows()
+        assertEquals(2, initial.size)
+        assertTrue(initial.all { it.length.isBlank() && it.width.isBlank() && it.quantity.isBlank() })
+        val completed = initial.last().copy(length = "279", width = "207", quantity = "3")
 
-        val updated = updateStockTableRow(initial, 4, completed)
+        val updated = updateStockTableRow(initial, initial.lastIndex, completed)
 
-        assertEquals(6, updated.size)
-        assertEquals(completed, updated[4])
-        assertEquals("", updated[5].material)
-        assertEquals("", updated[5].thickness)
-        assertTrue(updated[5].length.isBlank())
-        assertTrue(updated[5].width.isBlank())
-        assertTrue(updated[5].quantity.isBlank())
+        assertEquals(3, updated.size)
+        assertEquals(completed, updated[1])
+        assertEquals("", updated[2].material)
+        assertEquals("", updated[2].thickness)
+        assertTrue(updated[2].length.isBlank())
+        assertTrue(updated[2].width.isBlank())
+        assertTrue(updated[2].quantity.isBlank())
     }
 
     @Test
     fun nextStockRowKeepsGrainAndEnabledStateButNotVisibleTextDefaults() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
+        val initial = initialStockEntryRows()
         val completed = initial.last().copy(
-            length = "280",
+            length = "279",
             width = "207",
             quantity = "3",
             material = "HDF",
@@ -201,34 +218,34 @@ class PartTableBehaviorTest {
             enabled = false
         )
 
-        val updated = updateStockTableRow(initial, 4, completed)
+        val updated = updateStockTableRow(initial, initial.lastIndex, completed)
 
-        assertEquals("", updated[5].material)
-        assertEquals("", updated[5].thickness)
-        assertEquals("VERTICAL", updated[5].grainDirection)
-        assertFalse(updated[5].enabled)
-        assertTrue(updated[5].length.isBlank())
-        assertTrue(updated[5].width.isBlank())
-        assertTrue(updated[5].quantity.isBlank())
+        assertEquals("", updated[2].material)
+        assertEquals("", updated[2].thickness)
+        assertEquals("VERTICAL", updated[2].grainDirection)
+        assertFalse(updated[2].enabled)
+        assertTrue(updated[2].length.isBlank())
+        assertTrue(updated[2].width.isBlank())
+        assertTrue(updated[2].quantity.isBlank())
         assertEquals(updated.size, updated.map { it.id }.toSet().size)
     }
 
     @Test
     fun stockTableDoesNotGrowUntilDimensionsAndQuantityAreEntered() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
-        val partial = initial.last().copy(length = "280", width = "207")
+        val initial = initialStockEntryRows()
+        val partial = initial.last().copy(length = "279", width = "207")
 
-        assertEquals(5, updateStockTableRow(initial, 4, partial).size)
+        assertEquals(2, updateStockTableRow(initial, initial.lastIndex, partial).size)
     }
 
     @Test
-    fun stockTableKeepsFiveRowsWhenAnEarlierBatchIsCompleted() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
-        val completed = initial.first().copy(length = "280", width = "207", quantity = "2")
+    fun stockTableKeepsTwoRowsWhenTheFirstBatchIsCompleted() {
+        val initial = initialStockEntryRows()
+        val completed = initial.first().copy(length = "279", width = "207", quantity = "2")
 
         val updated = updateStockTableRow(initial, 0, completed)
 
-        assertEquals(5, updated.size)
+        assertEquals(2, updated.size)
         assertEquals(completed, updated.first())
     }
 

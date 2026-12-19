@@ -312,8 +312,10 @@ object MdfCutPdfExporter {
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
             if (rect.width() > 35f && rect.height() > 22f) {
-                val label = placement.part.label.ifBlank { placement.part.name }
-                paragraph(canvas, label, rect.left + 2f, rect.centerY() - 10f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                val label = panelLabelForOutput(placement.part.label)
+                if (label.isNotBlank()) {
+                    paragraph(canvas, label, rect.left + 2f, rect.centerY() - 10f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                }
                 if (rect.width() > 58f && rect.height() > 34f) {
                     val dimensions = "${MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)} × ${MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)}"
                     paragraph(canvas, dimensions, rect.left + 2f, rect.centerY() + 3f, rect.width() - 4f, 7f, true, Color.DKGRAY)
@@ -337,7 +339,7 @@ object MdfCutPdfExporter {
         canvas.drawRoundRect(rect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         canvas.drawRoundRect(rect, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1.2f })
         var cy = y + 12f
-        cy += paragraph(canvas, part.label.ifBlank { part.name.ifBlank { "قطعه $serial" } }, x + 10f, cy, width - 20f, 17f, true) + 6f
+        cy += paragraph(canvas, panelLabelForOutput(part.label).ifBlank { part.name.ifBlank { "قطعه $serial" } }, x + 10f, cy, width - 20f, 17f, true) + 6f
         cy += paragraph(canvas, "طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)}", x + 10f, cy, width - 20f, 15f, true) + 5f
         cy += paragraph(canvas, "تعداد: 1    جنس: ${part.material}    ضخامت: ${part.thicknessMm} mm", x + 10f, cy, width - 20f, 11f) + 4f
         cy += paragraph(canvas, "جهت رگه: ${part.grainDirection}", x + 10f, cy, width - 20f, 10f) + 4f
@@ -349,7 +351,7 @@ object MdfCutPdfExporter {
     }
 
     private fun partLine(part: Part, unit: String, decimals: Int, denominator: Int): String =
-        "${part.label.ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · ضخامت ${part.thicknessMm} mm · تعداد ${part.quantity} · ${part.material}"
+        "${panelLabelForOutput(part.label).ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · ضخامت ${part.thicknessMm} mm · تعداد ${part.quantity} · ${part.material}"
 
     private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =
         MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
