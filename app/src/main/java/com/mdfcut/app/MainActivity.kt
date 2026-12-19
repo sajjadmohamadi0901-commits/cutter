@@ -914,8 +914,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(appText(languageCode, "نوار", "Banding"), Modifier.weight(.85f).padding(horizontal = 2.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             Box(dividerModifier)
-                            Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.72f).padding(horizontal = 2.dp),
-                                fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            if (showPanelLabels) {
+                                Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.72f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            }
                             if (considerMaterials) {
                                 Box(dividerModifier)
                                 Text(appText(languageCode, "جنس", "Material"), Modifier.weight(materialWeight).padding(horizontal = 2.dp),
@@ -983,14 +985,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         Text("✓", fontSize = 12.sp, color = Blue, maxLines = 1, softWrap = false)
                                     }
                                 }
-                                Box(dividerModifier)
-                                TextCell(
-                                    row.label,
-                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) }
-                                        invalidateCuttingResult() },
-                                    Modifier.weight(.72f),
-                                    fontSizeSp = 10
-                                )
+                                if (showPanelLabels) {
+                                    Box(dividerModifier)
+                                    TextCell(
+                                        row.label,
+                                        { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) }
+                                            invalidateCuttingResult() },
+                                        Modifier.weight(.72f),
+                                        fontSizeSp = 10
+                                    )
+                                }
                                 if (considerMaterials) {
                                     Box(dividerModifier)
                                     TextCell(
