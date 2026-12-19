@@ -2752,7 +2752,15 @@ private fun SheetPreview(
                     Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
                 SheetToolbarDivider()
-                IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.35f) }, enabled = zoom > 0.35f, modifier = Modifier.size(34.dp)) {
+                IconButton(
+                    onClick = {
+                        val nextZoom = (zoom - 0.2f).coerceAtLeast(0.35f)
+                        zoom = nextZoom
+                        if (nextZoom <= 1f) { panX = 0f; panY = 0f }
+                    },
+                    enabled = zoom > 0.35f,
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.35f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
                 SheetToolbarDivider()
@@ -2907,7 +2915,7 @@ private fun SheetPreview(
                     if (showLabels && panelLabelForOutput(part.part.label).isNotBlank() && rectSize.width > 18f && rectSize.height > 18f) {
                         textPaint.textSize = (min(12f, min(rectSize.width, rectSize.height) * 0.15f) * labelScale).coerceIn(8f, 12f)
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        val labelY = if (dimensionsVisible) origin.y + textPaint.textSize * 1.2f
+                        val labelY = if (dimensionsVisible) origin.y + rectSize.height - textPaint.textSize * 0.45f
                             else origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f
                         drawContext.canvas.nativeCanvas.drawText(
                             panelLabelForOutput(part.part.label),
