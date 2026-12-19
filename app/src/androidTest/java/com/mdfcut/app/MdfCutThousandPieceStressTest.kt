@@ -27,8 +27,8 @@ class MdfCutThousandPieceStressTest {
         // Forty different decimal-sized panel rows × quantity 25 = 1,000 physical pieces.
         // Width/height are canonical millimetres, representing one-decimal centimetre input.
         val parts = (0 until 40).map { index ->
-            val widthMm = 301 + (index * 37 % 180)   // 30.1–47.9 cm
-            val heightMm = 221 + (index * 53 % 150) // 22.1–37.0 cm
+            val widthMm = 301 + (index * 37 % 18) * 10 // 30.1–47.1 cm
+            val heightMm = 221 + (index * 53 % 15) * 10 // 22.1–36.1 cm
             Part(
                 id = 200_000L + index,
                 name = "قطعه ${index + 1}",
