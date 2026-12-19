@@ -6,6 +6,10 @@ internal data class PartTableDimensions(val widthMm: Int, val heightMm: Int)
 internal fun partTableDimensions(lengthMm: Int, widthMm: Int): PartTableDimensions =
     PartTableDimensions(widthMm = lengthMm, heightMm = widthMm)
 
+/** Preserve each panel's rotation choice; an active grain constraint always locks 90-degree rotation. */
+internal fun preparePartForOptimization(part: Part, considerGrainDirection: Boolean): Part =
+    part.copy(canRotate = part.canRotate && !(considerGrainDirection && part.grainDirection != "NONE"))
+
 /**
  * Returns a common banding value when all four edges share one selection.
  * A null result means the panel has different edge-specific values.
