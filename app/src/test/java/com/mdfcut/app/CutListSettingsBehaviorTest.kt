@@ -166,6 +166,31 @@ class CutListSettingsBehaviorTest {
         assertTrue(result.unplaced.isEmpty())
     }
 
+    @Test fun fitAllPartsPriorityPrefersMoreDistinctPanelRowsWhenPlacedCountsTie() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 100, heightMm = 100, material = "MDF"),
+            StoredOffcut(widthMm = 150, heightMm = 100, material = "MDF")
+        )
+        val parts = listOf(
+            Part(101, "Repeated", 50, 100, 2, false),
+            Part(102, "Panel B", 75, 100, 1, false),
+            Part(103, "Panel C", 75, 100, 1, false)
+        )
+
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = parts,
+            kerfMm = 0,
+            onlyOneSheet = true,
+            optimizationPriority = 3
+        )
+
+        assertEquals(2, result.sheets.single().placements.size)
+        assertEquals(150, result.sheets.single().sheetWidth)
+        assertEquals(2, result.sheets.single().placements.map { it.part.id }.distinct().size)
+        assertEquals(2, result.unplaced.sumOf { it.quantity })
+    }
+
     @Test fun thicknessFilterUsesOnlyStockWithMatchingPanelThickness() {
         val inventory = listOf(
             StoredOffcut(widthMm = 500, heightMm = 500, material = "MDF", thicknessMm = 16),
