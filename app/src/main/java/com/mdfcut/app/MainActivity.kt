@@ -913,8 +913,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Box(dividerModifier)
                             Text(appText(languageCode, "نوار", "Banding"), Modifier.weight(.85f).padding(horizontal = 2.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                            Box(dividerModifier)
                             if (showPanelLabels) {
+                                Box(dividerModifier)
                                 Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.72f).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             }
