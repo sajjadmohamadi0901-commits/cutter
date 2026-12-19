@@ -632,10 +632,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 enabled = row.enabled,
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
-                                grainDirection = row.grainDirection,
-                                canRotate = row.grainDirection == "NONE"
+                                grainDirection = row.grainDirection
                             ) ?: Part(
-                                id, "قطعه ${index + 1}", dimensions.widthMm, dimensions.heightMm, q, row.grainDirection == "NONE",
+                                id, "قطعه ${index + 1}", dimensions.widthMm, dimensions.heightMm, q, true,
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
                                 grainDirection = row.grainDirection,
@@ -724,9 +723,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 result = null
                             } else {
                                 val engineParts = parts.filter { it.enabled }.map { part ->
-                                    val hasGrainConstraint = considerGrainDirection && part.grainDirection != "NONE"
-                                    // Edge-band sides rotate with the physical panel; only grain direction forbids rotation.
-                                    part.copy(canRotate = !hasGrainConstraint)
+                                    preparePartForOptimization(part, considerGrainDirection)
                                 }
                                 if (engineParts.isEmpty()) {
                                     error = "همه قطعات غیرفعال هستند؛ حداقل یک ردیف را فعال کنید."
