@@ -897,13 +897,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"),
+                                (if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length")) + " (" + unitShortLabel(unitSystem) + ")",
                                 Modifier.weight(1f).padding(horizontal = 3.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false
                             )
                             Box(dividerModifier)
                             Text(
-                                if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"),
+                                (if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width")) + " (" + unitShortLabel(unitSystem) + ")",
                                 Modifier.weight(1f).padding(horizontal = 3.dp),
                                 fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1, softWrap = false
                             )
@@ -2402,6 +2402,12 @@ private fun TextCell(
     }
 }
 
+
+private fun unitShortLabel(unit: String): String = when (unit) {
+    MeasurementUnits.CM -> "cm"
+    MeasurementUnits.GENERIC, MeasurementUnits.MM -> "mm"
+    else -> "mm"
+}
 
 private fun unitLabel(unit: String, languageCode: String = "fa"): String = when (unit) {
     MeasurementUnits.GENERIC -> appText(languageCode, "عمومی", "Generic")
