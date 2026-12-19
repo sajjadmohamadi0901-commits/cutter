@@ -62,7 +62,7 @@ class EdgeTrimSettingsTest {
             toUnit = MeasurementUnits.CM,
             fromFractionDenominator = 16,
             toFractionDenominator = 16,
-            decimalPlaces = 1
+            decimalPlaces = 0
         )
 
         assertEquals("1.0", converted.top)
