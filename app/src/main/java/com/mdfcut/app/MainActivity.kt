@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -938,7 +940,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             )
                         }
 
-                        partRows.forEachIndexed { index, row ->
+                        val partRowsViewportHeight = (minOf(partRows.size, 8).coerceAtLeast(1) * 32).dp
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().height(partRowsViewportHeight)
+                                .testTag("parts-rows-list")
+                        ) {
+                            itemsIndexed(partRows, key = { _, row -> row.id }) { index, row ->
                             var rowMenuExpanded by remember(row.id) { mutableStateOf(false) }
                             Row(
                                 Modifier.fillMaxWidth().height(32.dp).background(
@@ -1106,7 +1113,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 }
                             }
-                            HorizontalDivider(color = LineGray)
+                                HorizontalDivider(color = LineGray)
+                            }
                         }
                     }
                             }
