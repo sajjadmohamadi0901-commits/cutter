@@ -2560,6 +2560,56 @@ internal fun optimizeFromInventory(
     val chosenSheets = mutableListOf<SheetResult>()
     val priority = optimizationPriority.coerceIn(0, 3)
 
+    // A single homogeneous stock batch does not need per-sheet candidate selection.
+    // Packing all available sheets in one engine pass avoids re-running the complete
+    // large-panel search for every physical sheet.
+    if (batches.size == 1) {
+        val batch = batches.single()
+        fun isCompatible(part: Part): Boolean {
+            val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
+            val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
+                batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
+            val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
+            return materialMatches && grainMatches && thicknessMatches
+        }
+
+        val eligibleParts = remaining.filter(::isCompatible).map { part ->
+            if (considerGrainDirection && part.grainDirection != "NONE") part.copy(canRotate = false)
+            else part
+        }
+        val incompatibleParts = remaining.filterNot(::isCompatible)
+        if (eligibleParts.isEmpty()) {
+            return CuttingResult(emptyList(), incompatibleParts, kerfMm)
+        }
+
+        val packed = runCatching {
+            CuttingEngine.optimize(
+                batch.height,
+                batch.width,
+                kerfMm,
+                eligibleParts,
+                cuttingOptions.copy(optimizationPriority = priority),
+                maxSheets = if (onlyOneSheet) 1 else batch.quantity
+            )
+        }.getOrNull() ?: return CuttingResult(emptyList(), remaining, kerfMm)
+
+        val attributedSheets = packed.sheets.mapIndexed { index, sheet ->
+            sheet.copy(
+                index = index + 1,
+                material = batch.material,
+                grainDirection = batch.grain,
+                thicknessMm = batch.thickness,
+                sourceStockId = batch.stockIds.getOrNull(index)
+            )
+        }
+        val combinedUnplaced = (packed.unplaced + incompatibleParts)
+            .groupBy { it.id }
+            .map { (_, samePart) ->
+                samePart.first().copy(quantity = samePart.sumOf { it.quantity })
+            }
+        return packed.copy(sheets = attributedSheets, unplaced = combinedUnplaced)
+    }
+
     while (remaining.isNotEmpty()) {
         val candidates = batches.mapIndexedNotNull { index, batch ->
             if (batch.quantity <= 0) return@mapIndexedNotNull null
