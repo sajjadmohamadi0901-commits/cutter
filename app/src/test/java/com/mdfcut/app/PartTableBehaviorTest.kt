@@ -181,6 +181,31 @@ class PartTableBehaviorTest {
     }
 
     @Test
+    fun nextStockRowInheritsMaterialThicknessGrainAndEnabledState() {
+        val initial = (0 until 5).map { TableRowDraft(-100L - it, material = "MDF") }
+        val completed = initial.last().copy(
+            length = "280",
+            width = "207",
+            quantity = "3",
+            material = "HDF",
+            thickness = "18",
+            grainDirection = "VERTICAL",
+            enabled = false
+        )
+
+        val updated = updateStockTableRow(initial, 4, completed)
+
+        assertEquals("HDF", updated[5].material)
+        assertEquals("18", updated[5].thickness)
+        assertEquals("VERTICAL", updated[5].grainDirection)
+        assertFalse(updated[5].enabled)
+        assertTrue(updated[5].length.isBlank())
+        assertTrue(updated[5].width.isBlank())
+        assertTrue(updated[5].quantity.isBlank())
+        assertEquals(updated.size, updated.map { it.id }.toSet().size)
+    }
+
+    @Test
     fun stockTableDoesNotGrowUntilDimensionsAndQuantityAreEntered() {
         val initial = (0 until 5).map { TableRowDraft(-100L - it) }
         val partial = initial.last().copy(length = "280", width = "207")
