@@ -102,7 +102,13 @@ internal fun updateStockTableRow(
     val updated = rows.toMutableList().also { it[index] = updatedRow }
     while (updated.lastOrNull()?.hasRequiredStockInput() == true) {
         val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
-        updated += TableRowDraft(nextId, material = updatedRow.material)
+        updated += TableRowDraft(
+            nextId,
+            material = updatedRow.material,
+            thickness = updatedRow.thickness,
+            grainDirection = updatedRow.grainDirection,
+            enabled = updatedRow.enabled
+        )
     }
     while (updated.size < minimumRows.coerceAtLeast(1)) {
         val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
