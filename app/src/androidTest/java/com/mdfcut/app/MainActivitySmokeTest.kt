@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +50,7 @@ class MainActivitySmokeTest {
         composeRule.waitForIdle()
         val editorsBefore = composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
 
-        composeRule.onNodeWithContentDescription("منوی موجودی").performClick()
+        composeRule.onNodeWithContentDescription("منوی موجودی").performScrollTo().performClick()
         composeRule.onNodeWithText("افزودن ردیف موجودی").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
