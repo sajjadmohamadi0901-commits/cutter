@@ -231,7 +231,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             val dimensions = partTableDimensions(length, width)
                             Part(
                                 id = System.currentTimeMillis() + index,
-                                name = cell(values, "label", "name", "کد", "برچسب").ifBlank { "قطعه \${index + 1}" },
+                                name = cell(values, "label", "name", "کد", "برچسب").ifBlank { "قطعه ${index + 1}" },
                                 width = dimensions.widthMm,
                                 height = dimensions.heightMm,
                                 quantity = quantity,
@@ -1059,7 +1059,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 DropdownMenuItem(text = { Text(appText(languageCode, "حذف همه موجودی", "Delete all stock"), color = Red) }, onClick = {
                                     store.deleteAllOffcuts()
                                     offcuts = store.loadOffcuts()
-                                    stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
+                                    stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
                                     result = null
                                     showInventoryMenu = false
                                 })
@@ -1322,9 +1322,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 }
                                 HorizontalDivider(color = LineGray)
                             }
-                            Text(
-                                fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
                         }
                     }
                 }

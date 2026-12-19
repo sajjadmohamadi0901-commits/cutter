@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.4 — Finish inventory grid cleanup
+- Remove the remaining empty helper-text container under the stock table that prevented Kotlin compilation.
+- Make the delete-all-inventory action reset every new stock row without filling the material cell.
+- Correct the fallback part name for CSV rows with no label.
+- Increase Android versionCode to 29 and versionName to 0.13.4.
+
 ## 0.13.3 — Clean input cells and synchronize cutting results
 - Keep empty material and thickness cells blank; apply defaults only internally when saving new stock or parts.
 - Leave empty banding and inventory-label cells visually blank, and remove redundant helper/metadata rows from entry tables.
