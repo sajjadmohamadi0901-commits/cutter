@@ -2843,7 +2843,7 @@ private fun SheetPreview(
                     verticalMm: Int,
                     muted: Boolean
                 ) {
-                    if (rectSize.width < 15f || rectSize.height < 15f) return
+                    if (rectSize.width < 8f || rectSize.height < 8f) return
                     val horizontalText = MeasurementUnits.fromMillimetresForSheetLabel(horizontalMm, unitSystem, decimalPlaces, fractionDenominator)
                     val verticalText = MeasurementUnits.fromMillimetresForSheetLabel(verticalMm, unitSystem, decimalPlaces, fractionDenominator)
                     val font = previewPanelDimensionFontSize(rectSize.width, rectSize.height, labelScale)
@@ -2855,7 +2855,7 @@ private fun SheetPreview(
                         android.graphics.Color.rgb(48, 55, 60)
                     }
 
-                    if (rectSize.width > font * 2.5f && textPaint.measureText(horizontalText) <= rectSize.width - 4f) {
+                    if (rectSize.width > font * 1.35f && textPaint.measureText(horizontalText) <= rectSize.width - 2f) {
                         native.drawText(
                             horizontalText,
                             origin.x + rectSize.width / 2f,
@@ -2863,8 +2863,8 @@ private fun SheetPreview(
                             textPaint
                         )
                     }
-                    if (rectSize.height > font * 2.5f && rectSize.width > font * 1.6f &&
-                        textPaint.measureText(verticalText) <= rectSize.height - 4f) {
+                    if (rectSize.height > font * 1.35f && rectSize.width > font * 1.35f &&
+                        textPaint.measureText(verticalText) <= rectSize.height - 2f) {
                         val pivotX = origin.x + rectSize.width - font * 0.55f
                         val pivotY = origin.y + rectSize.height / 2f
                         native.save()
