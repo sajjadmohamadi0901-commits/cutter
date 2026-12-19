@@ -72,9 +72,15 @@ object MeasurementUnits {
         return centimetres.removeSuffix(".0")
     }
 
-    /** One-line CutList-style dimensions for each panel inside the cutting-sheet diagram. */
-    fun panelDimensionsLabel(widthMm: Int, heightMm: Int): String =
-        fromMillimetresForSheetLabel(widthMm, CM) + "×" + fromMillimetresForSheetLabel(heightMm, CM)
+    /** Separate CutList-style width and height labels for panel diagrams, in centimetres. */
+    fun panelDimensionLabels(widthMm: Int, heightMm: Int): Pair<String, String> =
+        fromMillimetresForSheetLabel(widthMm, CM) to fromMillimetresForSheetLabel(heightMm, CM)
+
+    /** Legacy combined form retained for compatibility with older exports. */
+    fun panelDimensionsLabel(widthMm: Int, heightMm: Int): String {
+        val (width, height) = panelDimensionLabels(widthMm, heightMm)
+        return "$width×$height"
+    }
 
     fun formatAreaFromSquareMillimetres(areaMm2: Long, unit: String, decimalPlaces: Int = 2): String {
         val places = decimalPlaces.coerceIn(0, 10)
