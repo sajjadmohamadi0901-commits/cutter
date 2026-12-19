@@ -23,7 +23,7 @@ class MainActivitySmokeTest {
     fun launchShowsPrimaryCuttingSections() {
         composeRule.onNodeWithText("MDFCut").assertIsDisplayed()
         composeRule.onNodeWithText("صفحه‌ها", substring = true).assertExists()
-        composeRule.onNodeWithText("موجودی", substring = true).assertExists()
+        assertTrue(composeRule.onAllNodesWithText("موجودی", substring = true).fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithText("گزینه‌ها", substring = true).assertExists()
     }
 
