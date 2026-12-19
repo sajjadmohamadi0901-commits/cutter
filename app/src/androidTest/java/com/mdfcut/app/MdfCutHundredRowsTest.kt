@@ -65,7 +65,7 @@ class MdfCutHundredRowsTest {
         replaceCell("stock-quantity-0", "30")
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithContentDescription("محاسبه").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("محاسبه").performClick()
 
         composeRule.waitUntil(180_000) {
             composeRule.onAllNodesWithText("نتیجه برش", substring = true)
