@@ -179,6 +179,9 @@ private val arabicStrings = mapOf(
     "Right edge" to "الحافة اليمنى",
     "Choose a banding type for each edge. Choose No band for edges that remain unbanded." to "اختر نوع الشريط لكل حافة. اختر دون شريط للحواف التي لا تحتاج إلى تلبيس.",
     "Enter a thickness from 1 to 100 mm." to "أدخل سُمكاً بين 1 و100 مم.",
+    "Sheet edge trim" to "تشذيب حواف اللوح",
+    "Margin removed from each edge of every stock sheet. Set a sound edge to zero." to "الهامش الذي يُزال من كل حافة من حواف كل لوح مخزون. اجعل قيمة الحافة السليمة صفراً.",
+    "Enter a valid zero-or-greater value for all four edges." to "أدخل قيمة صحيحة لا تقل عن الصفر لكل الحواف الأربع.",
     "Stock sheet details" to "تفاصيل لوح المخزون",
     "Unknown / no record" to "غير معروف / لا يوجد سجل",
     "These details are saved with this stock row and are used by material, thickness and grain filters." to "تُحفظ هذه التفاصيل مع صف المخزون وتُستخدم في فلاتر المادة والسُمك واتجاه العروق."
@@ -362,6 +365,9 @@ private val turkishStrings = mapOf(
     "Right edge" to "Sağ kenar",
     "Choose a banding type for each edge. Choose No band for edges that remain unbanded." to "Her kenar için bant türünü seçin. Bantlanmayacak kenarlar için Bant yok seçeneğini kullanın.",
     "Enter a thickness from 1 to 100 mm." to "1 ile 100 mm arasında bir kalınlık girin.",
+    "Sheet edge trim" to "Levha kenar düzeltmesi",
+    "Margin removed from each edge of every stock sheet. Set a sound edge to zero." to "Her stok levhanın kenarlarından çıkarılacak pay. Sağlam kenar için sıfır girin.",
+    "Enter a valid zero-or-greater value for all four edges." to "Dört kenarın tamamı için sıfır veya daha büyük geçerli bir değer girin.",
     "Stock sheet details" to "Stok levha ayrıntıları",
     "Unknown / no record" to "Bilinmiyor / kayıt yok",
     "These details are saved with this stock row and are used by material, thickness and grain filters." to "Bu ayrıntılar stok satırıyla kaydedilir ve malzeme, kalınlık ve damar filtrelerinde kullanılır."
