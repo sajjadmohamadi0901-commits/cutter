@@ -76,7 +76,7 @@ internal fun previewPanelDimensionFontSize(
     rectHeightPx: Float,
     labelScale: Float
 ): Float = (min(rectWidthPx, rectHeightPx) * 0.13f * labelScale.coerceIn(0.75f, 1.75f))
-    .coerceIn(6f, 38f)
+    .coerceIn(4.5f, 38f)
 
 /** Muted remnant labels remain visible without competing with the cut parts. */
 internal const val OFFCUT_LABEL_ALPHA = 142
