@@ -29,7 +29,7 @@ class CutListSettingsBehaviorTest {
         // Stored rows keep displayed Width in widthMm and Length in heightMm; engine X follows Length.
         val inventory = listOf(
             StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF"),
-            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF")
+            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF")
         )
         val result = optimizeFromInventory(
             inventory,
