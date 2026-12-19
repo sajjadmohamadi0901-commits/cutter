@@ -458,7 +458,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             widthFirst = widthFirstValue,
             decimalPlaces = decimalPlacesValue.coerceIn(0, 10),
             fractionDenominator = fractionDenominatorValue,
-            optimizationPriority = optimizationPriorityValue.coerceIn(0, 2),
+            optimizationPriority = optimizationPriorityValue.coerceIn(0, 3),
             minimizeRotations = minimizeRotationsValue,
             cutOrientationPreference = cutOrientationPreferenceValue.coerceIn(0, 2),
             minimumTrimDimensionMm = minimumTrimValueMm.coerceAtLeast(0),
@@ -2460,7 +2460,7 @@ internal fun optimizeFromInventory(
 
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
-    val priority = optimizationPriority.coerceIn(0, 2)
+    val priority = optimizationPriority.coerceIn(0, 3)
 
     while (remaining.isNotEmpty()) {
         val candidates = batches.mapIndexedNotNull { index, batch ->
@@ -2506,6 +2506,15 @@ internal fun optimizeFromInventory(
             2 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.sheetArea }
+                    .thenBy { it.sheet.wasteArea }
+                    .thenBy { it.sheet.cutSteps.size }
+            )
+            3 -> candidates.minWithOrNull(
+                compareByDescending<Candidate> { it.placedCount }
+                    .thenByDescending { candidate ->
+                        candidate.sheet.placements.map { it.part.id }.distinct().size
+                    }
+                    .thenByDescending { it.sheet.usedArea }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
             )
