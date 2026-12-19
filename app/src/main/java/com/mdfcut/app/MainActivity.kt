@@ -1031,7 +1031,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     actions = {
                         Box {
                             TextButton(onClick = { showInventoryMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                                Text("⋮", fontSize = 23.sp, color = Color(0xFF455A64))
+                                Icon(Icons.Default.MoreVert, contentDescription = appText(languageCode, "منوی موجودی", "Stock inventory menu"), tint = Color(0xFF455A64))
                             }
                             DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
                                 DropdownMenuItem(text = { Text(appText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }, onClick = {
