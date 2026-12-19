@@ -46,7 +46,7 @@ class MdfCutExcelExporterTest {
         assertTrue(bytes.isNotEmpty())
         assertTrue(entries.containsKey("[Content_Types].xml"))
         assertTrue(entries.containsKey("xl/workbook.xml"))
-        assertEquals(6, entries.keys.count { it.matches(Regex("xl/worksheets/sheet[1-5].xml")) })
+        assertEquals(6, entries.keys.count { it.matches(Regex("xl/worksheets/sheet[1-6].xml")) })
         assertTrue(entries.getValue("xl/workbook.xml").contains("Panels"))
         assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("Kitchen &amp; Wardrobe"))
         assertTrue(entries.getValue("xl/worksheets/sheet2.xml").contains("Door &amp; shelf &lt;A&gt;"))
