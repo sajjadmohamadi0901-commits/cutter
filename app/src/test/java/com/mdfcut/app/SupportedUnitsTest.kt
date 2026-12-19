@@ -4,6 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SupportedUnitsTest {
+    @Test fun newProjectsDefaultToCentimetres() {
+        assertEquals(MeasurementUnits.CM, MdfProject(id = "new", name = "New project").unitSystem)
+    }
+
     @Test fun onlySimpleUnitsAreOffered() {
         assertEquals(listOf(MeasurementUnits.GENERIC, MeasurementUnits.MM, MeasurementUnits.CM), MeasurementUnits.options.map { it.id })
     }
