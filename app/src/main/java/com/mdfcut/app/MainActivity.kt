@@ -1016,7 +1016,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                         }
                     }
-                }
 
                 SectionBar(
                     appText(languageCode, "موجودی", "Stock inventory"),
