@@ -221,12 +221,12 @@ object MdfCutPdfExporter {
                     drawSheet(canvas, sheet, MARGIN, y, maxW, 390f, unit, decimals, denominator)
                     y += 410f
                     paragraph(canvas,
-                        "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}    ·    تعداد قطعات: ${sheet.placements.size}",
+                        "طول ورق: ${fmt(maxOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    عرض ورق: ${fmt(minOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    ·    تعداد قطعات: ${sheet.placements.size}",
                         MARGIN, y, maxW, 12f, true)
                     y += 28f
                 } else {
                     paragraph(canvas,
-                        "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}",
+                        "طول ورق: ${fmt(maxOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    عرض ورق: ${fmt(minOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}",
                         MARGIN, y, maxW, 12f, true)
                     y += 32f
                 }
