@@ -326,6 +326,34 @@ class CutListSettingsBehaviorTest {
         assertTrue(!placement.rotated)
     }
 
+    @Test fun savedRectangularOffcutCanBeReusedWithItsOriginalLengthWidthAxes() {
+        val firstRun = optimizeFromInventory(
+            inventory = listOf(StoredOffcut(widthMm = 300, heightMm = 1000, material = "MDF")),
+            parts = listOf(Part(601, "First cut", 300, 300, 1, false)),
+            kerfMm = 3,
+            onlyOneSheet = true
+        )
+        val firstSheet = firstRun.sheets.single()
+        assertEquals(1000, firstSheet.sheetWidth)
+        assertEquals(300, firstSheet.sheetHeight)
+        val savedOffcut = firstSheet.offcuts.single().toStoredOffcut()
+        assertEquals(300, savedOffcut.widthMm)
+        assertEquals(697, savedOffcut.heightMm)
+
+        val secondRun = optimizeFromInventory(
+            inventory = listOf(savedOffcut),
+            parts = listOf(Part(602, "Second cut", 650, 280, 1, false)),
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+        assertEquals(1, secondRun.sheets.size)
+        assertTrue(secondRun.unplaced.isEmpty())
+        assertEquals(697, secondRun.sheets.single().sheetWidth)
+        assertEquals(300, secondRun.sheets.single().sheetHeight)
+        assertEquals(650, secondRun.sheets.single().placements.single().width)
+        assertEquals(280, secondRun.sheets.single().placements.single().height)
+    }
+
     @Test fun identicalLayoutsAreGroupedOnlyWhenRequested() {
         val one = CuttingEngine.optimize(
             1000, 800, 3, singlePart()
