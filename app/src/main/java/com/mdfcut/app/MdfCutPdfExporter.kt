@@ -345,7 +345,7 @@ object MdfCutPdfExporter {
                 }
                 val label = panelLabelForOutput(placement.part.label)
                 if (label.isNotBlank() && rect.width() > 44f && rect.height() > 42f) {
-                    paragraph(canvas, label, rect.left + 2f, rect.centerY() - 4f, rect.width() - 4f, 7f, true, Color.DKGRAY)
+                    paragraph(canvas, label, rect.left + 2f, rect.bottom - 14f, rect.width() - 4f, 7f, true, Color.DKGRAY)
                 }
             }
         }
