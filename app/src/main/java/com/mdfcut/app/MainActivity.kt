@@ -893,10 +893,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 } else {
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
+                                        invalidateCuttingResult()
                                     }, Modifier.weight(1f))
                                     Box(dividerModifier)
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
+                                        invalidateCuttingResult()
                                     }, Modifier.weight(1f))
                                 }
                                 Box(dividerModifier)
@@ -1257,11 +1259,15 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             invalidateCuttingResult() },
                                             Modifier.weight(.95f))
                                     } else {
-                                        TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
-                                            Modifier.weight(.95f))
+                                        TableCell(row.length, { v ->
+                                            stockRows = updateStockTableRow(stockRows, index, row.copy(length = v))
+                                            invalidateCuttingResult()
+                                        }, Modifier.weight(.95f))
                                         Box(stockDivider)
-                                        TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
-                                            Modifier.weight(.95f))
+                                        TableCell(row.width, { v ->
+                                            stockRows = updateStockTableRow(stockRows, index, row.copy(width = v))
+                                            invalidateCuttingResult()
+                                        }, Modifier.weight(.95f))
                                     }
                                     if (showPanelLabels) {
                                         Box(stockDivider)
