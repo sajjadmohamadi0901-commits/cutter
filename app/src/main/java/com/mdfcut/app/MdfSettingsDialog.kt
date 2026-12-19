@@ -113,11 +113,15 @@ fun MdfSettingsDialog(
                         "length" to appText(language, "طول × عرض", "Length × Width")
                     )
                 ) { widthFirst = it == "width" }
-                SettingNumberRow(
-                    appText(language, "تعداد رقم اعشار (۰ تا ۱۰)", "Decimal places (0–10)"),
+                SettingDropdownRow(
+                    appText(language, "تعداد رقم اعشار", "Decimal places"),
                     decimals.toString(),
-                    onChange = { decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10) }
-                )
+                    (0..10).map { places ->
+                        places.toString() to places.toString()
+                    }
+                ) { selected ->
+                    decimals = selected.toIntOrNull()?.coerceIn(0, 10) ?: decimals
+                }
                 SettingDropdownRow(
                     appText(language, "دقت کسرها", "Fraction precision"),
                     fractionDenominator.toString(),
