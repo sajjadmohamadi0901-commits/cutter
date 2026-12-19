@@ -867,8 +867,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Text(appText(languageCode, "جنس", "Material"), Modifier.weight(materialWeight).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                             }
-                            Text(appText(languageCode, "رگه", "Grain"), Modifier.width(actionWidth).padding(horizontal = 2.dp),
-                                fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                            Box(dividerModifier)
+                            Text(
+                                appText(languageCode, "رگه", "Grain"),
+                                Modifier.width(actionWidth),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
 
                         partRows.forEachIndexed { index, row ->
