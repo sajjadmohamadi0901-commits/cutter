@@ -7,6 +7,18 @@ import org.junit.Test
 
 class PartTableBehaviorTest {
     @Test
+    fun perPartRotationChoiceIsPreservedAndActiveGrainConstraintLocksRotation() {
+        val manuallyLocked = Part(1, "Locked", 700, 400, 1, canRotate = false)
+        assertFalse(preparePartForOptimization(manuallyLocked, considerGrainDirection = false).canRotate)
+        assertFalse(preparePartForOptimization(manuallyLocked, considerGrainDirection = true).canRotate)
+
+        val grainPanel = Part(2, "Grain", 700, 400, 1, canRotate = true, grainDirection = "HORIZONTAL")
+        assertTrue(preparePartForOptimization(grainPanel, considerGrainDirection = false).canRotate)
+        assertFalse(preparePartForOptimization(grainPanel, considerGrainDirection = true).canRotate)
+        assertTrue("Preparation must not mutate the saved per-part preference", grainPanel.canRotate)
+    }
+
+    @Test
     fun bandingSelectionOnlyTogglesAnEdgeAndUsesTheDefaultBand() {
         assertEquals(DEFAULT_EDGE_BANDING_TYPE, bandingSelectionValue("", true))
         assertEquals("ABS 2 mm", bandingSelectionValue("ABS 2 mm", true))
