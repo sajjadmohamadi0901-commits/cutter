@@ -1511,7 +1511,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     title = appText(languageCode, "مشخصات و آمار", "Details and statistics"),
                                     rows = buildList {
                                         add(appText(languageCode, "ابعاد ورق", "Stock sheet") to
-                                            "${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}")
+                                            "طول: ${MeasurementUnits.fromMillimetres(maxOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator)}   عرض: ${MeasurementUnits.fromMillimetres(minOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator)}")
                                         if (considerMaterials) add(appText(languageCode, "جنس", "Material") to sheet.material)
                                         add(appText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
                                         if (selectedGroup.count > 1) add(appText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
