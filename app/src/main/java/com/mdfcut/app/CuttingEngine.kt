@@ -95,6 +95,23 @@ internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
   .thenByDescending { reusableOffcutQuality(it) }
   .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
 
+/**
+ * Explicit "fit all parts" objective: first maximize the number of physical panels
+ * placed, then prefer layouts that place more panel area before considering sheet
+ * count, waste and cut count.
+ */
+internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
+ compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+  .thenByDescending { result ->
+   result.sheets.sumOf { sheet ->
+    sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
+   }
+  }
+  .thenBy { it.sheets.size }
+  .thenBy { it.wasteArea }
+  .thenByDescending { reusableOffcutQuality(it) }
+  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
@@ -123,7 +140,7 @@ object CuttingEngine {
   require(kerf in 0 until 100) { "ضخامت تیغ باید بین صفر تا ۹۹ میلی‌متر باشد." }
   require(maxSheets == null || maxSheets > 0) { "حداکثر تعداد ورق باید بزرگ‌تر از صفر باشد." }
   require(options.cutOrientationPreference in 0..2) { "جهت برش انتخاب‌شده معتبر نیست." }
-  require(options.optimizationPriority in 0..2) { "اولویت بهینه‌سازی معتبر نیست." }
+  require(options.optimizationPriority in 0..3) { "اولویت بهینه‌سازی معتبر نیست." }
   require(options.minimumTrimDimensionMm in 0..MAX_DIMENSION_MM) { "حداقل اندازه دورریز معتبر نیست." }
   val trim = options.edgeTrim
   require(listOf(trim.top, trim.right, trim.bottom, trim.left).all { it in 0..MAX_DIMENSION_MM }) {
@@ -177,7 +194,7 @@ object CuttingEngine {
   // Compare free-rectangle scoring heuristics as well as part order and cut direction.
   // Large jobs use fewer modes to keep calculation time bounded.
   val scoringModes = placementScoringModesFor(totalPieces)
-  val priority = options.optimizationPriority.coerceIn(0, 2)
+  val priority = options.optimizationPriority.coerceIn(0, 3)
   val comparator = when (priority) {
    1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
@@ -189,6 +206,7 @@ object CuttingEngine {
     .thenBy { it.wasteArea }
     .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
     .thenByDescending { reusableOffcutQuality(it) }
+   3 -> fitAllPartsComparator()
    else -> materialEfficiencyComparator()
   }
   // Keep only the best candidate instead of retaining every full layout in memory.
