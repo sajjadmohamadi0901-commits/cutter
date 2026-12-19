@@ -44,11 +44,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run Android UI tests on emulator
-        timeout-minutes: 20
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
         with:
-          api-level: 35
-          target: default
+          api-level: 30
+          target: aosp_atd
           arch: x86_64
           profile: pixel_2
           disable-animations: true
