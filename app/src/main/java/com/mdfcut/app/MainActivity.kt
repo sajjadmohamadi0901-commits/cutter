@@ -875,26 +875,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 if (widthFirst) {
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
-                                    }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
+                                    }, Modifier.weight(1f))
                                     Box(dividerModifier)
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
-                                    }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                    }, Modifier.weight(1f))
                                 } else {
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
-                                    }, Modifier.weight(1f), appText(languageCode, "طول", "Length"))
+                                    }, Modifier.weight(1f))
                                     Box(dividerModifier)
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
-                                    }, Modifier.weight(1f), appText(languageCode, "عرض", "Width"))
+                                    }, Modifier.weight(1f))
                                 }
                                 Box(dividerModifier)
                                 TableCell(
                                     row.quantity,
                                     { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value)) },
                                     Modifier.weight(.48f),
-                                    appText(languageCode, "تعداد", "Qty"),
                                     keyboardType = KeyboardType.Number
                                 )
                                 Box(dividerModifier)
@@ -920,7 +919,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     row.label,
                                     { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) } },
                                     Modifier.weight(.72f),
-                                    appText(languageCode, "برچسب", "Label"),
                                     fontSizeSp = 10
                                 )
                                 if (considerMaterials) {
@@ -929,7 +927,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         row.material,
                                         { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = value) } },
                                         Modifier.weight(materialWeight),
-                                        appText(languageCode, "جنس", "Material"),
                                         fontSizeSp = 9
                                     )
                                 }
@@ -1242,35 +1239,35 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 ) {
                                     if (widthFirst) {
                                         TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
-                                            Modifier.weight(.95f), appText(languageCode, "عرض", "Width"))
+                                            Modifier.weight(.95f))
                                         Box(stockDivider)
                                         TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
-                                            Modifier.weight(.95f), appText(languageCode, "طول", "Length"))
+                                            Modifier.weight(.95f))
                                     } else {
                                         TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
-                                            Modifier.weight(.95f), appText(languageCode, "طول", "Length"))
+                                            Modifier.weight(.95f))
                                         Box(stockDivider)
                                         TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
-                                            Modifier.weight(.95f), appText(languageCode, "عرض", "Width"))
+                                            Modifier.weight(.95f))
                                     }
                                     if (showPanelLabels) {
                                         Box(stockDivider)
                                         TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v)) },
-                                            Modifier.weight(.68f), appText(languageCode, "برچسب", "Label"), fontSizeSp = 9)
+                                            Modifier.weight(.68f), fontSizeSp = 9)
                                     }
                                     if (considerMaterials) {
                                         Box(stockDivider)
                                         TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v)) },
-                                            Modifier.weight(.58f), appText(languageCode, "جنس", "Material"), fontSizeSp = 9)
+                                            Modifier.weight(.58f), fontSizeSp = 9)
                                     }
                                     if (considerThickness) {
                                         Box(stockDivider)
                                         TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v)) },
-                                            Modifier.weight(.48f), "mm", keyboardType = KeyboardType.Number)
+                                            Modifier.weight(.48f), keyboardType = KeyboardType.Number)
                                     }
                                     Box(stockDivider)
                                     TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v)) },
-                                        Modifier.weight(.45f), appText(languageCode, "تعداد", "Qty"), keyboardType = KeyboardType.Number)
+                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
                                     Box(stockDivider)
                                     Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(
@@ -2267,7 +2264,6 @@ private fun TableCell(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String,
     keyboardType: KeyboardType = KeyboardType.Decimal
 ) {
     val focusManager = LocalFocusManager.current
@@ -2287,12 +2283,7 @@ private fun TableCell(
                     textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
                     color = Color(0xFF222222)
                 ),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterEnd) {
-                        if (value.isEmpty()) Text(hint, fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false)
-                        inner()
-                    }
-                }
+                decorationBox = { inner -> inner() }
             )
         }
     }
@@ -2303,7 +2294,6 @@ private fun TextCell(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String,
     fontSizeSp: Int = 12
 ) {
     val focusManager = LocalFocusManager.current
@@ -2321,12 +2311,7 @@ private fun TextCell(
                     textDirection = androidx.compose.ui.text.style.TextDirection.Rtl,
                     color = Color(0xFF222222)
                 ),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) Text(hint, fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false)
-                        inner()
-                    }
-                }
+                decorationBox = { inner -> inner() }
             )
         }
     }
