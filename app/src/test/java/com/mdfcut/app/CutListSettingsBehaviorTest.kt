@@ -25,11 +25,11 @@ class CutListSettingsBehaviorTest {
         assertEquals(600, result.sheets.single().sheetHeight)
     }
 
-    @Test fun inventoryOptimizerUsesOneSheetPerCandidateAndContinuesAcrossSheets() {
-        // Inventory dimensions map directly to the cutting engine's sheet axes.
+    @Test fun inventoryOptimizerUsesOnePassForHomogeneousStockAndKeepsPhysicalStockIds() {
+        // Stored rows keep displayed Width in widthMm and Length in heightMm; engine X follows Length.
         val inventory = listOf(
-            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF"),
-            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF")
+            StoredOffcut(id = "sheet-A", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "sheet-B", widthMm = 500, heightMm = 1000, material = "MDF")
         )
         val result = optimizeFromInventory(
             inventory,
@@ -39,7 +39,47 @@ class CutListSettingsBehaviorTest {
         )
         assertEquals(2, result.sheets.size)
         assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertEquals(setOf("sheet-A", "sheet-B"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
         assertTrue(result.unplaced.isEmpty())
+    }
+
+    @Test fun homogeneousBatchFastPathStillHonoursOnlyOneSheetLimit() {
+        val inventory = listOf(
+            StoredOffcut(id = "one-sheet", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "second-sheet", widthMm = 500, heightMm = 1000, material = "MDF")
+        )
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = listOf(Part(802, "Full sheet", 1000, 500, 2, false)),
+            kerfMm = 0,
+            onlyOneSheet = true
+        )
+        assertEquals(1, result.sheets.size)
+        assertEquals("one-sheet", result.sheets.single().sourceStockId)
+        assertEquals(1, result.sheets.sumOf { it.placements.size })
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+    }
+
+    @Test fun homogeneousBatchFastPathKeepsMaterialMismatchesUnplaced() {
+        val inventory = listOf(
+            StoredOffcut(id = "mdf-A", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "mdf-B", widthMm = 500, heightMm = 1000, material = "MDF")
+        )
+        val parts = listOf(
+            Part(803, "MDF panel", 1000, 500, 2, false, material = "MDF"),
+            Part(804, "HDF panel", 300, 200, 3, false, material = "HDF")
+        )
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = parts,
+            kerfMm = 0,
+            onlyOneSheet = false,
+            considerMaterials = true
+        )
+        assertEquals(2, result.sheets.size)
+        assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertEquals(3, result.unplaced.sumOf { it.quantity })
+        assertEquals("HDF", result.unplaced.single().material)
     }
 
 
@@ -62,7 +102,7 @@ class CutListSettingsBehaviorTest {
         // A 700 × 1000 stock sheet only fits this 1000 × 500 panel after rotation.
         // Grain-aware optimization must preserve the panel orientation and leave it unplaced.
         val inventory = listOf(
-            StoredOffcut(widthMm = 700, heightMm = 1000, grainDirection = "HORIZONTAL")
+            StoredOffcut(widthMm = 1000, heightMm = 700, grainDirection = "HORIZONTAL")
         )
         val grainPart = listOf(
             Part(99, "Long grain panel", 1000, 500, 1, true, grainDirection = "HORIZONTAL")
@@ -169,7 +209,7 @@ class CutListSettingsBehaviorTest {
     @Test fun fitAllPartsPriorityPrefersMoreDistinctPanelRowsWhenPlacedCountsTie() {
         val inventory = listOf(
             StoredOffcut(widthMm = 100, heightMm = 100, material = "MDF"),
-            StoredOffcut(widthMm = 150, heightMm = 100, material = "MDF")
+            StoredOffcut(widthMm = 100, heightMm = 150, material = "MDF")
         )
         val parts = listOf(
             Part(101, "Repeated", 50, 100, 2, false),
@@ -286,6 +326,72 @@ class CutListSettingsBehaviorTest {
         )
         val totals = bandingLengthsByType(listOf(part), "ALL_EDGES")
         assertTrue(totals.isEmpty())
+    }
+
+    @Test fun rectangularInventoryUsesLengthOnHorizontalAxisAndKeepsGrainLockedPanelsUnrotated() {
+        // The inventory table stores Width in widthMm and Length in heightMm.
+        // The cutting engine's horizontal X axis must therefore receive heightMm (Length).
+        val stock = StoredOffcut(
+            widthMm = 2070,
+            heightMm = 2800,
+            material = "MDF",
+            grainDirection = "HORIZONTAL"
+        )
+        val panel = Part(
+            id = 501,
+            name = "Long grain panel",
+            width = 2500,
+            height = 1800,
+            quantity = 1,
+            canRotate = true,
+            grainDirection = "HORIZONTAL"
+        )
+
+        val result = optimizeFromInventory(
+            inventory = listOf(stock),
+            parts = listOf(panel),
+            kerfMm = 3,
+            onlyOneSheet = false,
+            considerGrainDirection = true
+        )
+
+        assertEquals(1, result.sheets.size)
+        assertTrue(result.unplaced.isEmpty())
+        val sheet = result.sheets.single()
+        assertEquals(2800, sheet.sheetWidth)
+        assertEquals(2070, sheet.sheetHeight)
+        val placement = sheet.placements.single()
+        assertEquals(2500, placement.width)
+        assertEquals(1800, placement.height)
+        assertTrue(!placement.rotated)
+    }
+
+    @Test fun savedRectangularOffcutCanBeReusedWithItsOriginalLengthWidthAxes() {
+        val firstRun = optimizeFromInventory(
+            inventory = listOf(StoredOffcut(widthMm = 300, heightMm = 1000, material = "MDF")),
+            parts = listOf(Part(601, "First cut", 300, 300, 1, false)),
+            kerfMm = 3,
+            onlyOneSheet = true
+        )
+        val firstSheet = firstRun.sheets.single()
+        assertEquals(1000, firstSheet.sheetWidth)
+        assertEquals(300, firstSheet.sheetHeight)
+        val savedOffcut = firstSheet.offcuts.single().toStoredOffcut()
+        assertEquals(300, savedOffcut.widthMm)
+        assertEquals(697, savedOffcut.heightMm)
+
+        val secondRun = optimizeFromInventory(
+            inventory = listOf(savedOffcut),
+            parts = listOf(Part(602, "Second cut", 650, 280, 1, false)),
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+        assertEquals(1, secondRun.sheets.size)
+        assertTrue(secondRun.unplaced.isEmpty())
+        assertEquals(697, secondRun.sheets.single().sheetWidth)
+        assertEquals(300, secondRun.sheets.single().sheetHeight)
+        assertEquals(650, secondRun.sheets.single().placements.single().width)
+        assertEquals(280, secondRun.sheets.single().placements.single().height)
     }
 
     @Test fun identicalLayoutsAreGroupedOnlyWhenRequested() {

@@ -221,12 +221,12 @@ object MdfCutPdfExporter {
                     drawSheet(canvas, sheet, MARGIN, y, maxW, 390f, unit, decimals, denominator)
                     y += 410f
                     paragraph(canvas,
-                        "طول ورق: ${fmt(maxOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    عرض ورق: ${fmt(minOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    ·    تعداد قطعات: ${sheet.placements.size}",
+                        "طول ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)}    عرض ورق: ${fmt(sheet.sheetHeight, unit, decimals, denominator)}    ·    تعداد قطعات: ${sheet.placements.size}",
                         MARGIN, y, maxW, 12f, true)
                     y += 28f
                 } else {
                     paragraph(canvas,
-                        "طول ورق: ${fmt(maxOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}    عرض ورق: ${fmt(minOf(sheet.sheetWidth, sheet.sheetHeight), unit, decimals, denominator)}",
+                        "طول ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)}    عرض ورق: ${fmt(sheet.sheetHeight, unit, decimals, denominator)}",
                         MARGIN, y, maxW, 12f, true)
                     y += 32f
                 }
@@ -354,9 +354,8 @@ object MdfCutPdfExporter {
         "${panelLabelForOutput(part.label).ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · ضخامت ${part.thicknessMm} mm · تعداد ${part.quantity} · ${part.material}"
 
     private fun sheetDimensionText(sheet: SheetResult, unit: String, decimals: Int, denominator: Int): String {
-        val length = maxOf(sheet.sheetWidth, sheet.sheetHeight)
-        val width = minOf(sheet.sheetWidth, sheet.sheetHeight)
-        return "طول: ${fmt(length, unit, decimals, denominator)}    عرض: ${fmt(width, unit, decimals, denominator)}"
+        val dimensions = sheetDimensionDisplay(sheet.sheetWidth, sheet.sheetHeight)
+        return "طول: ${fmt(dimensions.horizontalMm, unit, decimals, denominator)}    عرض: ${fmt(dimensions.verticalMm, unit, decimals, denominator)}"
     }
 
     private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =

@@ -147,7 +147,7 @@ fun PartDetailsDialog(
                         edgeBottom = bottom,
                         edgeRight = right,
                         edgeBandingConfigured = bandingEnabled || part.edgeBandingConfigured,
-                        canRotate = if (rotationLockedByGrain) false else canRotate,
+                        canRotate = canRotate,
                         thicknessMm = if (considerThickness) parsedThickness!! else part.thicknessMm
                     ))
                 }

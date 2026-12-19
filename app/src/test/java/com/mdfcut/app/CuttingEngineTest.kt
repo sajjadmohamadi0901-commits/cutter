@@ -368,8 +368,8 @@ class CuttingEngineTest {
   }
  }
  @Test fun inventoryLayoutsKeepTheExactPhysicalStockIdTheyConsume() {
-  val first = StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500)
-  val second = StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+  val first = StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000)
+  val second = StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   val parts = listOf(Part(901, "Full sheet", 1000, 500, 2, false))
 
   val result = optimizeFromInventory(
@@ -386,8 +386,8 @@ class CuttingEngineTest {
 
  @Test fun oneSheetModeMarksOnlyTheSelectedInventorySheetAsConsumed() {
   val inventory = listOf(
-   StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500),
-   StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+   StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000),
+   StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   )
   val result = optimizeFromInventory(
    inventory = inventory,

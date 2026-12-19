@@ -24,7 +24,7 @@ data class MdfProject(
     val considerGrainDirection: Boolean = false,
     val grainOrientation: String = "HORIZONTAL",
     val languageCode: String = "fa",
-    val unitSystem: String = "MM",
+    val unitSystem: String = "CM",
     val widthFirst: Boolean = false,
     val decimalPlaces: Int = 2,
     val fractionDenominator: Int = 16,
