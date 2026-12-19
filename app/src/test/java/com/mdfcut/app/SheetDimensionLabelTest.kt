@@ -12,6 +12,20 @@ class SheetDimensionLabelTest {
         assertEquals("35×55", MeasurementUnits.panelDimensionsLabel(widthMm, heightMm))
     }
 
+    @Test fun sheetLengthAndWidthLabelsFollowAxesRatherThanWhicheverSideIsLonger() {
+        val landscape = sheetDimensionDisplay(sheetLengthMm = 1200, sheetWidthMm = 2400)
+        assertEquals(1200, landscape.horizontalMm)
+        assertEquals(2400, landscape.verticalMm)
+        assertEquals("طول", landscape.horizontalLabel)
+        assertEquals("عرض", landscape.verticalLabel)
+
+        val rotated = sheetDimensionDisplay(sheetLengthMm = 1200, sheetWidthMm = 2400, rotated90 = true)
+        assertEquals(2400, rotated.horizontalMm)
+        assertEquals(1200, rotated.verticalMm)
+        assertEquals("عرض", rotated.horizontalLabel)
+        assertEquals("طول", rotated.verticalLabel)
+    }
+
     @Test fun panelDimensionsAreCombinedOnOneCompactLine() {
         assertEquals("279×207", MeasurementUnits.panelDimensionsLabel(2790, 2070))
         assertEquals("40.2×20.5", MeasurementUnits.panelDimensionsLabel(402, 205))
