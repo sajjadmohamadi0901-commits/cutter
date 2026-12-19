@@ -22,8 +22,13 @@ class MdfCutHundredRowsTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun replaceCell(tag: String, value: String) {
-        val rowIndex = tag.substringAfterLast('-').toInt()
-        composeRule.onNodeWithTag("parts-rows-list").performScrollToIndex(rowIndex)
+        val cell = composeRule.onNodeWithTag(tag)
+        if (tag.startsWith("parts-")) {
+            val rowIndex = tag.substringAfterLast('-').toInt()
+            composeRule.onNodeWithTag("parts-rows-list").performScrollToIndex(rowIndex)
+        } else {
+            cell.performScrollTo()
+        }
         composeRule.onNodeWithTag(tag).performTextReplacement(value)
     }
 
