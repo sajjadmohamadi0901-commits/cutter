@@ -7,6 +7,29 @@ internal data class EdgeTrimDraft(
     val bottom: String = "0",
     val left: String = "0"
 ) {
+    fun converted(
+        fromUnit: String,
+        toUnit: String,
+        fromFractionDenominator: Int,
+        toFractionDenominator: Int,
+        decimalPlaces: Int
+    ): EdgeTrimDraft {
+        fun convert(value: String): String {
+            val millimetres = MeasurementUnits.toMillimetres(
+                value, fromUnit, fromFractionDenominator, allowZero = true
+            ) ?: return value
+            return MeasurementUnits.fromMillimetres(
+                millimetres, toUnit, decimalPlaces, toFractionDenominator
+            )
+        }
+        return EdgeTrimDraft(
+            top = convert(top),
+            right = convert(right),
+            bottom = convert(bottom),
+            left = convert(left)
+        )
+    }
+
     fun toMillimetres(unit: String, fractionDenominator: Int): SheetEdgeTrim? {
         val topMm = MeasurementUnits.toMillimetres(top, unit, fractionDenominator, allowZero = true) ?: return null
         val rightMm = MeasurementUnits.toMillimetres(right, unit, fractionDenominator, allowZero = true) ?: return null
