@@ -81,8 +81,61 @@ internal data class TableRowDraft(
 )
 
 class MainActivity : ComponentActivity() {
+    private val approvedInstallers = setOf(
+        "com.farsitel.bazaar", // کافه‌بازار
+        "ir.mservices.market", // مایکت
+        "com.android.vending" // Google Play
+    )
+
+    private fun isInstalledFromApprovedStore(): Boolean {
+        val installer = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                packageManager.getInstallSourceInfo(packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getInstallerPackageName(packageName)
+            }
+        }.getOrNull()
+        return installer in approvedInstallers
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // نسخه‌های Debug برای توسعه و تست آزاد هستند؛ نسخه انتشار فقط از فروشگاه‌های مجاز اجرا می‌شود.
+        if (!BuildConfig.DEBUG && !isInstalledFromApprovedStore()) {
+            setContent {
+                MaterialTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color(0xFFF5F5F5)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "نصب غیرمجاز",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Red
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "برای استفاده از MDFCut، برنامه را فقط از کافه‌بازار، مایکت یا Google Play نصب کنید.",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Button(onClick = { finish() }) {
+                                Text("خروج")
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         val store = LocalProjectStore(applicationContext)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = HeaderDark, surface = Color(0xFFF5F5F5))) {
