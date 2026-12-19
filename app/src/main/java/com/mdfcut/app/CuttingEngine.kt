@@ -277,7 +277,7 @@ object CuttingEngine {
   * the first guillotine split is constrained by the original width/height order.
   * Part rotation flags remain unchanged: only the sheet coordinate system is transposed.
   */
- private fun transposeCuttingResult(result: CuttingResult): CuttingResult {
+ internal fun transposeCuttingResult(result: CuttingResult): CuttingResult {
   val sheets = result.sheets.map { sheet ->
    SheetResult(
     index = sheet.index,
