@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -48,10 +49,19 @@ class MdfCutHundredRowsTest {
             replaceCell("parts-quantity-$index", "1")
         }
 
+        // When the optional thickness filter is enabled, enter the thickness explicitly
+        // instead of relying on an empty/default value.
+        if (composeRule.onAllNodesWithTag("parts-thickness-0").fetchSemanticsNodes().isNotEmpty()) {
+            repeat(100) { index -> replaceCell("parts-thickness-$index", "16") }
+        }
+
         // Add 30 sheets of 280 × 207 cm stock. The app must convert these to
         // 2800 × 2070 mm on the optimizer's horizontal Length / vertical Width axes.
         replaceCell("stock-length-0", "280")
         replaceCell("stock-width-0", "207")
+        if (composeRule.onAllNodesWithTag("stock-thickness-0").fetchSemanticsNodes().isNotEmpty()) {
+            replaceCell("stock-thickness-0", "16")
+        }
         replaceCell("stock-quantity-0", "30")
         composeRule.waitForIdle()
 
