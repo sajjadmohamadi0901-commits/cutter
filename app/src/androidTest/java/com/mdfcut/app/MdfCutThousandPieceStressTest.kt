@@ -24,9 +24,9 @@ class MdfCutThousandPieceStressTest {
         val store = LocalProjectStore(context)
         val testProjectId = "android-stress-1000-decimal"
 
-        // Forty different decimal-sized panel rows × quantity 25 = 1,000 physical pieces.
-        // Width/height are canonical millimetres, representing one-decimal centimetre input.
-        val parts = (0 until 40).map { index ->
+        // Load 1,000 independently editable rows. All sizes have one decimal centimetre.
+        // This deliberately stresses both the long input table and the cutting engine.
+        val parts = (0 until 1_000).map { index ->
             val widthMm = 301 + (index * 37 % 18) * 10 // 30.1–47.1 cm
             val heightMm = 221 + (index * 53 % 15) * 10 // 22.1–36.1 cm
             Part(
@@ -34,13 +34,14 @@ class MdfCutThousandPieceStressTest {
                 name = "قطعه ${index + 1}",
                 width = widthMm,
                 height = heightMm,
-                quantity = 25,
+                quantity = 1,
                 canRotate = true,
                 label = "P${index + 1}",
                 material = "MDF"
             )
         }
-        assertTrue("Stress input must contain 1,000 physical parts", parts.sumOf { it.quantity } == 1_000)
+        assertTrue("Stress input must contain 1,000 rows and physical parts",
+            parts.size == 1_000 && parts.sumOf { it.quantity } == 1_000)
         assertTrue("Every stress size must retain a decimal centimetre value",
             parts.all { it.width % 10 != 0 && it.height % 10 != 0 })
 
@@ -83,7 +84,7 @@ class MdfCutThousandPieceStressTest {
             // Calculate action. Optimization runs on Dispatchers.Default in production.
             composeRule.activityRule.scenario.recreate()
             composeRule.waitUntil(30_000) {
-                composeRule.onNodeWithTag("parts-length-39")
+                composeRule.onNodeWithTag("parts-length-999")
                     .fetchSemanticsNodes().isNotEmpty()
             }
 
