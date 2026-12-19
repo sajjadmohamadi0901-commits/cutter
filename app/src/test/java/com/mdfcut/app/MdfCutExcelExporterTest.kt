@@ -68,7 +68,7 @@ class MdfCutExcelExporterTest {
                 zip.closeEntry()
             }
         }
-        assertEquals(5, xml.size)
+        assertEquals(6, xml.size)
         assertTrue(xml.all { it.contains("<sheetData>") && it.contains("</sheetData>") })
     }
 }
