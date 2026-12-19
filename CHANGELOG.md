@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1 — Clean part and stock entry fields
+- Removed leftover placeholder words from empty part-entry and stock-inventory input cells after the left-to-right table layout change.
+- Kept the column headings and all table data-entry behavior intact; empty cells now remain visually clear.
+- Increased Android versionCode to 26 and versionName to 0.13.1.
+
 ## 0.13.0 — Complete Excel workbook export
 - Added a real XLSX workbook export with separate Summary, Panels, Cuts, Offcuts and Unplaced sheets.
 - Exported exact millimetre dimensions and coordinates, part labels/material/thickness/grain/banding, stock source IDs, cut sequence and reusable offcut measurements.
