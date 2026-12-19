@@ -24,7 +24,7 @@ fun MdfSettingsDialog(
     var decimals by remember(project.id) { mutableIntStateOf(project.decimalPlaces) }
     var fractionDenominator by remember(project.id) { mutableIntStateOf(project.fractionDenominator) }
     var minimizeRotations by remember(project.id) { mutableStateOf(project.minimizeRotations) }
-    var optimizationPriority by remember(project.id) { mutableIntStateOf(project.optimizationPriority.coerceIn(0, 2)) }
+    var optimizationPriority by remember(project.id) { mutableIntStateOf(project.optimizationPriority.coerceIn(0, 3)) }
     var cutOrientation by remember(project.id) { mutableIntStateOf(project.cutOrientationPreference) }
     var minTrim by remember(project.id) {
         mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, MeasurementUnits.supportedUnit(project.unitSystem), project.decimalPlaces, project.fractionDenominator))
@@ -52,7 +52,7 @@ fun MdfSettingsDialog(
                 HorizontalDivider()
                 Text(appText(language, "بهینه‌سازی", "Optimization"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    appText(language, "چیدمان خودکار: اول جا دادن همه قطعات، بعد کمترین تعداد ورق و کمترین پرت.", "Automatic layout: fit all parts first, then use fewer sheets and minimize waste."),
+                    appText(language, "در حالت «جا دادن همه قطعات»، اولویت با بیشترین تعداد قطعهٔ قابل‌چیدمان و سپس سطح قطعات جاگرفته است.", "Fit all parts mode prioritizes the highest placed-panel count, then the total area of panels placed."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -62,9 +62,10 @@ fun MdfSettingsDialog(
                     listOf(
                         "0" to appText(language, "تعادل و کاهش پرت", "Balanced / less waste"),
                         "1" to appText(language, "کاهش تعداد برش‌ها", "Fewer cuts"),
-                        "2" to appText(language, "کاهش سطح ورق مصرفی", "Less sheet area")
+                        "2" to appText(language, "کاهش سطح ورق مصرفی", "Less sheet area"),
+                        "3" to appText(language, "جا دادن همه قطعات", "Fit all parts")
                     )
-                ) { optimizationPriority = it.toIntOrNull()?.coerceIn(0, 2) ?: 0 }
+                ) { optimizationPriority = it.toIntOrNull()?.coerceIn(0, 3) ?: 0 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         appText(language, "کاهش چرخش قطعات", "Reduce panel rotations"),
