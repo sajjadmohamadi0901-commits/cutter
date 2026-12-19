@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2 — Inventory entry verification
+- Added an accessible inventory-table menu label so the stock-entry controls can be operated and tested reliably.
+- Added an Android emulator UI regression test confirming that Add stock row creates additional editable inventory cells.
+- Kept the existing compact right-to-left table layout, blank input cells, and cutting calculations unchanged.
+- Increased Android versionCode to 27 and versionName to 0.13.2.
+
 ## 0.13.1 — Clean part and stock entry fields
 - Removed leftover placeholder words from empty part-entry and stock-inventory input cells after the left-to-right table layout change.
 - Kept the column headings and all table data-entry behavior intact; empty cells now remain visually clear.
