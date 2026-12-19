@@ -43,4 +43,20 @@ class MainActivitySmokeTest {
             editorsAfter > editorsBefore
         )
     }
+
+    @Test
+    fun stockInventoryMenuAddsAnotherEditableRow() {
+        composeRule.waitForIdle()
+        val editorsBefore = composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
+
+        composeRule.onNodeWithContentDescription("منوی موجودی").performClick()
+        composeRule.onNodeWithText("افزودن ردیف موجودی").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        val editorsAfter = composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
+        assertTrue(
+            "Adding a stock row should add editable inventory cells (before=$editorsBefore, after=$editorsAfter)",
+            editorsAfter > editorsBefore
+        )
+    }
 }
