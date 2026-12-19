@@ -52,7 +52,7 @@ fun MdfSettingsDialog(
                 HorizontalDivider()
                 Text(appText(language, "بهینه‌سازی", "Optimization"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    appText(language, "در حالت «جا دادن همه قطعات»، اولویت با بیشترین تعداد قطعهٔ قابل‌چیدمان و سپس سطح قطعات جاگرفته است.", "Fit all parts mode prioritizes the highest placed-panel count, then the total area of panels placed."),
+                    appText(language, "در حالت «جا دادن همه قطعات»، اولویت با بیشترین تعداد قطعه، تنوع ردیف‌ها و سپس سطح قطعات جاگرفته است.", "Fit all parts mode prioritizes placed-panel count, distinct part rows, then placed panel area."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
