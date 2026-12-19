@@ -25,11 +25,11 @@ class CutListSettingsBehaviorTest {
         assertEquals(600, result.sheets.single().sheetHeight)
     }
 
-    @Test fun inventoryOptimizerUsesOneSheetPerCandidateAndContinuesAcrossSheets() {
+    @Test fun inventoryOptimizerUsesOnePassForHomogeneousStockAndKeepsPhysicalStockIds() {
         // Stored rows keep displayed Width in widthMm and Length in heightMm; engine X follows Length.
         val inventory = listOf(
-            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF"),
-            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF")
+            StoredOffcut(id = "sheet-A", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "sheet-B", widthMm = 500, heightMm = 1000, material = "MDF")
         )
         val result = optimizeFromInventory(
             inventory,
@@ -39,7 +39,47 @@ class CutListSettingsBehaviorTest {
         )
         assertEquals(2, result.sheets.size)
         assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertEquals(setOf("sheet-A", "sheet-B"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
         assertTrue(result.unplaced.isEmpty())
+    }
+
+    @Test fun homogeneousBatchFastPathStillHonoursOnlyOneSheetLimit() {
+        val inventory = listOf(
+            StoredOffcut(id = "one-sheet", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "second-sheet", widthMm = 500, heightMm = 1000, material = "MDF")
+        )
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = listOf(Part(802, "Full sheet", 1000, 500, 2, false)),
+            kerfMm = 0,
+            onlyOneSheet = true
+        )
+        assertEquals(1, result.sheets.size)
+        assertEquals("one-sheet", result.sheets.single().sourceStockId)
+        assertEquals(1, result.sheets.sumOf { it.placements.size })
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
+    }
+
+    @Test fun homogeneousBatchFastPathKeepsMaterialMismatchesUnplaced() {
+        val inventory = listOf(
+            StoredOffcut(id = "mdf-A", widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(id = "mdf-B", widthMm = 500, heightMm = 1000, material = "MDF")
+        )
+        val parts = listOf(
+            Part(803, "MDF panel", 1000, 500, 2, false, material = "MDF"),
+            Part(804, "HDF panel", 300, 200, 3, false, material = "HDF")
+        )
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = parts,
+            kerfMm = 0,
+            onlyOneSheet = false,
+            considerMaterials = true
+        )
+        assertEquals(2, result.sheets.size)
+        assertEquals(2, result.sheets.sumOf { it.placements.size })
+        assertEquals(3, result.unplaced.sumOf { it.quantity })
+        assertEquals("HDF", result.unplaced.single().material)
     }
 
 
