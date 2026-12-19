@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.13.5 — Stabilize blank-cell UI regression tests
+- Invalidate calculated cutting output after dimension edits in either column order for both parts and inventory.
 - Replace the unsupported Compose `assertDoesNotExist` import with an empty-semantics-query assertion compatible with the pinned Compose UI test dependency.
 - Keep the emulator regression check that empty optional material and thickness cells do not display defaults such as MDF, 16 or a dash.
 - Increase Android versionCode to 30 and versionName to 0.13.5.
