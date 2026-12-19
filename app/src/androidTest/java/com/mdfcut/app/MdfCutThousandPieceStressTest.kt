@@ -1,0 +1,115 @@
+package com.mdfcut.app
+
+import android.os.SystemClock
+import androidx.compose.ui.test.fetchSemanticsNodes
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MdfCutThousandPieceStressTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun calculatesOneThousandDecimalDimensionPanelsWithoutUiFreeze() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = LocalProjectStore(context)
+        val testProjectId = "android-stress-1000-decimal"
+
+        // Forty different decimal-sized panel rows × quantity 25 = 1,000 physical pieces.
+        // Width/height are canonical millimetres, representing one-decimal centimetre input.
+        val parts = (0 until 40).map { index ->
+            val widthMm = 301 + (index * 37 % 180)   // 30.1–47.9 cm
+            val heightMm = 221 + (index * 53 % 150) // 22.1–37.0 cm
+            Part(
+                id = 200_000L + index,
+                name = "قطعه ${index + 1}",
+                width = widthMm,
+                height = heightMm,
+                quantity = 25,
+                canRotate = true,
+                label = "P${index + 1}",
+                material = "MDF"
+            )
+        }
+        assertTrue("Stress input must contain 1,000 physical parts", parts.sumOf { it.quantity } == 1_000)
+        assertTrue("Every stress size must retain a decimal centimetre value",
+            parts.all { it.width % 10 != 0 && it.height % 10 != 0 })
+
+        try {
+            store.deleteProject(testProjectId)
+            store.deleteAllOffcuts()
+            store.saveProject(
+                MdfProject(
+                    id = testProjectId,
+                    name = "تست فشار ۱۰۰۰ قطعه اعشاری",
+                    parts = parts,
+                    unitSystem = MeasurementUnits.CM,
+                    languageCode = "fa",
+                    showPanelLabels = false,
+                    considerMaterials = false,
+                    considerThickness = false,
+                    onlyOneStockSheet = false,
+                    optimizationPriority = 0
+                )
+            )
+            // Same rectangular stock contract as the inventory screen: Width in widthMm,
+            // Length in heightMm. A generous inventory ensures the test measures packing,
+            // not an intentionally exhausted stock list.
+            store.saveOffcuts(
+                (0 until 80).map { index ->
+                    StoredOffcut(
+                        id = "stress-sheet-${index}",
+                        widthMm = 2_070,
+                        heightMm = 2_800,
+                        material = "MDF",
+                        thicknessMm = 16,
+                        grainDirection = "UNKNOWN",
+                        sourceProjectId = testProjectId,
+                        label = "Stress sheet ${index + 1}"
+                    )
+                }
+            )
+
+            // Reload the real screen from persistent storage, then trigger the normal
+            // Calculate action. Optimization runs on Dispatchers.Default in production.
+            composeRule.activityRule.scenario.recreate()
+            composeRule.waitUntil(30_000) {
+                composeRule.onNodeWithTag("parts-length-39")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+
+            val startedAt = SystemClock.elapsedRealtime()
+            composeRule.onNodeWithContentDescription("محاسبه").performClick()
+
+            composeRule.waitUntil(180_000) {
+                composeRule.onAllNodesWithText("آمار کلی", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+
+            // A 3-minute upper bound makes a severe hang or ANR-style stall fail CI.
+            assertTrue("1,000-piece calculation exceeded 180 seconds: ${elapsedMs} ms",
+                elapsedMs < 180_000L)
+            composeRule.onAllNodesWithText("1000", substring = true)
+                .fetchSemanticsNodes().let { nodes ->
+                    assertTrue("Overall placed-part count of 1,000 must be visible", nodes.isNotEmpty())
+                }
+            composeRule.onAllNodesWithText("قطعات جا نشده", substring = true)
+                .fetchSemanticsNodes().let { nodes ->
+                    assertTrue("All 1,000 physical pieces should fit in the supplied stock", nodes.isEmpty())
+                }
+        } finally {
+            store.deleteProject(testProjectId)
+            store.deleteAllOffcuts()
+        }
+    }
+}
