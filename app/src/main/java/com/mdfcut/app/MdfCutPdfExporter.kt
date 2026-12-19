@@ -121,7 +121,7 @@ object MdfCutPdfExporter {
                     val maxH = if (cutPage == 0) 310f else 90f
                     if (cutPage == 0) drawSheet(canvas, sheet, MARGIN, top, maxW, maxH, unit, decimals, denominator)
                     var cy = if (cutPage == 0) top + maxH + 24f else top + 12f
-                    paragraph(canvas, "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)} · ${sheet.material} · ${sheet.thicknessMm} mm", MARGIN, cy, maxW, 13f, true)
+                    paragraph(canvas, "${sheetDimensionText(sheet, unit, decimals, denominator)} · ${sheet.material} · ${sheet.thicknessMm} mm", MARGIN, cy, maxW, 13f, true)
                     cy += 26f
                     paragraph(canvas, "ترتیب برش ${if (cutsPerPage.size > 1) "(ادامه ${cutPage + 1})" else ""}", MARGIN, cy, maxW, 14f, true)
                     cy += 25f
@@ -162,7 +162,7 @@ object MdfCutPdfExporter {
             drawSheet(canvas, sheet, MARGIN, 112f, PAGE_W - MARGIN * 2, 500f, unit, decimals, denominator)
             paragraph(
                 canvas,
-                "ابعاد ورق: ${fmt(sheet.sheetWidth, unit, decimals, denominator)} × ${fmt(sheet.sheetHeight, unit, decimals, denominator)}",
+                sheetDimensionText(sheet, unit, decimals, denominator),
                 MARGIN,
                 650f,
                 PAGE_W - MARGIN * 2,
@@ -352,6 +352,12 @@ object MdfCutPdfExporter {
 
     private fun partLine(part: Part, unit: String, decimals: Int, denominator: Int): String =
         "${panelLabelForOutput(part.label).ifBlank { part.name }} · طول ${fmt(part.width, unit, decimals, denominator)} × عرض ${fmt(part.height, unit, decimals, denominator)} · ضخامت ${part.thicknessMm} mm · تعداد ${part.quantity} · ${part.material}"
+
+    private fun sheetDimensionText(sheet: SheetResult, unit: String, decimals: Int, denominator: Int): String {
+        val length = maxOf(sheet.sheetWidth, sheet.sheetHeight)
+        val width = minOf(sheet.sheetWidth, sheet.sheetHeight)
+        return "طول: ${fmt(length, unit, decimals, denominator)}    عرض: ${fmt(width, unit, decimals, denominator)}"
+    }
 
     private fun fmt(mm: Int, unit: String, decimals: Int, denominator: Int) =
         MeasurementUnits.fromMillimetres(mm, unit, decimals, denominator)
