@@ -174,6 +174,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
     var csvContentToExport by remember { mutableStateOf("") }
+    var excelWorkbookToExport by remember { mutableStateOf(byteArrayOf()) }
+    val excelExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(excelWorkbookToExport) }
+                ?: throw IllegalStateException("امکان نوشتن فایل Excel وجود ندارد.")
+            error = "گزارش Excel ذخیره شد."
+        }.onFailure { error = it.message ?: "خطا در ذخیره فایل Excel" }
+    }
     var csvImportTarget by remember { mutableStateOf("parts") }
     val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) runCatching {
@@ -1534,6 +1544,22 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                         }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    excelWorkbookToExport = MdfCutExcelExporter.createWorkbook(
+                                        active.name,
+                                        output,
+                                        parts,
+                                        bandingLengthsByType(parts, bandingDirection)
+                                    )
+                                    excelExportLauncher.launch("MDFCut-report.xlsx")
+                                }.onFailure { error = it.message ?: "خطا در ساخت گزارش Excel" }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(appText(languageCode, "خروجی Excel کامل", "Full Excel workbook"), fontSize = 12.sp) }
                     }
 
                     val totalCutLength = output.sheets.sumOf { sheet ->
