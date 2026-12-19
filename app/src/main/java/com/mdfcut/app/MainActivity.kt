@@ -1016,7 +1016,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(thickness = value) }
                                             invalidateCuttingResult() },
                                         Modifier.weight(.48f),
-                                        keyboardType = KeyboardType.Number
+                                        keyboardType = KeyboardType.Number,
+                                        testTag = "parts-thickness-$index"
                                     )
                                 }
                                 Box(dividerModifier)
@@ -1361,7 +1362,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         Box(stockDivider)
                                         TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v))
                                             invalidateCuttingResult() },
-                                            Modifier.weight(.48f), keyboardType = KeyboardType.Number)
+                                            Modifier.weight(.48f), keyboardType = KeyboardType.Number, testTag = "stock-thickness-$index")
                                     }
                                     Box(stockDivider)
                                     TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
