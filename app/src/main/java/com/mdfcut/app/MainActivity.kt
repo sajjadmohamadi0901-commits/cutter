@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // نسخه‌های Debug برای توسعه و تست آزاد هستند؛ نسخه انتشار فقط از فروشگاه‌های مجاز اجرا می‌شود.
-        if (!BuildConfig.DEBUG && !isInstalledFromApprovedStore()) {
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0 && !isInstalledFromApprovedStore()) {
             setContent {
                 MaterialTheme {
                     Surface(
