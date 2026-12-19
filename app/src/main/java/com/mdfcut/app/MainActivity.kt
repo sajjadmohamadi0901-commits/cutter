@@ -2907,7 +2907,7 @@ private fun SheetPreview(
                     Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(4f) }, enabled = zoom < 4f, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 2f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
+                    Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 4f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
                 }
                 IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }, enabled = zoom > 0.5f, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.5f) Color(0xFF455A64) else Color.LightGray, modifier = Modifier.size(21.dp))
