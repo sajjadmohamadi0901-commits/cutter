@@ -1,6 +1,5 @@
 package com.mdfcut.app
 
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,7 +22,8 @@ class MdfCutHundredRowsTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun replaceCell(tag: String, value: String) {
-        composeRule.onNodeWithTag("parts-rows-list").performScrollToNode(hasTestTag(tag))
+        val rowIndex = tag.substringAfterLast('-').toInt()
+        composeRule.onNodeWithTag("parts-rows-list").performScrollToIndex(rowIndex)
         composeRule.onNodeWithTag(tag).performTextReplacement(value)
     }
 
