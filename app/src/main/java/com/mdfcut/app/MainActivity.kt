@@ -1527,7 +1527,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     title = appText(languageCode, "مشخصات و آمار", "Details and statistics"),
                                     rows = buildList {
                                         add(appText(languageCode, "ابعاد ورق", "Stock sheet") to
-                                            "طول: ${MeasurementUnits.fromMillimetres(maxOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator)}   عرض: ${MeasurementUnits.fromMillimetres(minOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator)}")
+                                            "طول: ${MeasurementUnits.fromMillimetres(sheet.sheetWidth, unitSystem, decimalPlaces, fractionDenominator)}   عرض: ${MeasurementUnits.fromMillimetres(sheet.sheetHeight, unitSystem, decimalPlaces, fractionDenominator)}")
                                         if (considerMaterials) add(appText(languageCode, "جنس", "Material") to sheet.material)
                                         add(appText(languageCode, "ضخامت", "Thickness") to "${sheet.thicknessMm} mm")
                                         if (selectedGroup.count > 1) add(appText(languageCode, "تعداد ورق مشابه", "Matching sheets") to selectedGroup.count.toString())
@@ -2727,8 +2727,9 @@ private fun SheetPreview(
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
-                val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
+                val dimensionDisplay = sheetDimensionDisplay(sheet.sheetWidth, sheet.sheetHeight, rotated90)
+                val displayWidth = dimensionDisplay.horizontalMm
+                val displayHeight = dimensionDisplay.verticalMm
                 val dimensionMargin = if (dimensionsVisible) 52f else 10f
                 val baseScale = min(
                     (size.width - dimensionMargin).coerceAtLeast(1f) / displayWidth.coerceAtLeast(1),
@@ -2857,8 +2858,8 @@ private fun SheetPreview(
                     native.drawLine(leftX, bottomY, rightEdge, bottomY, dimensionPaint)
                     native.drawLine(leftX, bottomY - 4f, leftX, bottomY + 4f, dimensionPaint)
                     native.drawLine(rightEdge, bottomY - 4f, rightEdge, bottomY + 4f, dimensionPaint)
-                    val horizontalDimensionName = if (displayWidth >= displayHeight) "طول" else "عرض"
-                    val verticalDimensionName = if (displayHeight >= displayWidth) "طول" else "عرض"
+                    val horizontalDimensionName = dimensionDisplay.horizontalLabel
+                    val verticalDimensionName = dimensionDisplay.verticalLabel
                     native.drawText(
                         "$horizontalDimensionName: ${MeasurementUnits.fromMillimetres(displayWidth, unitSystem, decimalPlaces, fractionDenominator)}",
                         (leftX + rightEdge) / 2f,
