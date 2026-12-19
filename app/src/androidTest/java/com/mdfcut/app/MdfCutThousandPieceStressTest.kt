@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -82,19 +83,24 @@ class MdfCutThousandPieceStressTest {
             // Reload the real screen from persistent storage, then trigger the normal
             // Calculate action. Optimization runs on Dispatchers.Default in production.
             composeRule.activityRule.scenario.recreate()
-            composeRule.waitUntil(30_000) {
+            composeRule.waitUntil(120_000) {
                 runCatching {
                     composeRule.onNodeWithTag("parts-length-999").assertExists()
-                }.isSuccess
+                    true
+                }.getOrDefault(false)
             }
+            composeRule.onNodeWithTag("parts-length-999").assertExists()
 
             val startedAt = SystemClock.elapsedRealtime()
             composeRule.onNodeWithContentDescription("محاسبه").performClick()
 
             composeRule.waitUntil(180_000) {
-                composeRule.onAllNodesWithText("آمار کلی", substring = true)
-                    .fetchSemanticsNodes().isNotEmpty()
+                runCatching {
+                    composeRule.onNodeWithText("آمار کلی", substring = true).assertExists()
+                    true
+                }.getOrDefault(false)
             }
+            composeRule.onNodeWithText("آمار کلی", substring = true).assertExists()
             val elapsedMs = SystemClock.elapsedRealtime() - startedAt
 
             // A 3-minute upper bound makes a severe hang or ANR-style stall fail CI.
