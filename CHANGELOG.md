@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 — Complete Excel workbook export
+- Added a real XLSX workbook export with separate Summary, Panels, Cuts, Offcuts and Unplaced sheets.
+- Exported exact millimetre dimensions and coordinates, part labels/material/thickness/grain/banding, stock source IDs, cut sequence and reusable offcut measurements.
+- Included overall sheet, panel, waste, kerf and cut-length statistics plus edge-banding totals.
+- Added regression tests for workbook package structure, escaped text, all report sheets and empty results.
+- Increased Android versionCode to 25 and versionName to 0.13.0.
+
+# Changelog
+
 ## 0.12.2 — CutList right-to-left compact tables
 - Reversed both part-entry and raw-sheet inventory tables to right-to-left column order, matching CutList Optimizer's Persian workflow.
 - Right-aligned numeric input values while preserving the standard left-to-right order of digit strings and decimal values.
