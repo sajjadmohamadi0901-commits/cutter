@@ -44,12 +44,16 @@ internal fun edgeTrimDraftFromMillimetres(
     unit: String,
     decimalPlaces: Int,
     fractionDenominator: Int
-): EdgeTrimDraft = EdgeTrimDraft(
-    top = MeasurementUnits.fromMillimetres(trim.top, unit, decimalPlaces, fractionDenominator),
-    right = MeasurementUnits.fromMillimetres(trim.right, unit, decimalPlaces, fractionDenominator),
-    bottom = MeasurementUnits.fromMillimetres(trim.bottom, unit, decimalPlaces, fractionDenominator),
-    left = MeasurementUnits.fromMillimetres(trim.left, unit, decimalPlaces, fractionDenominator)
-)
+): EdgeTrimDraft {
+    // Centimetres need at least one decimal place to represent whole-millimetre margins.
+    val safePrecision = maxOf(decimalPlaces.coerceIn(0, 10), if (unit == MeasurementUnits.CM) 1 else 0)
+    return EdgeTrimDraft(
+        top = MeasurementUnits.fromMillimetres(trim.top, unit, safePrecision, fractionDenominator),
+        right = MeasurementUnits.fromMillimetres(trim.right, unit, safePrecision, fractionDenominator),
+        bottom = MeasurementUnits.fromMillimetres(trim.bottom, unit, safePrecision, fractionDenominator),
+        left = MeasurementUnits.fromMillimetres(trim.left, unit, safePrecision, fractionDenominator)
+    )
+}
 
 internal fun edgeTrimDraftFromProject(
     project: MdfProject,
