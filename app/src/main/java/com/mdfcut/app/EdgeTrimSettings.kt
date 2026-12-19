@@ -18,8 +18,9 @@ internal data class EdgeTrimDraft(
             val millimetres = MeasurementUnits.toMillimetres(
                 value, fromUnit, fromFractionDenominator, allowZero = true
             ) ?: return value
+            val safePrecision = maxOf(decimalPlaces.coerceIn(0, 10), if (toUnit == MeasurementUnits.CM) 1 else 0)
             return MeasurementUnits.fromMillimetres(
-                millimetres, toUnit, decimalPlaces, toFractionDenominator
+                millimetres, toUnit, safePrecision, toFractionDenominator
             )
         }
         return EdgeTrimDraft(
