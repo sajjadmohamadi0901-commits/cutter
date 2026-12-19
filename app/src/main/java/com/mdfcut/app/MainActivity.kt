@@ -881,6 +881,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
+                if (unitSystem == MeasurementUnits.MM) {
+                    Text(
+                        "واحد ورود اندازه‌ها: mm — برای واردکردن ۳۵×۵۵ سانتی‌متر، واحد پروژه را در تنظیمات روی cm بگذارید.",
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+                        fontSize = 10.sp,
+                        color = Color(0xFF9A5A12)
+                    )
+                }
                 if (pagesExpanded) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         // Measure the available phone width, then stack the header and every part row vertically.
@@ -1174,13 +1182,13 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length"),
+                                    (if (widthFirst) appText(languageCode, "عرض", "Width") else appText(languageCode, "طول", "Length")) + " (" + unitShortLabel(unitSystem) + ")",
                                     Modifier.weight(.95f).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
                                 )
                                 Box(stockDivider)
                                 Text(
-                                    if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width"),
+                                    (if (widthFirst) appText(languageCode, "طول", "Length") else appText(languageCode, "عرض", "Width")) + " (" + unitShortLabel(unitSystem) + ")",
                                     Modifier.weight(.95f).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
                                 )
