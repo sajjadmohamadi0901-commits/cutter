@@ -46,14 +46,15 @@ class MdfCutExcelExporterTest {
         assertTrue(bytes.isNotEmpty())
         assertTrue(entries.containsKey("[Content_Types].xml"))
         assertTrue(entries.containsKey("xl/workbook.xml"))
-        assertEquals(5, entries.keys.count { it.matches(Regex("xl/worksheets/sheet[1-5].xml")) })
+        assertEquals(6, entries.keys.count { it.matches(Regex("xl/worksheets/sheet[1-5].xml")) })
         assertTrue(entries.getValue("xl/workbook.xml").contains("Panels"))
         assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("Kitchen &amp; Wardrobe"))
         assertTrue(entries.getValue("xl/worksheets/sheet2.xml").contains("Door &amp; shelf &lt;A&gt;"))
-        assertTrue(entries.getValue("xl/worksheets/sheet2.xml").contains("PVC 1 mm"))
-        assertTrue(entries.getValue("xl/worksheets/sheet3.xml").contains("شماره برش"))
-        assertTrue(entries.getValue("xl/worksheets/sheet4.xml").contains("مساحت"))
-        assertTrue(entries.getValue("xl/worksheets/sheet5.xml").contains("Oversize"))
+        assertTrue(entries.getValue("xl/worksheets/sheet3.xml").contains("Door &amp; shelf &lt;A&gt;"))
+        assertTrue(entries.getValue("xl/worksheets/sheet3.xml").contains("PVC 1 mm"))
+        assertTrue(entries.getValue("xl/worksheets/sheet4.xml").contains("شماره برش"))
+        assertTrue(entries.getValue("xl/worksheets/sheet5.xml").contains("مساحت"))
+        assertTrue(entries.getValue("xl/worksheets/sheet6.xml").contains("Oversize"))
     }
 
     @Test
