@@ -38,19 +38,30 @@ object MeasurementUnits {
         return mm.roundToInt()
     }
 
-    fun fromMillimetres(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String =
-        fromMillimetres(mm.toDouble(), unit, decimalPlaces, fractionDenominator)
+    fun fromMillimetres(
+        mm: Int,
+        unit: String,
+        decimalPlaces: Int = 2,
+        fractionDenominator: Int = 16,
+        trimTrailingZeros: Boolean = true
+    ): String = fromMillimetres(mm.toDouble(), unit, decimalPlaces, fractionDenominator, trimTrailingZeros)
 
-    fun fromMillimetres(mm: Double, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
+    fun fromMillimetres(
+        mm: Double,
+        unit: String,
+        decimalPlaces: Int = 2,
+        fractionDenominator: Int = 16,
+        trimTrailingZeros: Boolean = true
+    ): String {
         val places = decimalPlaces.coerceIn(0, 10)
         val denominator = normalizeDenominator(fractionDenominator)
         return when (unit) {
-            CM -> decimal(mm / 10.0, places)
-            INCHES -> decimal(mm / 25.4, places)
+            CM -> decimal(mm / 10.0, places, trimTrailingZeros)
+            INCHES -> decimal(mm / 25.4, places, trimTrailingZeros)
             INCHES_FRAC -> formatFraction(mm / 25.4, denominator)
             FEET_INCHES -> formatFeetInches(mm / 25.4, places)
             FEET_INCHES_FRAC -> formatFeetInchesFraction(mm / 25.4, denominator)
-            else -> decimal(mm, places)
+            else -> decimal(mm, places, trimTrailingZeros)
         }
     }
 
@@ -90,9 +101,9 @@ object MeasurementUnits {
         return if (mm.isFinite() && mm >= 0.0 && mm < 100.0) mm.roundToInt() else null
     }
 
-    private fun decimal(value: Double, places: Int): String {
+    private fun decimal(value: Double, places: Int, trimTrailingZeros: Boolean = true): String {
         val formatted = String.format(Locale.US, "%." + places + "f", value)
-        if (!formatted.contains('.')) return formatted
+        if (!formatted.contains('.') || !trimTrailingZeros) return formatted
         val trimmed = formatted.trimEnd('0').trimEnd('.')
         return if (trimmed == "-0") "0" else trimmed
     }
