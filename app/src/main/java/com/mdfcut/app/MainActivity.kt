@@ -817,7 +817,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         val materialWeight = if (considerMaterials) 0.42f else 0f
                         val dividerModifier = Modifier.width(1.dp).fillMaxHeight().background(LineGray)
 
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             Column(Modifier.fillMaxWidth()) {
 
                         Row(
@@ -1069,6 +1069,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                 )
                 if (inventoryExpanded) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val stockGridWidth = (if (showPanelLabels && considerMaterials) 620.dp else if (showPanelLabels || considerMaterials) 500.dp else 360.dp) + 24.dp + (if (considerThickness) 68.dp else 0.dp)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         Row(Modifier.width(stockGridWidth).height(31.dp).background(Color(0xFFE5E5E5)), verticalAlignment = Alignment.CenterVertically) {
@@ -1251,6 +1252,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                     }
                     Text(appText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."), fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
                 }
 
                 SectionBar(appText(languageCode, "گزینه‌ها", "Options"), optionsExpanded) { optionsExpanded = !optionsExpanded }
@@ -2183,7 +2185,7 @@ private fun TableCell(
 ) {
     val focusManager = LocalFocusManager.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterEnd) {
             BasicTextField(
                 value = value,
                 onValueChange = { next ->
@@ -2194,12 +2196,12 @@ private fun TableCell(
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontSize = 13.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
                     textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
                     color = Color(0xFF222222)
                 ),
                 decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
+                    Box(contentAlignment = Alignment.CenterEnd) {
                         if (value.isEmpty()) Text(hint, fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false)
                         inner()
                     }
@@ -2218,7 +2220,7 @@ private fun TextCell(
     fontSizeSp: Int = 12
 ) {
     val focusManager = LocalFocusManager.current
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
                 value = value,
@@ -2229,7 +2231,7 @@ private fun TextCell(
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontSize = fontSizeSp.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Rtl,
                     color = Color(0xFF222222)
                 ),
                 decorationBox = { inner ->
