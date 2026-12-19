@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -950,22 +951,22 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
                                         invalidateCuttingResult()
-                                    }, Modifier.weight(1f))
+                                    }, Modifier.weight(1f), testTag = "parts-width-$index")
                                     Box(dividerModifier)
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
                                         invalidateCuttingResult()
-                                    }, Modifier.weight(1f))
+                                    }, Modifier.weight(1f), testTag = "parts-length-$index")
                                 } else {
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
                                         invalidateCuttingResult()
-                                    }, Modifier.weight(1f))
+                                    }, Modifier.weight(1f), testTag = "parts-length-$index")
                                     Box(dividerModifier)
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
                                         invalidateCuttingResult()
-                                    }, Modifier.weight(1f))
+                                    }, Modifier.weight(1f), testTag = "parts-width-$index")
                                 }
                                 Box(dividerModifier)
                                 TableCell(
@@ -973,7 +974,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value))
                                         invalidateCuttingResult() },
                                     Modifier.weight(.48f),
-                                    keyboardType = KeyboardType.Number
+                                    keyboardType = KeyboardType.Number,
+                                    testTag = "parts-quantity-$index"
                                 )
                                 Box(dividerModifier)
                                 Box(
@@ -1327,21 +1329,21 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     if (widthFirst) {
                                         TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v))
                                             invalidateCuttingResult() },
-                                            Modifier.weight(.95f))
+                                            Modifier.weight(.95f), testTag = "stock-width-$index")
                                         Box(stockDivider)
                                         TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v))
                                             invalidateCuttingResult() },
-                                            Modifier.weight(.95f))
+                                            Modifier.weight(.95f), testTag = "stock-length-$index")
                                     } else {
                                         TableCell(row.length, { v ->
                                             stockRows = updateStockTableRow(stockRows, index, row.copy(length = v))
                                             invalidateCuttingResult()
-                                        }, Modifier.weight(.95f))
+                                        }, Modifier.weight(.95f), testTag = "stock-length-$index")
                                         Box(stockDivider)
                                         TableCell(row.width, { v ->
                                             stockRows = updateStockTableRow(stockRows, index, row.copy(width = v))
                                             invalidateCuttingResult()
-                                        }, Modifier.weight(.95f))
+                                        }, Modifier.weight(.95f), testTag = "stock-width-$index")
                                     }
                                     if (showPanelLabels) {
                                         Box(stockDivider)
@@ -1364,7 +1366,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Box(stockDivider)
                                     TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
                                             invalidateCuttingResult() },
-                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
+                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number, testTag = "stock-quantity-$index")
                                     Box(stockDivider)
                                     Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(
@@ -2346,13 +2348,15 @@ private fun TableCell(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    keyboardType: KeyboardType = KeyboardType.Decimal
+    keyboardType: KeyboardType = KeyboardType.Decimal,
+    testTag: String? = null
 ) {
     val focusManager = LocalFocusManager.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(modifier = modifier.fillMaxHeight().background(Color.Transparent).padding(horizontal = 3.dp), contentAlignment = Alignment.CenterEnd) {
             BasicTextField(
                 value = value,
+                modifier = if (testTag == null) Modifier else Modifier.testTag(testTag),
                 onValueChange = { next ->
                     if (next.all { it.isDigit() || it in "./- " || it == 39.toChar() || it == 34.toChar() }) onValueChange(next)
                 },
