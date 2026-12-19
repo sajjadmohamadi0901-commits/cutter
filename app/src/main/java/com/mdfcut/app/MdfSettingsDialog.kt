@@ -30,6 +30,10 @@ fun MdfSettingsDialog(
         mutableStateOf(MeasurementUnits.fromMillimetres(project.minimumTrimDimensionMm, MeasurementUnits.supportedUnit(project.unitSystem), project.decimalPlaces, project.fractionDenominator))
     }
     var stackMode by remember(project.id) { mutableIntStateOf(project.stackEqualLayouts) }
+    var edgeTrim by remember(project.id) {
+        mutableStateOf(edgeTrimDraftFromProject(project, units, decimals, fractionDenominator))
+    }
+    var validationError by remember(project.id) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -86,11 +90,16 @@ fun MdfSettingsDialog(
                     units,
                     MeasurementUnits.options.map { it.id to if (language == "en") it.titleEn else it.titleFa }
                 ) { newUnit ->
-                    val oldMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
+                    val oldMinTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
+                    val oldEdgeTrimMm = edgeTrim.toMillimetres(units, fractionDenominator)
                     units = newUnit
-                    if (oldMm != null) {
-                        minTrim = MeasurementUnits.fromMillimetres(oldMm, newUnit, decimals, fractionDenominator)
+                    if (oldMinTrimMm != null) {
+                        minTrim = MeasurementUnits.fromMillimetres(oldMinTrimMm, newUnit, decimals, fractionDenominator)
                     }
+                    if (oldEdgeTrimMm != null) {
+                        edgeTrim = edgeTrimDraftFromMillimetres(oldEdgeTrimMm, newUnit, decimals, fractionDenominator)
+                    }
+                    validationError = ""
                 }
                 SettingDropdownRow(
                     appText(language, "ابتدا عرض", "Width first"),
@@ -105,7 +114,25 @@ fun MdfSettingsDialog(
                     decimals.toString(),
                     onChange = { decimals = (it.toIntOrNull() ?: decimals).coerceIn(0, 10) }
                 )
-
+                SettingDropdownRow(
+                    appText(language, "دقت کسرها", "Fraction precision"),
+                    fractionDenominator.toString(),
+                    listOf(2, 4, 8, 16, 32, 64).map { denominator ->
+                        denominator.toString() to "1/$denominator"
+                    }
+                ) { nextValue ->
+                    val nextDenominator = nextValue.toIntOrNull()?.takeIf { it in listOf(2, 4, 8, 16, 32, 64) } ?: fractionDenominator
+                    val oldMinTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true)
+                    val oldEdgeTrimMm = edgeTrim.toMillimetres(units, fractionDenominator)
+                    fractionDenominator = nextDenominator
+                    if (oldMinTrimMm != null) {
+                        minTrim = MeasurementUnits.fromMillimetres(oldMinTrimMm, units, decimals, nextDenominator)
+                    }
+                    if (oldEdgeTrimMm != null) {
+                        edgeTrim = edgeTrimDraftFromMillimetres(oldEdgeTrimMm, units, decimals, nextDenominator)
+                    }
+                    validationError = ""
+                }
 
                 HorizontalDivider()
                 Text(appText(language, "برش و دورریز", "Cutting and offcuts"), style = MaterialTheme.typography.titleSmall)
@@ -114,6 +141,26 @@ fun MdfSettingsDialog(
                     minTrim,
                     onChange = { minTrim = it }
                 )
+                Text(
+                    appText(language, "لبه‌بری ورق", "Sheet edge trim"),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    appText(language, "مقدار حاشیه‌ای که از هر ضلع ورق خام جدا می‌شود؛ برای ضلع سالم مقدار صفر بگذارید.", "Margin removed from each edge of every stock sheet. Set a sound edge to zero."),
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SettingNumberRow(appText(language, "بالا", "Top"), edgeTrim.top, onChange = { edgeTrim = edgeTrim.copy(top = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "راست", "Right"), edgeTrim.right, onChange = { edgeTrim = edgeTrim.copy(right = it) }, modifier = Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SettingNumberRow(appText(language, "پایین", "Bottom"), edgeTrim.bottom, onChange = { edgeTrim = edgeTrim.copy(bottom = it) }, modifier = Modifier.weight(1f))
+                    SettingNumberRow(appText(language, "چپ", "Left"), edgeTrim.left, onChange = { edgeTrim = edgeTrim.copy(left = it) }, modifier = Modifier.weight(1f))
+                }
+                if (validationError.isNotBlank()) {
+                    Text(validationError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                }
                 SettingDropdownRow(
                     appText(language, "گروه‌بندی چیدمان‌های یکسان", "Group identical sheet layouts"),
                     stackMode.toString(),
@@ -129,20 +176,33 @@ fun MdfSettingsDialog(
         confirmButton = {
             TextButton(onClick = {
                 val minTrimMm = MeasurementUnits.toMillimetres(minTrim, units, fractionDenominator, allowZero = true) ?: 0
-                onSave(
-                    project.copy(
-                        languageCode = language,
-                        unitSystem = units,
-                        widthFirst = widthFirst,
-                        decimalPlaces = decimals.coerceIn(0, 10),
-                        fractionDenominator = fractionDenominator,
-                        optimizationPriority = optimizationPriority,
-                        minimizeRotations = minimizeRotations,
-                        cutOrientationPreference = cutOrientation,
-                        minimumTrimDimensionMm = minTrimMm,
-                        stackEqualLayouts = stackMode
+                val edgeTrimMm = edgeTrim.toMillimetres(units, fractionDenominator)
+                if (edgeTrimMm == null) {
+                    validationError = appText(
+                        language,
+                        "مقدار هر چهار لبه باید عدد صفر یا بزرگ‌تر باشد.",
+                        "Enter a valid zero-or-greater value for all four edges."
                     )
-                )
+                } else {
+                    onSave(
+                        project.copy(
+                            languageCode = language,
+                            unitSystem = units,
+                            widthFirst = widthFirst,
+                            decimalPlaces = decimals.coerceIn(0, 10),
+                            fractionDenominator = fractionDenominator,
+                            optimizationPriority = optimizationPriority,
+                            minimizeRotations = minimizeRotations,
+                            cutOrientationPreference = cutOrientation,
+                            minimumTrimDimensionMm = minTrimMm,
+                            stackEqualLayouts = stackMode,
+                            edgeTrimTopMm = edgeTrimMm.top,
+                            edgeTrimRightMm = edgeTrimMm.right,
+                            edgeTrimBottomMm = edgeTrimMm.bottom,
+                            edgeTrimLeftMm = edgeTrimMm.left
+                        )
+                    )
+                }
             }) { Text(appText(language, "ذخیره", "Save")) }
         },
         dismissButton = {
