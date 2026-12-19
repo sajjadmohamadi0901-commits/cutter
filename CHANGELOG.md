@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.5 — Stabilize blank-cell UI regression tests
+- Replace the unsupported Compose `assertDoesNotExist` import with an empty-semantics-query assertion compatible with the pinned Compose UI test dependency.
+- Keep the emulator regression check that empty optional material and thickness cells do not display defaults such as MDF, 16 or a dash.
+- Increase Android versionCode to 30 and versionName to 0.13.5.
+
 ## 0.13.4 — Finish inventory grid cleanup
 - Remove the remaining empty helper-text container under the stock table that prevented Kotlin compilation.
 - Make the delete-all-inventory action reset every new stock row without filling the material cell.
