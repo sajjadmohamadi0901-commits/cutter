@@ -1,5 +1,6 @@
 package com.mdfcut.app
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -57,4 +58,16 @@ class MainActivitySmokeTest {
             editorsAfter > editorsBefore
         )
     }
+    @Test
+    fun emptyOptionalCellsDoNotShowDefaultWordsOrDashes() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("مواد را در نظر بگیرد").performScrollTo().performClick()
+        composeRule.onNodeWithText("ضخامت را در نظر بگیرد").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("MDF").assertDoesNotExist()
+        composeRule.onNodeWithText("16").assertDoesNotExist()
+        composeRule.onNodeWithText("—").assertDoesNotExist()
+    }
+
 }

@@ -7,9 +7,16 @@ import org.junit.Test
 
 class PartTableBehaviorTest {
     @Test
-    fun newRowsLeaveQuantityBlankUntilEntered() {
-        assertEquals("", TableRowDraft(id = -1).quantity)
-        assertEquals("", TableRowDraft(id = -2).quantity)
+    fun newRowsLeaveQuantityMaterialAndThicknessBlankUntilEntered() {
+        val row = TableRowDraft(id = -1)
+        assertEquals("", row.quantity)
+        assertEquals("", row.material)
+        assertEquals("", row.thickness)
+    }
+
+    @Test
+    fun lengthAndWidthMapConsistentlyToCuttingEngineAxes() {
+        assertEquals(PartTableDimensions(widthMm = 1200, heightMm = 600), partTableDimensions(1200, 600))
     }
 
     @Test
@@ -167,22 +174,23 @@ class PartTableBehaviorTest {
 
     @Test
     fun stockTableStartsWithFiveRowsAndGrowsAfterACompleteBatch() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it, material = "MDF") }
+        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
         val completed = initial.last().copy(length = "280", width = "207", quantity = "3")
 
         val updated = updateStockTableRow(initial, 4, completed)
 
         assertEquals(6, updated.size)
         assertEquals(completed, updated[4])
-        assertEquals("MDF", updated[5].material)
+        assertEquals("", updated[5].material)
+        assertEquals("", updated[5].thickness)
         assertTrue(updated[5].length.isBlank())
         assertTrue(updated[5].width.isBlank())
         assertTrue(updated[5].quantity.isBlank())
     }
 
     @Test
-    fun nextStockRowInheritsMaterialThicknessGrainAndEnabledState() {
-        val initial = (0 until 5).map { TableRowDraft(-100L - it, material = "MDF") }
+    fun nextStockRowKeepsGrainAndEnabledStateButNotVisibleTextDefaults() {
+        val initial = (0 until 5).map { TableRowDraft(-100L - it) }
         val completed = initial.last().copy(
             length = "280",
             width = "207",
@@ -195,8 +203,8 @@ class PartTableBehaviorTest {
 
         val updated = updateStockTableRow(initial, 4, completed)
 
-        assertEquals("HDF", updated[5].material)
-        assertEquals("18", updated[5].thickness)
+        assertEquals("", updated[5].material)
+        assertEquals("", updated[5].thickness)
         assertEquals("VERTICAL", updated[5].grainDirection)
         assertFalse(updated[5].enabled)
         assertTrue(updated[5].length.isBlank())

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.3 — Clean input cells and synchronize cutting results
+- Keep empty material and thickness cells blank; apply defaults only internally when saving new stock or parts.
+- Leave empty banding and inventory-label cells visually blank, and remove redundant helper/metadata rows from entry tables.
+- Align CSV-imported dimensions with the manual Length × Width table order.
+- Clear old cutting results whenever part rows, stock rows, kerf, matching options or project settings change.
+- Added regression tests for blank optional fields, stock-row growth, dimension mapping and empty-cell UI behavior.
+- Increased Android versionCode to 28 and versionName to 0.13.3.
+
 ## 0.13.2 — Inventory entry verification
 - Added an accessible inventory-table menu label so the stock-entry controls can be operated and tested reliably.
 - Added an Android emulator UI regression test confirming that Add stock row creates additional editable inventory cells.

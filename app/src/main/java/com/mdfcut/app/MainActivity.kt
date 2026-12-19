@@ -73,8 +73,8 @@ internal data class TableRowDraft(
     val edgeBottom: String = "",
     val edgeRight: String = "",
     val edgeBandingConfigured: Boolean = false,
-    val material: String = "MDF",
-    val thickness: String = "16",
+    val material: String = "",
+    val thickness: String = "",
     val grainDirection: String = "UNKNOWN",
     val enabled: Boolean = true,
     val label: String = ""
@@ -129,7 +129,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var grainOrientation by remember { mutableStateOf(active.grainOrientation) }
     var showMaterialMenu by remember { mutableStateOf(false) }
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
-    var stockRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-100L-it, material = active.material) }) }
+    var stockRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-100L-it) }) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
     var overallStatsExpanded by remember { mutableStateOf(true) }
@@ -148,6 +148,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var isCalculating by remember { mutableStateOf(false) }
+
+    fun invalidateCuttingResult() {
+        result = null
+        offcutsSavedForResult = false
+    }
 
     var pagesExpanded by remember { mutableStateOf(true) }
     var inventoryExpanded by remember { mutableStateOf(true) }
@@ -223,11 +228,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             val grain = cell(values, "graindirection", "grain", "orientation", "جهت رگه")
                                 .uppercase().ifBlank { "NONE" }
                             val thickness = cell(values, "thickness", "thicknessmm", "ضخامت").toIntOrNull()?.coerceIn(1, 100) ?: 16
+                            val dimensions = partTableDimensions(length, width)
                             Part(
                                 id = System.currentTimeMillis() + index,
                                 name = cell(values, "label", "name", "کد", "برچسب").ifBlank { "قطعه \${index + 1}" },
-                                width = width,
-                                height = length,
+                                width = dimensions.widthMm,
+                                height = dimensions.heightMm,
                                 quantity = quantity,
                                 label = cell(values, "label", "name", "کد", "برچسب"),
                                 material = cell(values, "material", "جنس").ifBlank { selectedMaterial },
@@ -250,8 +256,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     partRows = imported.map {
                         TableRowDraft(
                             id = it.id,
-                            length = MeasurementUnits.fromMillimetres(it.height, unitSystem, decimalPlaces, fractionDenominator),
-                            width = MeasurementUnits.fromMillimetres(it.width, unitSystem, decimalPlaces, fractionDenominator),
+                            length = MeasurementUnits.fromMillimetres(it.width, unitSystem, decimalPlaces, fractionDenominator),
+                            width = MeasurementUnits.fromMillimetres(it.height, unitSystem, decimalPlaces, fractionDenominator),
                             quantity = it.quantity.toString(),
                             material = it.material,
                             thickness = it.thicknessMm.toString(),
@@ -362,7 +368,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         val p = projects.firstOrNull { it.id == activeId } ?: return@LaunchedEffect
         val simpleUnit = MeasurementUnits.supportedUnit(p.unitSystem)
         parts = p.parts
-        stockRows = (0 until 5).map { TableRowDraft(-100L-it, material = p.material) }
+        stockRows = (0 until 5).map { TableRowDraft(-100L-it) }
         partRows = p.parts.map { TableRowDraft(
             it.id,
             MeasurementUnits.fromMillimetres(it.width, simpleUnit, p.decimalPlaces, p.fractionDenominator),
@@ -562,19 +568,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 error = "اطلاعات ردیف ${index + 1} کامل نیست یا تعداد آن باید بین ۱ تا ۱۰۰۰ باشد."
                                 return@FloatingActionButton
                             }
+                            val dimensions = partTableDimensions(w, h)
                             val existing = parts.firstOrNull { it.id == row.id }
                             val id = existing?.id ?: (maxOf(parts.maxOfOrNull { it.id } ?: 0L, System.currentTimeMillis()) + index)
                             val basePart = existing?.copy(
-                                width = w,
-                                height = h,
+                                width = dimensions.widthMm,
+                                height = dimensions.heightMm,
                                 quantity = q,
                                 enabled = row.enabled,
                                 label = row.label,
-                                material = row.material,
+                                material = row.material.ifBlank { selectedMaterial },
                                 grainDirection = row.grainDirection,
                                 canRotate = row.grainDirection == "NONE"
                             ) ?: Part(
-                                id, "قطعه ${index + 1}", w, h, q, row.grainDirection == "NONE",
+                                id, "قطعه ${index + 1}", dimensions.widthMm, dimensions.heightMm, q, row.grainDirection == "NONE",
                                 label = row.label,
                                 material = row.material.ifBlank { selectedMaterial },
                                 grainDirection = row.grainDirection,
@@ -619,9 +626,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 val widthMm = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                                 val lengthMm = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
                                 val quantity = row.quantity.toIntOrNull()
-                                val thickness = row.thickness.toIntOrNull()
+                                val thickness = row.thickness.toIntOrNull() ?: if (considerThickness) null else 16
+                                val material = row.material.ifBlank { selectedMaterial }
                                 if (widthMm == null || lengthMm == null || quantity == null || thickness == null ||
-                                    widthMm <= 0 || lengthMm <= 0 || quantity !in 1..1000 || thickness !in 1..100 || row.material.isBlank()) {
+                                    widthMm <= 0 || lengthMm <= 0 || quantity !in 1..1000 || thickness !in 1..100 || material.isBlank()) {
                                     stockInputError = "اطلاعات ردیف موجودی ${index + 1} کامل یا معتبر نیست."
                                     return@mapIndexedNotNull null
                                 }
@@ -641,7 +649,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 StoredOffcut(
                                                     widthMm = widthMm,
                                                     heightMm = lengthMm,
-                                                    material = row.material,
+                                                    material = row.material.ifBlank { selectedMaterial },
                                                     thicknessMm = thickness,
                                                     grainDirection = row.grainDirection,
                                                     sourceProjectId = activeId,
@@ -653,7 +661,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                 }
                                 store.saveOffcuts(newStockSheets)
-                                stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong(), material = active.material) }
+                                stockRows = (0 until 5).map { TableRowDraft(-System.currentTimeMillis() - it.toLong()) }
                                 offcuts = store.loadOffcuts()
                             }
                             val available = store.loadOffcuts()
@@ -875,10 +883,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 if (widthFirst) {
                                     TableCell(row.width, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(width = value))
+                                        invalidateCuttingResult()
                                     }, Modifier.weight(1f))
                                     Box(dividerModifier)
                                     TableCell(row.length, { value ->
                                         partRows = updatePartTableRow(partRows, index, row.copy(length = value))
+                                        invalidateCuttingResult()
                                     }, Modifier.weight(1f))
                                 } else {
                                     TableCell(row.length, { value ->
@@ -892,7 +902,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 Box(dividerModifier)
                                 TableCell(
                                     row.quantity,
-                                    { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value)) },
+                                    { value -> partRows = updatePartTableRow(partRows, index, row.copy(quantity = value))
+                                        invalidateCuttingResult() },
                                     Modifier.weight(.48f),
                                     keyboardType = KeyboardType.Number
                                 )
@@ -903,21 +914,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     val summary = partRowBandingSummary(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
-                                    Text(
-                                        when (summary) {
-                                            "MIXED" -> appText(languageCode, "متفاوت", "Mixed")
-                                            "" -> appText(languageCode, "—", "—")
-                                            else -> summary
-                                        },
-                                        fontSize = 9.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    if (summary.isNotBlank()) {
+                                        Text(
+                                            if (summary == "MIXED") appText(languageCode, "متفاوت", "Mixed") else summary,
+                                            fontSize = 9.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                                 Box(dividerModifier)
                                 TextCell(
                                     row.label,
-                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) } },
+                                    { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(label = value) }
+                                        invalidateCuttingResult() },
                                     Modifier.weight(.72f),
                                     fontSizeSp = 10
                                 )
@@ -925,7 +935,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Box(dividerModifier)
                                     TextCell(
                                         row.material,
-                                        { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = value) } },
+                                        { value -> partRows = partRows.toMutableList().also { it[index] = row.copy(material = value) }
+                                        invalidateCuttingResult() },
                                         Modifier.weight(materialWeight),
                                         fontSizeSp = 9
                                     )
@@ -1019,7 +1030,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             HorizontalDivider(color = LineGray)
                         }
                     }
-                    Text(appText(languageCode, "طول، عرض، تعداد و برچسب را در ردیف وارد کن؛ روی خانه نوار بزن تا بانداژ چهار ضلع را یکسان یا جداگانه تنظیم کنی. علامت رگه بین بدون رگه، افقی و عمودی جابه‌جا می‌شود.", "Enter dimensions, quantity and label in each row. Tap Banding to set all four edges together or separately. Tap the grain icon to cycle through none, horizontal and vertical."), fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                         }
                     }
@@ -1035,7 +1045,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             }
                             DropdownMenu(expanded = showInventoryMenu, onDismissRequest = { showInventoryMenu = false }) {
                                 DropdownMenuItem(text = { Text(appText(languageCode, "افزودن ردیف موجودی", "Add stock row")) }, onClick = {
-                                    stockRows = stockRows + TableRowDraft(-System.currentTimeMillis(), material = active.material)
+                                    stockRows = stockRows + TableRowDraft(-System.currentTimeMillis())
                                     showInventoryMenu = false
                                 })
                                 DropdownMenuItem(text = { Text(appText(languageCode, "فعال/غیرفعال کردن همه", "Enable/disable all")) }, onClick = {
@@ -1150,7 +1160,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         )
                                         if (showPanelLabels) {
                                             Box(stockDivider)
-                                            Text(item.label.ifBlank { "—" }, Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                            Text(item.label, Modifier.weight(.68f).padding(horizontal = 2.dp),
                                                 fontSize = 9.sp, maxLines = 1, softWrap = false)
                                         }
                                         if (considerMaterials) {
@@ -1208,17 +1218,18 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ) { Text("⚙", color = Color(0xFF455A64), fontSize = 14.sp) }
                                         }
                                     }
-                                    if (!considerMaterials || !considerThickness || item.grainDirection != "UNKNOWN") {
+                                    val offcutMetadata = listOfNotNull(
+                                        if (!considerMaterials) item.material else null,
+                                        if (!considerThickness) item.thicknessMm.toString() + " mm" else null,
+                                        if (item.grainDirection != "UNKNOWN") when (item.grainDirection) {
+                                            "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
+                                            "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
+                                            else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
+                                        } else null
+                                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                                    if (offcutMetadata.isNotBlank()) {
                                         Text(
-                                            listOfNotNull(
-                                                if (!considerMaterials) item.material else null,
-                                                if (!considerThickness) item.thicknessMm.toString() + " mm" else null,
-                                                if (item.grainDirection != "UNKNOWN") when (item.grainDirection) {
-                                                    "HORIZONTAL" -> appText(languageCode, "رگه افقی", "Horizontal grain")
-                                                    "VERTICAL" -> appText(languageCode, "رگه عمودی", "Vertical grain")
-                                                    else -> appText(languageCode, "جهت رگه نامشخص", "Grain unknown")
-                                                } else null
-                                            ).joinToString(" · "),
+                                            offcutMetadata,
                                             Modifier.fillMaxWidth().background(Color(0xFFE0E5E8)).padding(start = 8.dp, bottom = 3.dp),
                                             fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false
                                         )
@@ -1238,10 +1249,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (widthFirst) {
-                                        TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v)) },
+                                        TableCell(row.width, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(width = v))
+                                            invalidateCuttingResult() },
                                             Modifier.weight(.95f))
                                         Box(stockDivider)
-                                        TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
+                                        TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v))
+                                            invalidateCuttingResult() },
                                             Modifier.weight(.95f))
                                     } else {
                                         TableCell(row.length, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(length = v)) },
@@ -1252,21 +1265,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     }
                                     if (showPanelLabels) {
                                         Box(stockDivider)
-                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v)) },
+                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v))
+                                            invalidateCuttingResult() },
                                             Modifier.weight(.68f), fontSizeSp = 9)
                                     }
                                     if (considerMaterials) {
                                         Box(stockDivider)
-                                        TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v)) },
+                                        TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v))
+                                            invalidateCuttingResult() },
                                             Modifier.weight(.58f), fontSizeSp = 9)
                                     }
                                     if (considerThickness) {
                                         Box(stockDivider)
-                                        TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v)) },
+                                        TableCell(row.thickness, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(thickness = v))
+                                            invalidateCuttingResult() },
                                             Modifier.weight(.48f), keyboardType = KeyboardType.Number)
                                     }
                                     Box(stockDivider)
-                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v)) },
+                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
+                                            invalidateCuttingResult() },
                                         Modifier.weight(.45f), keyboardType = KeyboardType.Number)
                                     Box(stockDivider)
                                     Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
@@ -1294,7 +1311,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         TextButton(
                                             onClick = {
                                                 stockRows = stockRows.toMutableList().also {
-                                                    it[index] = TableRowDraft(-System.currentTimeMillis() - index, material = active.material)
+                                                    it[index] = TableRowDraft(-System.currentTimeMillis() - index)
                                                 }
                                                 result = null
                                             },
@@ -1303,21 +1320,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         ) { Text("✖", color = Red, fontSize = 15.sp) }
                                     }
                                 }
-                                if (considerMaterials || considerThickness || row.grainDirection != "UNKNOWN") {
-                                    Text(
-                                        listOfNotNull(
-                                            if (considerMaterials) row.material else null,
-                                            if (considerThickness) row.thickness + " mm" else null,
-                                            if (row.grainDirection != "UNKNOWN") stockGrainLabel else null
-                                        ).joinToString(" · "),
-                                        Modifier.fillMaxWidth().background(Color(0xFFF8F8F8)).padding(start = 8.dp, bottom = 3.dp),
-                                        fontSize = 9.sp, color = Color.Gray, maxLines = 1, softWrap = false
-                                    )
-                                }
                                 HorizontalDivider(color = LineGray)
                             }
                             Text(
-                                appText(languageCode, "تکه‌های باقی‌مانده را هم در همین جدول وارد کنید.", "Enter available sheets and offcuts in this table too."),
                                 fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -1328,7 +1333,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(appText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 12.sp)
-                            SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it }, Modifier.width(82.dp))
+                            SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it; invalidateCuttingResult() }, Modifier.width(82.dp))
                         }
                         SettingsToggle(appText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
                             showPanelLabels = enabled
@@ -1351,12 +1356,22 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             } else {
                                 save(showPanelLabelsValue = false)
                             }
+                            invalidateCuttingResult()
                         }
-                        SettingsToggle(appText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) { onlyOneStockSheet = it; save(onlyOneStockSheetValue = it) }
-                        SettingsToggle(appText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) { considerMaterials = it; save(considerMaterialsValue = it) }
+                        SettingsToggle(appText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) {
+                            onlyOneStockSheet = it
+                            save(onlyOneStockSheetValue = it)
+                            invalidateCuttingResult()
+                        }
+                        SettingsToggle(appText(languageCode, "مواد را در نظر بگیرد", "Consider materials"), considerMaterials) {
+                            considerMaterials = it
+                            save(considerMaterialsValue = it)
+                            invalidateCuttingResult()
+                        }
                         SettingsToggle(appText(languageCode, "ضخامت را در نظر بگیرد", "Consider thickness"), considerThickness) {
                             considerThickness = it
                             save(considerThicknessValue = it)
+                            invalidateCuttingResult()
                         }
                         if (considerThickness) {
                             Text(
@@ -1365,7 +1380,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 color = Color.Gray
                             )
                         }
-                        SettingsToggle(appText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) { bandingEnabled = it; save(bandingEnabledValue = it) }
+                        SettingsToggle(appText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) {
+                            bandingEnabled = it
+                            save(bandingEnabledValue = it)
+                            invalidateCuttingResult()
+                        }
                         if (bandingEnabled) {
                             Text(
                                 appText(languageCode, "نوع نوار لبه هر قطعه را از دکمه لبه در همان ردیف تعیین کنید.", "Choose the edge-banding type for each part from its row action."),
@@ -1376,6 +1395,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         SettingsToggle(appText(languageCode, "جهت رگه را در نظر بگیرد", "Orientation matters"), considerGrainDirection) {
                             considerGrainDirection = it
                             save(considerGrainDirectionValue = it)
+                            invalidateCuttingResult()
                         }
                         if (considerGrainDirection) {
                             Text(
@@ -2090,6 +2110,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     edgeTrimBottomValueMm = updated.edgeTrimBottomMm,
                     edgeTrimLeftValueMm = updated.edgeTrimLeftMm
                 )
+                invalidateCuttingResult()
                 showSettingsDialog = false
             }
         )
@@ -2104,6 +2125,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             onDismiss = { editingStockRowIndex = null },
             onSave = { updated ->
                 stockRows = stockRows.toMutableList().also { it[rowIndex] = updated }
+                invalidateCuttingResult()
                 editingStockRowIndex = null
             }
         )

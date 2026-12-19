@@ -1,5 +1,11 @@
 package com.mdfcut.app
 
+internal data class PartTableDimensions(val widthMm: Int, val heightMm: Int)
+
+/** Maps displayed Length × Width to cutting-engine horizontal × vertical axes. */
+internal fun partTableDimensions(lengthMm: Int, widthMm: Int): PartTableDimensions =
+    PartTableDimensions(widthMm = lengthMm, heightMm = widthMm)
+
 /**
  * Returns a common banding value when all four edges share one selection.
  * A null result means the panel has different edge-specific values.
@@ -104,15 +110,13 @@ internal fun updateStockTableRow(
         val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
         updated += TableRowDraft(
             nextId,
-            material = updatedRow.material,
-            thickness = updatedRow.thickness,
             grainDirection = updatedRow.grainDirection,
             enabled = updatedRow.enabled
         )
     }
     while (updated.size < minimumRows.coerceAtLeast(1)) {
         val nextId = (updated.minOfOrNull { it.id } ?: 0L) - 1L
-        updated += TableRowDraft(nextId, material = updatedRow.material)
+        updated += TableRowDraft(nextId, grainDirection = updatedRow.grainDirection, enabled = updatedRow.enabled)
     }
     return updated
 }
