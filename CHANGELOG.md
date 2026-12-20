@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.9 — Offcut labels, compact options and large-order stress test
+- Add subtle centimetre dimensions inside reusable offcuts on the cutting-sheet preview, including correct labels after 90° display rotation.
+- Replace bulky option switches with compact blue checkboxes and slightly stronger option text.
+- Add a real 1,000-panel optimizer test using decimal centimetre dimensions and verify that every panel is either placed or reported as unplaced.
+- Increase Android versionCode to 34 and versionName to 0.13.9.
+
 ## 0.13.8 — Align parts table columns
 - Align the header separators with the part-entry row separators, including the grain/actions column.
 - Center the grain/actions heading over its fixed-width controls column so headings and editable cells line up consistently.
