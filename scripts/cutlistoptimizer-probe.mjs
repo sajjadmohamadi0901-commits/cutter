@@ -74,20 +74,33 @@ try {
       }
     } catch (e) { angularInfo.error = String(e); }
     const grids = [...document.querySelectorAll(".ui-grid")].map((grid,index)=> {
-      const scope = window.angular?.element(grid).scope();
-      const api = scope?.grid;
+      const element = window.angular?.element(grid);
+      const scope = element?.scope();
+      const isolated = element?.isolateScope?.();
+      const api = isolated?.grid || scope?.grid;
+      const appScope = api?.appScope;
+      const safeFunctionNames = object => Object.entries(object || {})
+        .filter(([name,value]) => typeof value === "function" && !/token|password|secret|credential|authheader/i.test(name))
+        .map(([name]) => name).slice(0,250);
       return {
         index, id:grid.id, className:grid.className,
         html:grid.querySelector(".ui-grid-canvas")?.innerHTML.slice(0,12000) || grid.innerHTML.slice(0,12000),
         scopeId:scope?.$id,
         scopeKeys:scope?Object.keys(scope).filter(k=>!k.startsWith("$")):[],
+        isolateKeys:isolated?Object.keys(isolated).filter(k=>!k.startsWith("$")):[],
         gridKeys:api?Object.keys(api):[],
+        appScopeKeys:appScope?Object.keys(appScope).filter(k=>!k.startsWith("$")).slice(0,250):[],
+        appFunctions:safeFunctionNames(appScope),
         dataLength:api?.options?.data?.length,
-        columnDefs:api?.options?.columnDefs?.map(c=>({name:c.name,field:c.field,displayName:c.displayName,enableCellEdit:c.enableCellEdit}))
+        columnDefs:api?.options?.columnDefs?.map(c=>({
+          name:c.name,field:c.field,displayName:c.displayName,
+          enableCellEdit:c.enableCellEdit, enableCellEditOnFocus:c.enableCellEditOnFocus,
+          cellTemplate:c.cellTemplate?.slice?.(0,500)
+        }))
       };
     });
     return {
-      title:document.title,url:location.href,bodyText:(document.body?.innerText||"").slice(0,12000),
+      title:document.title,url:location.href,angularVersion:window.angular?.version?.full || null,bodyText:(document.body?.innerText||"").slice(0,12000),
       controls:nodes.slice(0,300).map((e,index)=>{const r=e.getBoundingClientRect();return {index,tag:e.tagName,type:e.getAttribute("type"),name:e.getAttribute("name"),id:e.id||"",placeholder:e.getAttribute("placeholder")||"",ariaLabel:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",role:e.getAttribute("role")||"",value:"value" in e?e.value:"",text:(e.innerText||e.textContent||"").trim().replace(/\\s+/g," ").slice(0,160),visible:r.width>0&&r.height>0,outerHTML:e.outerHTML.slice(0,500)}}),
       fileInputs:nodes.filter(e=>e.tagName==="INPUT"&&e.getAttribute("type")==="file").length,
       scripts,angular:typeof window.angular,angularInfo,grids
