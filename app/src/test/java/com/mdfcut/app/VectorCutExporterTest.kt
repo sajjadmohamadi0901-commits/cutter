@@ -37,7 +37,7 @@ class VectorCutExporterTest {
         val svg = VectorCutExporter.svgDocument(sheet)
         val dxf = VectorCutExporter.dxfDocument(sheet)
 
-        assertTrue(svg.contains("id=\\"offcut-labels\\""))
+        assertTrue(svg.contains("id=\"offcut-labels\""))
         assertTrue(svg.contains("#949da2"))
         assertTrue(svg.contains("39.5×80"))
         assertTrue(dxf.contains("OFFCUT_LABELS"))
