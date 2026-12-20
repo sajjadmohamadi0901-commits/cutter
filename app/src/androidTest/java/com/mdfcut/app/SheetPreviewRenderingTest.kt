@@ -15,10 +15,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -211,4 +213,81 @@ class SheetPreviewRenderingTest {
         return changed
     }
 
+    @Test
+    fun fullScreenSheetUsesTheAvailablePhoneWidthAndHeight() {
+        val sheet = SheetResult(
+            index = 1,
+            placements = listOf(
+                Placement(
+                    Part(31L, "Tall panel", 700, 1200, 1, label = "پهلو بلند"),
+                    0, 0, 700, 1200, false
+                ),
+                Placement(
+                    Part(32L, "Shelf", 900, 400, 1, label = "طبقه"),
+                    700, 0, 900, 400, false
+                )
+            ),
+            sheetWidth = 2800,
+            sheetHeight = 2070,
+            usedArea = 1200000L,
+            cutSteps = listOf(
+                CutStep(1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 2070.0, "Tall panel")
+            ),
+            offcuts = listOf(Offcut(1600, 0, 1200, 2070))
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .padding(8.dp)
+                ) {
+                    SheetPreview(
+                        sheet = sheet,
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        unitSystem = MeasurementUnits.CM,
+                        showDimensions = true,
+                        filledPanels = true,
+                        showCutOrder = true,
+                        showBandingMarkers = true
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        val fullScreenBounds = composeRule
+            .onNodeWithTag("mdfcut-fullscreen-sheet")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val displayMetrics = InstrumentationRegistry
+            .getInstrumentation()
+            .targetContext
+            .resources
+            .displayMetrics
+
+        assertTrue(
+            "Full-screen preview should use almost the whole available display width. " +
+                "actual=" + fullScreenBounds.width + ", display=" + displayMetrics.widthPixels,
+            fullScreenBounds.width >= displayMetrics.widthPixels * 0.95f
+        )
+        assertTrue(
+            "Full-screen preview should use the available display height, not the embedded card height. " +
+                "actual=" + fullScreenBounds.height + ", display=" + displayMetrics.heightPixels,
+            fullScreenBounds.height >= displayMetrics.heightPixels * 0.75f
+        )
+
+        composeRule.onNodeWithContentDescription("بستن تمام‌صفحه")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+    }
 }
