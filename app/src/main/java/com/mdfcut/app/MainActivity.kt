@@ -1,5 +1,9 @@
 package com.mdfcut.app
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
@@ -212,6 +216,81 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     fun invalidateCuttingResult() {
         result = null
         offcutsSavedForResult = false
+    }
+
+    var showVoicePartConfirmation by remember { mutableStateOf(false) }
+    var recognizedPartSpeech by remember { mutableStateOf("") }
+    var voicePartDraft by remember { mutableStateOf<List<SpokenPartDimension>>(emptyList()) }
+
+    val voicePartInputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { speechResult ->
+        if (speechResult.resultCode == Activity.RESULT_OK) {
+            val spokenText = speechResult.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            val parsed = SpokenPartInputParser.parse(spokenText)
+            if (parsed.isEmpty()) {
+                error = "اندازه‌ای تشخیص داده نشد. مثلاً بگویید: ۱۰۰ در ۵۷ یک عدد."
+            } else {
+                recognizedPartSpeech = spokenText
+                voicePartDraft = parsed
+                showVoicePartConfirmation = true
+                error = ""
+            }
+        }
+    }
+
+    fun startVoicePartInput() {
+        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (languageCode.startsWith("en")) "en-US" else "fa-IR")
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                if (languageCode.startsWith("en")) "Say a part size, for example: 100 by 57, one piece"
+                else "اندازه قطعه را بگویید؛ مثلاً ۱۰۰ در ۵۷ یک عدد"
+            )
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+        }
+        try {
+            voicePartInputLauncher.launch(speechIntent)
+        } catch (_: ActivityNotFoundException) {
+            error = "سرویس تشخیص گفتار روی این گوشی در دسترس نیست."
+        } catch (failure: Exception) {
+            error = failure.message ?: "بازکردن تشخیص گفتار ممکن نشد."
+        }
+    }
+
+    fun insertRecognizedPartRows() {
+        if (voicePartDraft.isEmpty()) return
+        val updatedRows = partRows.toMutableList()
+        voicePartDraft.forEachIndexed { index, spokenPart ->
+            var targetIndex = updatedRows.indexOfFirst {
+                it.length.isBlank() && it.width.isBlank() && it.quantity.isBlank()
+            }
+            if (targetIndex < 0) {
+                updatedRows.add(
+                    TableRowDraft(
+                        id = -(System.currentTimeMillis() * 1000L + index + 1L),
+                        grainDirection = "NONE"
+                    )
+                )
+                targetIndex = updatedRows.lastIndex
+            }
+            val target = updatedRows[targetIndex]
+            updatedRows[targetIndex] = target.copy(
+                length = spokenPart.length,
+                width = spokenPart.width,
+                quantity = spokenPart.quantity.toString()
+            )
+        }
+        partRows = updatedRows
+        invalidateCuttingResult()
+        showVoicePartConfirmation = false
+        error = "${voicePartDraft.size} ردیف اندازه به جدول صفحه‌ها وارد شد."
+        voicePartDraft = emptyList()
+        recognizedPartSpeech = ""
     }
 
     var pagesExpanded by remember { mutableStateOf(true) }
@@ -834,6 +913,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${appText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
+                    IconButton(
+                        onClick = { startVoicePartInput() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Mic,
+                            contentDescription = appText(languageCode, "ورود گفتاری اندازه‌ها", "Speak part dimensions"),
+                            tint = Blue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Box {
                         TextButton(onClick = { showPartsMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
                             Icon(Icons.Default.Menu, contentDescription = appText(languageCode, "منوی جدول", "Grid menu"), tint = Color(0xFF455A64))
@@ -2071,6 +2161,73 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 Spacer(Modifier.height(85.dp))
             }
         }
+    }
+
+    if (showVoicePartConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showVoicePartConfirmation = false },
+            title = { Text(appText(languageCode, "تأیید اندازه‌های شنیده‌شده", "Confirm spoken dimensions")) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        appText(languageCode, "متن تشخیص‌داده‌شده:", "Recognized speech:") + " " + recognizedPartSpeech,
+                        fontSize = 12.sp,
+                        color = Color(0xFF455A64)
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFFE9EEF1)).padding(7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(appText(languageCode, "طول", "Length"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(appText(languageCode, "عرض", "Width"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(appText(languageCode, "تعداد", "Qty"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    voicePartDraft.forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(item.length, fontSize = 13.sp)
+                            Text(item.width, fontSize = 13.sp)
+                            Text(item.quantity.toString(), fontSize = 13.sp)
+                        }
+                    }
+                    Text(
+                        appText(
+                            languageCode,
+                            "اعداد بر اساس واحد فعلی پروژه وارد می‌شوند. در صورت درست بودن، ثبت را بزنید.",
+                            "Values use the project's current unit. Review them, then add them to the table."
+                        ),
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { insertRecognizedPartRows() }) {
+                    Text(appText(languageCode, "ثبت در صفحه‌ها", "Add to parts"))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showVoicePartConfirmation = false
+                        voicePartDraft = emptyList()
+                    }) {
+                        Text(appText(languageCode, "لغو", "Cancel"))
+                    }
+                    TextButton(onClick = {
+                        showVoicePartConfirmation = false
+                        startVoicePartInput()
+                    }) {
+                        Text(appText(languageCode, "دوباره گفتن", "Try again"))
+                    }
+                }
+            }
+        )
     }
 
     if (showEncryptedBackupExportDialog) {

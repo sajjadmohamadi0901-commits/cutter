@@ -1,4 +1,12 @@
 # Changelog
+## 0.14.3 — Persian voice entry for part dimensions
+- Add a microphone action beside the Parts table to dictate dimensions instead of typing them.
+- Parse phrases such as “100 در 57 یک عدد” and “صد در پنجاه و هفت سه عدد” into Length, Width and Quantity.
+- Support Persian and Arabic digits, common Persian number words, explicit quantities, and multiple entries separated by commas or “بعدی”.
+- Show a review dialog with the recognized phrase and parsed rows before inserting them into the Parts table.
+- Fill existing blank rows first and append rows only when needed; respect the project's current measurement unit.
+- Add parser unit tests and advance Android versionCode to 38 / versionName to 0.14.3.
+
 ## 0.14.2 — Compact PVC marks and full-screen sheet preview
 - Replace the input banding tick with a tiny four-edge diagram showing exactly which sides receive PVC.
 - Draw selected PVC edges as thin dotted orange lines and move the sheet toolbar above the drawing, matching the Cut List Optimizer layout.
