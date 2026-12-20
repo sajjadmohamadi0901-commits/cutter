@@ -316,7 +316,9 @@ object CuttingEngine {
      val validH = gh == 0 || (gh >= kerf && gh - kerf >= options.minimumTrimDimensionMm)
      if (w <= r.w && h <= r.h && validW && validH) {
       val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
-      val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
+      val rotationPenalty = if (options.minimizeRotations && rot) {
+       if (placementScoringMode == 6) 2_000_000_000_000_000_000L else 1_000_000_000_000L
+      } else 0L
       val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
      }
@@ -349,7 +351,10 @@ object CuttingEngine {
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
      val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
-     return base + if (options.minimizeRotations && rotatedCandidate) 1_000_000_000_000L else 0L
+     val rotationPenalty = if (options.minimizeRotations && rotatedCandidate) {
+      if (placementScoringMode == 6) 2_000_000_000_000_000_000L else 1_000_000_000_000L
+     } else 0L
+     return base + rotationPenalty
     }
     val normalScore = if (normal) fitScore(part.width, part.height, false) else Long.MAX_VALUE
     val rotatedScore = if (rotated) fitScore(part.height, part.width, true) else Long.MAX_VALUE
@@ -430,11 +435,12 @@ object CuttingEngine {
     (rect.y + height).toLong() * 1_000L + rect.x
    5 -> kotlin.math.abs(gapW - gapH).toLong() * 1_000_000_000L +
     unusedArea * 1_000L + (rect.y + height)
-   // Largest-free-space-first: choose the biggest available rectangle before
-   // considering how tightly the current (area-descending) panel fits inside it.
-   // The secondary terms prefer less leftover area and then a shorter residual edge.
-   6 -> -(rect.w.toLong() * rect.h) * 1_000_000L +
-    unusedArea * 100L + shortSide
+   // Largest-free-space-first: the free rectangle's area is the primary key.
+   // A 100,000-point multiplier makes even a 1 mm² area difference outweigh
+   // the capped secondary fit score, without risking Long overflow at max dimensions.
+   // Rotation preference is handled with a separate, larger penalty above.
+   6 -> -(rect.w.toLong() * rect.h) * 100_000L +
+    minOf(unusedArea, 90_000L) + minOf(shortSide, 9_999)
    else -> shortSide.toLong() * 1_000_000L + longSide
   }
  }
