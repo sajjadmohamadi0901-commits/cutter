@@ -35,14 +35,17 @@ class SheetPreviewRenderingTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun sheetPreviewShowsSummaryAndToolbarActionsWork() {
+    fun sheetPreviewShowsSummaryBandingAndToolbarActionsWork() {
         val firstPart = Part(
             id = 1L,
             name = "Door",
             width = 600,
             height = 400,
             quantity = 1,
-            label = "درب"
+            label = "درب",
+            edgeTop = "PVC 1 mm",
+            edgeLeft = "PVC 1 mm",
+            edgeBandingConfigured = true
         )
         val secondPart = Part(
             id = 2L,
@@ -95,7 +98,11 @@ class SheetPreviewRenderingTest {
                         sheet = sheet,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         showLabels = true,
-                        unitSystem = MeasurementUnits.CM
+                        unitSystem = MeasurementUnits.CM,
+                        showDimensions = true,
+                        filledPanels = true,
+                        showCutOrder = true,
+                        showBandingMarkers = true
                     )
                 }
             }
@@ -105,6 +112,7 @@ class SheetPreviewRenderingTest {
         composeRule.onNodeWithText("ورق 1").assertIsDisplayed()
         composeRule.onNodeWithText("3 قطعه").assertIsDisplayed()
         composeRule.onNodeWithText("1 پرت").assertIsDisplayed()
+        composeRule.onNodeWithText("بانداژ").assertIsDisplayed()
 
         // Save the real Compose rendering from the emulator so the preview can be reviewed.
         val screenshot = composeRule.onRoot().captureToImage().asAndroidBitmap()
@@ -120,8 +128,6 @@ class SheetPreviewRenderingTest {
 
         composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
-        composeRule.onNodeWithContentDescription("نمایش ابعاد").performClick()
-        composeRule.onNodeWithContentDescription("نمایش ابعاد").performClick()
         composeRule.onNodeWithContentDescription("چرخش ۹۰ درجه").performClick()
         composeRule.onNodeWithContentDescription("فعال‌سازی جابه‌جایی و بزرگ‌نمایی").performClick()
         composeRule.waitForIdle()
