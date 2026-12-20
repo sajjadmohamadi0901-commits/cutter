@@ -58,10 +58,17 @@ try {
             while (child) { queue.push(child); child = child.$nextSibling; }
           }
         }
-        for (const name of ["cutListService","panelListService","projectService","configurationService","appConfig","dimensionProcessor","diagramService"]) {
+        // Record public, client-side framework and service names only. Do not inspect
+        // authentication tokens, private account data, hidden endpoints or credentials.
+        for (const name of ["CutListCfg","ClientInfo","TilingData","AuthService","TilingService","DrawService","PanelListService","ProjectService","DimensionProcessor","MaterialService","CutListService","ConfigurationProperties"]) {
           try {
             const service = injector.get(name);
-            angularInfo.services[name] = {keys:Object.keys(service||{}),prototypeKeys:Object.getOwnPropertyNames(Object.getPrototypeOf(service||{})).slice(0,100),summary:Object.fromEntries(Object.entries(service||{}).filter(([k,v])=>!k.startsWith("$")&&(typeof v!=="function")).map(([k,v])=>[k,Array.isArray(v)?{type:"array",length:v.length,sample:v.slice(0,2)}:typeof v==="object"&&v?{type:"object",keys:Object.keys(v).slice(0,40)}:v]).slice(0,50))};
+            const prototype = Object.getPrototypeOf(service || {});
+            angularInfo.services[name] = {
+              keys:Object.keys(service||{}).filter(k=>!k.toLowerCase().includes("token")&&!k.toLowerCase().includes("password")),
+              methodNames:Object.getOwnPropertyNames(prototype||{}).filter(k=>k!=="constructor").slice(0,120),
+              functionNames:Object.entries(service||{}).filter(([k,v])=>typeof v==="function"&&!/token|password|secret|credential/i.test(k)).map(([k])=>k).slice(0,120)
+            };
           } catch {}
         }
       }
