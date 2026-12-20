@@ -2884,7 +2884,7 @@ internal fun SheetPreview(
                     ).any(String::isNotBlank)
                 }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(0xFFE08A36), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.4.dp.toPx())) }
+                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(0xFFE08A36), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.4.dp.toPx()))) }
                     Text("نوار PVC", fontSize = 9.sp, color = Color(0xFF9A632B))
                 }
                 Spacer(Modifier.width(7.dp))
