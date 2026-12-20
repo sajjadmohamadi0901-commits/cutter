@@ -1,4 +1,11 @@
 # Changelog
+## 0.14.8 — Live optimization progress
+- Replace the calculation spinner-only feedback with a determinate percentage indicator that advances while each layout candidate and physical panel is evaluated.
+- Track progress across the full inventory-selection search, including comparisons between compatible stock batches and repeated sheet selections.
+- Keep progress monotonic and report 100% when the search finishes, including early completion, single-sheet mode and cases where no compatible layout can be selected.
+- Add regression tests for monotonic progress and final completion in both the single-sheet optimizer and inventory optimizer.
+- Increase Android versionCode to 43 and versionName to 0.14.8.
+
 ## 0.14.7 — Full-screen results, editable stock quantities and deeper optimization
 - Keep the dedicated CutList-style results workspace: after calculation, the sheet diagram uses the available screen area, with sheet navigation at the top and results/export actions at the bottom.
 - Group physically equivalent saved stock sheets into one inventory row and show the actual quantity instead of a hard-coded 1. Tapping the quantity opens an editor; increasing/decreasing it creates/removes physical sheet records without changing dimensions or metadata. Dimension/metadata edits, enable/disable, delete and CSV export operate on the complete batch.
