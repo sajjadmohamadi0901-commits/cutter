@@ -3423,7 +3423,8 @@ internal fun optimizeFromInventory(
     cuttingOptions: CuttingOptions = CuttingOptions(),
     considerMaterials: Boolean = false,
     considerGrainDirection: Boolean = false,
-    considerThickness: Boolean = false
+    considerThickness: Boolean = false,
+    onProgress: ((Int) -> Unit)? = null
 ): CuttingResult {
     require(inventory.any { it.enabled }) { "هیچ ورق فعالی در موجودی وجود ندارد." }
     data class StockKey(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int)
@@ -3455,9 +3456,32 @@ internal fun optimizeFromInventory(
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
     val priority = optimizationPriority.coerceIn(0, 3)
+    val maximumRounds = batches.sumOf { it.quantity }.coerceAtLeast(1)
+    var completedRounds = 0
+    var lastReportedProgress = 0
+    fun reportProgress(fraction: Double) {
+        val percent = (fraction.coerceIn(0.0, 1.0) * 100.0)
+            .toInt()
+            .coerceIn(lastReportedProgress, 100)
+        if (percent > lastReportedProgress) {
+            lastReportedProgress = percent
+            onProgress?.invoke(percent)
+        }
+    }
+    onProgress?.invoke(0)
 
     while (remaining.isNotEmpty()) {
-        val candidates = batches.mapIndexedNotNull { index, batch ->
+        val activeBatches = batches.withIndex().filter { it.value.quantity > 0 }
+        if (activeBatches.isEmpty()) break
+        val candidates = activeBatches.mapIndexedNotNull { candidatePosition, indexedBatch ->
+            val index = indexedBatch.index
+            val batch = indexedBatch.value
+            fun reportCandidateProgress(candidatePercent: Int) {
+                val withinRound = (candidatePosition + candidatePercent.coerceIn(0, 100) / 100.0) /
+                    activeBatches.size.toDouble()
+                reportProgress((completedRounds + withinRound) / maximumRounds.toDouble())
+            }
+            try {
             if (batch.quantity <= 0) return@mapIndexedNotNull null
             val eligibleParts = remaining.filter { part ->
                 val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
@@ -3479,7 +3503,8 @@ internal fun optimizeFromInventory(
                     kerfMm,
                     eligibleParts,
                     cuttingOptions.copy(optimizationPriority = priority),
-                    maxSheets = 1
+                    maxSheets = 1,
+                    onProgress = ::reportCandidateProgress
                 )
             }.getOrNull() ?: return@mapIndexedNotNull null
             val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
@@ -3488,6 +3513,9 @@ internal fun optimizeFromInventory(
             val afterCount = after.sumOf { it.quantity }
             if (afterCount >= beforeCount) return@mapIndexedNotNull null
             Candidate(index, firstSheet, after, beforeCount - afterCount)
+            } finally {
+                reportCandidateProgress(100)
+            }
         }
 
         val best = when (priority) {
@@ -3534,10 +3562,12 @@ internal fun optimizeFromInventory(
             sourceStockId = consumedStockId
         )
         selectedBatch.quantity--
+        completedRounds++
         remaining = best.remaining
         if (onlyOneSheet) break
     }
 
+    reportProgress(1.0)
     return CuttingResult(chosenSheets, remaining, kerfMm)
 }
 
