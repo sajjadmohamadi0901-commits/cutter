@@ -21,15 +21,11 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Inspect CutList Optimizer public web app
         run: node scripts/cutlistoptimizer-probe.mjs
-      - name: Test one-million quantity through the public UI
-        run: node scripts/cutlistoptimizer-million-ui-test.mjs
       - name: Upload browser probe
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: CutList-Optimizer-browser-probe
-          path: |
-            artifacts/cutlistoptimizer-probe/
-            artifacts/cutlistoptimizer-million/
+          path: artifacts/cutlistoptimizer-probe/
           if-no-files-found: warn
           retention-days: 7
