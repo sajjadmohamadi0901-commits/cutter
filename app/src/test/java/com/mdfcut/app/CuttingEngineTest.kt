@@ -439,6 +439,45 @@ class CuttingEngineTest {
   validate(result)
  }
 
+ @Test fun acceptsOneMillionRequestedPanelsAndAccountsForTheSheetLimit() {
+  val progress = mutableListOf<Int>()
+  val source = Part(19001, "Million-count source", 100, 100, 1_000_000, canRotate = true)
+  val startedAt = System.nanoTime()
+  val result = CuttingEngine.optimize(
+   1000, 1000, 0, listOf(source), maxSheets = 1,
+   onProgress = { progress += it }
+  )
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+
+  val placed = result.sheets.sumOf { it.placements.size }
+  val unplaced = result.unplaced.sumOf { it.quantity }
+  assertEquals(1_000_000, placed + unplaced)
+  assertEquals(100, placed)
+  assertEquals(999_900, unplaced)
+  assertTrue("Million-count bounded-sheet run should finish quickly; took \${elapsedMillis}ms", elapsedMillis < 30_000)
+  assertEquals(100, progress.last())
+  validate(result)
+ }
+
+ @Test fun largeInventoryBatchIsPackedInBulkInsteadOfReoptimizingEverySheet() {
+  val inventory = listOf(
+   StoredOffcut(id = "bulk-stock-a", widthMm = 1000, heightMm = 1000),
+   StoredOffcut(id = "bulk-stock-b", widthMm = 1000, heightMm = 1000)
+  )
+  val parts = listOf(Part(19002, "Full sheet panel", 1000, 1000, 6000, false))
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false
+  )
+
+  assertEquals(2, result.sheets.size)
+  assertEquals(setOf("bulk-stock-a", "bulk-stock-b"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
+  assertEquals(2, result.sheets.sumOf { it.placements.size })
+  assertEquals(5998, result.unplaced.sumOf { it.quantity })
+ }
+
  @Test fun fiveHundredRandomLayoutsRemainValid() {
   val random=Random(20261217)
   repeat(500) {

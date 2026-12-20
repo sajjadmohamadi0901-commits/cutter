@@ -1,4 +1,13 @@
 # Changelog
+## 0.14.9 — High-volume optimization foundation
+- Raise the physical-panel input ceiling from 5,000 to 1,000,000 and allow a part-row quantity up to that ceiling.
+- Keep the existing multi-start guillotine search for jobs up to 5,000 panels; add a quantity-compressed shelf-guillotine path for larger jobs to avoid expanding duplicate Part objects or repeatedly scanning a growing free-rectangle list.
+- Evaluate legal 0°/90° orientations per high-volume placement, honor fixed-grain rotation restrictions, kerf, edge trim, minimum remnant dimensions and horizontal/vertical cut preference.
+- Optimize large inventory jobs in stock batches instead of re-running a full search once per consumed sheet.
+- Add million-quantity accounting and bulk-inventory regression tests.
+- Increase Android versionCode to 44 and versionName to 0.14.9.
+
+
 ## 0.14.8 — Live optimization progress
 - Replace the calculation spinner-only feedback with a determinate percentage indicator that advances while each layout candidate and physical panel is evaluated.
 - Track progress across the full inventory-selection search, including comparisons between compatible stock batches and repeated sheet selections.

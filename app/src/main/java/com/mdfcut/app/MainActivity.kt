@@ -452,7 +452,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     }
                     require(imported.isNotEmpty()) { "هیچ ردیف معتبر قطعه‌ای در CSV پیدا نشد." }
                     require(imported.sumOf { it.quantity.toLong() } <= CuttingEngine.MAX_TOTAL_PARTS) {
-                        "تعداد کل قطعات CSV از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+                        "تعداد کل قطعات CSV از سقف مجاز ۱٬۰۰۰٬۰۰۰ عدد بیشتر است."
                     }
                     parts = imported
                     partRows = imported.map {
@@ -825,8 +825,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             val w = MeasurementUnits.toMillimetres(row.length, unitSystem, fractionDenominator)
                             val h = MeasurementUnits.toMillimetres(row.width, unitSystem, fractionDenominator)
                             val q = row.quantity.toIntOrNull()
-                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q !in 1..1000) {
-                                error = "اطلاعات ردیف ${index + 1} کامل نیست یا تعداد آن باید بین ۱ تا ۱۰۰۰ باشد."
+                            if (w == null || h == null || q == null || w <= 0 || h <= 0 || q !in 1..CuttingEngine.MAX_TOTAL_PARTS) {
+                                error = "اطلاعات ردیف ${index + 1} کامل نیست یا تعداد آن باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ باشد."
                                 return@FloatingActionButton
                             }
                             val dimensions = partTableDimensions(w, h)
@@ -853,7 +853,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         }
                         val enteredParts = parsedRows.map { it.second }
                         if (enteredParts.sumOf { it.quantity.toLong() } > CuttingEngine.MAX_TOTAL_PARTS) {
-                            error = "تعداد کل قطعات از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+                            error = "تعداد کل قطعات از سقف مجاز ۱٬۰۰۰٬۰۰۰ عدد بیشتر است."
                             return@FloatingActionButton
                         }
                         if (enteredParts.isNotEmpty()) {
@@ -3469,6 +3469,94 @@ internal fun optimizeFromInventory(
         }
     }
     onProgress?.invoke(0)
+
+    // Evaluate large orders in bulk per stock batch instead of re-running a full
+    // optimization once for every physical sheet. The normal one-sheet chooser is kept.
+    if (!onlyOneSheet && remaining.sumOf { it.quantity.toLong() } > CuttingEngine.HIGH_VOLUME_THRESHOLD) {
+        data class BulkCandidate(val batchIndex: Int, val result: CuttingResult, val remaining: List<Part>)
+        val resultComparator = cuttingResultComparator(priority)
+        val totalInventorySheets = batches.sumOf { it.quantity }.coerceAtLeast(1)
+        var consumedInventorySheets = 0
+        var bulkProgress = 0
+
+        while (remaining.isNotEmpty()) {
+            val beforeCount = remaining.sumOf { it.quantity.toLong() }
+            if (batches.none { it.quantity > 0 }) break
+            val activeBatchCount = batches.count { it.quantity > 0 }.coerceAtLeast(1)
+
+            val candidates = batches.withIndex().mapIndexedNotNull { candidatePosition, indexedBatch ->
+                val batchIndex = indexedBatch.index
+                val batch = indexedBatch.value
+                if (batch.quantity <= 0) return@mapIndexedNotNull null
+
+                val eligibleParts = remaining.filter { part ->
+                    val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
+                    val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
+                        batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
+                    val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
+                    materialMatches && grainMatches && thicknessMatches
+                }.map { part ->
+                    if (considerGrainDirection && part.grainDirection != "NONE") part.copy(canRotate = false)
+                    else part
+                }
+                if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
+
+                val packed = runCatching {
+                    CuttingEngine.optimize(
+                        batch.width,
+                        batch.height,
+                        kerfMm,
+                        eligibleParts,
+                        cuttingOptions.copy(optimizationPriority = priority),
+                        maxSheets = batch.quantity,
+                        onProgress = { candidateProgress ->
+                            val inCandidate = candidatePosition * 100 + candidateProgress.coerceIn(0, 100)
+                            val withinRound = inCandidate.toLong() * 70L / (100L * activeBatchCount)
+                            val scaled = (consumedInventorySheets.toLong() * 70L / totalInventorySheets + withinRound)
+                                .toInt().coerceIn(0, 89)
+                            if (scaled > bulkProgress) {
+                                bulkProgress = scaled
+                                onProgress?.invoke(scaled)
+                            }
+                        }
+                    )
+                }.getOrNull() ?: return@mapIndexedNotNull null
+                if (packed.sheets.isEmpty()) return@mapIndexedNotNull null
+
+                val after = subtractPlacedParts(remaining, packed.sheets)
+                if (after.sumOf { it.quantity.toLong() } >= beforeCount) return@mapIndexedNotNull null
+                BulkCandidate(batchIndex, packed.copy(unplaced = after), after)
+            }
+
+            val best = candidates.minWithOrNull { first, second ->
+                resultComparator.compare(first.result, second.result)
+            } ?: break
+
+            val selectedBatch = batches[best.batchIndex]
+            val sheetCount = best.result.sheets.size
+            val consumedIds = selectedBatch.stockIds.take(sheetCount)
+            selectedBatch.stockIds.subList(0, sheetCount).clear()
+            selectedBatch.quantity -= sheetCount
+            chosenSheets += best.result.sheets.mapIndexed { index, sheet ->
+                sheet.copy(
+                    index = chosenSheets.size + index + 1,
+                    material = selectedBatch.material,
+                    grainDirection = selectedBatch.grain,
+                    thicknessMm = selectedBatch.thickness,
+                    sourceStockId = consumedIds[index]
+                )
+            }
+            consumedInventorySheets += sheetCount
+            remaining = best.remaining
+            val scaled = (consumedInventorySheets.toLong() * 90L / totalInventorySheets).toInt().coerceIn(0, 90)
+            if (scaled > bulkProgress) {
+                bulkProgress = scaled
+                onProgress?.invoke(scaled)
+            }
+        }
+        onProgress?.invoke(100)
+        return CuttingResult(chosenSheets, remaining, kerfMm)
+    }
 
     while (remaining.isNotEmpty()) {
         val activeBatches = batches.withIndex().filter { it.value.quantity > 0 }

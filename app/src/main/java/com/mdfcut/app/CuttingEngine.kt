@@ -187,7 +187,12 @@ object CuttingEngine {
   }
   val totalPieces = activeInput.sumOf { it.quantity.toLong() }
   require(totalPieces <= MAX_TOTAL_PARTS) {
-   "تعداد کل قطعات از سقف مجاز ۵٬۰۰۰ عدد بیشتر است."
+   "تعداد کل قطعات از سقف مجاز ۱٬۰۰۰٬۰۰۰ عدد بیشتر است."
+  }
+  if (totalPieces > HIGH_VOLUME_THRESHOLD) {
+   val largeResult = optimizeHighVolume(stockW, stockH, kerf, activeInput, options, maxSheets, onProgress)
+   validateCuttingResultGeometry(largeResult, options.edgeTrim)
+   return largeResult
   }
   val area: (Part) -> Long = { it.width.toLong() * it.height }
   val longest: (Part) -> Int = { maxOf(it.width, it.height) }
@@ -267,6 +272,254 @@ object CuttingEngine {
   validateCuttingResultGeometry(best, options.edgeTrim)
   onProgress?.invoke(100)
   return best
+ }
+
+ private data class ShelfPlacement(
+  val part: Part, val x: Int, val y: Int, val width: Int, val height: Int, val rotated: Boolean
+ )
+ private data class ShelfRow(
+  val y: Int, val height: Int, var cursorX: Int = 0,
+  val placements: MutableList<ShelfPlacement> = mutableListOf()
+ )
+ private data class ShelfSheet(val rows: MutableList<ShelfRow> = mutableListOf())
+
+ /**
+  * Quantity-compressed, bounded-memory fallback for very large jobs. Small and medium
+  * jobs retain the deeper multi-start search. Large jobs use guillotine-compatible
+  * shelves and evaluate both permitted panel orientations without expanding quantity
+  * into a second million-element Part list or rescanning a growing free-rectangle list.
+  */
+ private fun optimizeHighVolume(
+  stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions,
+  maxSheets: Int?, onProgress: ((Int) -> Unit)?
+ ): CuttingResult {
+  val trim = options.edgeTrim
+  val transpose = options.cutOrientationPreference == 2
+  val layoutW = if (transpose) stockH - trim.top - trim.bottom else stockW - trim.left - trim.right
+  val layoutH = if (transpose) stockW - trim.left - trim.right else stockH - trim.top - trim.bottom
+  val minRemnant = options.minimumTrimDimensionMm
+  fun validRemainder(gap: Int): Boolean = gap == 0 || (gap >= kerf && gap - kerf >= minRemnant)
+
+  data class Orientation(val width: Int, val height: Int, val rotated: Boolean, val score: Long)
+  fun orientations(part: Part): List<Triple<Int, Int, Boolean>> {
+   val normal = if (transpose) Triple(part.height, part.width, false) else Triple(part.width, part.height, false)
+   val choices = mutableListOf(normal)
+   if (part.canRotate && part.width != part.height) {
+    choices += if (transpose) Triple(part.width, part.height, true) else Triple(part.height, part.width, true)
+   }
+   return choices
+  }
+  fun chooseForRow(part: Part, row: ShelfRow): Orientation? {
+   var best: Orientation? = null
+   for ((w, h, rotated) in orientations(part)) {
+    if (w > layoutW - row.cursorX || h > row.height) continue
+    val gap = layoutW - row.cursorX - w
+    if (!validRemainder(gap)) continue
+    val base = gap.toLong() * row.height + (row.height - h).toLong() * w
+    val score = base + if (options.minimizeRotations && rotated) 1_000_000_000_000L else 0L
+    if (best == null || score < best.score) best = Orientation(w, h, rotated, score)
+   }
+   return best
+  }
+  fun chooseForNewRow(part: Part, y: Int): Orientation? {
+   val availableH = layoutH - y
+   var best: Orientation? = null
+   for ((w, h, rotated) in orientations(part)) {
+    if (w > layoutW || h > availableH) continue
+    if (!validRemainder(layoutW - w) || !validRemainder(availableH - h)) continue
+    val base = h.toLong() * 1_000_000_000L + (layoutW - w).toLong() * 1_000L
+    val score = base + if (options.minimizeRotations && rotated) 1_000_000_000_000_000L else 0L
+    if (best == null || score < best.score) best = Orientation(w, h, rotated, score)
+   }
+   return best
+  }
+
+  val ordered = input.filter { it.enabled && it.quantity > 0 }
+   .sortedWith(compareByDescending<Part> { it.width.toLong() * it.height }
+    .thenByDescending { maxOf(it.width, it.height) }
+    .thenByDescending { minOf(it.width, it.height) }
+    .thenBy { it.id })
+  val builtSheets = mutableListOf<ShelfSheet>()
+  var currentSheet: ShelfSheet? = null
+  var currentRow: ShelfRow? = null
+  val unplacedCounts = mutableMapOf<Long, Int>()
+  val total = ordered.sumOf { it.quantity.toLong() }
+  var processed = 0L
+  var nextProgress = maxOf(1L, total / 100L)
+  onProgress?.invoke(0)
+
+  fun ensureSheet(): ShelfSheet? {
+   if (currentSheet != null) return currentSheet
+   if (maxSheets != null && builtSheets.size >= maxSheets) return null
+   return ShelfSheet().also { builtSheets += it; currentSheet = it; currentRow = null }
+  }
+  fun countUnplaced(part: Part, quantity: Int) {
+   if (quantity > 0) unplacedCounts[part.id] = (unplacedCounts[part.id] ?: 0) + quantity
+  }
+
+  outer@ for ((partIndex, part) in ordered.withIndex()) {
+   var quantityLeft = part.quantity
+   val unitPart = part.copy(quantity = 1)
+   while (quantityLeft > 0) {
+    val initialSheet = ensureSheet()
+    if (initialSheet == null) {
+     countUnplaced(part, quantityLeft)
+     for (later in partIndex + 1 until ordered.size) countUnplaced(ordered[later], ordered[later].quantity)
+     break@outer
+    }
+    var activeSheet = initialSheet
+
+    var row = currentRow
+    var orientation = row?.let { chooseForRow(part, it) }
+    if (row == null || orientation == null) {
+     val nextY = row?.let { it.y + it.height + kerf } ?: activeSheet.rows.lastOrNull()?.let { it.y + it.height + kerf } ?: 0
+     orientation = chooseForNewRow(part, nextY)
+     if (orientation == null) {
+      val freshOrientation = chooseForNewRow(part, 0)
+      if (freshOrientation == null) {
+       if (activeSheet.rows.isEmpty()) {
+        builtSheets.remove(activeSheet)
+        currentSheet = null
+        currentRow = null
+       }
+       countUnplaced(part, quantityLeft)
+       processed += quantityLeft
+       quantityLeft = 0
+       continue
+      }
+      currentSheet = null
+      currentRow = null
+      val freshSheet = ensureSheet()
+      if (freshSheet == null) {
+       countUnplaced(part, quantityLeft)
+       for (later in partIndex + 1 until ordered.size) countUnplaced(ordered[later], ordered[later].quantity)
+       break@outer
+      }
+      activeSheet = freshSheet
+      orientation = freshOrientation
+      row = ShelfRow(0, orientation.height)
+      activeSheet.rows += row
+      currentRow = row
+     } else {
+      row = ShelfRow(nextY, orientation.height)
+      activeSheet.rows += row
+      currentRow = row
+     }
+    }
+
+    val activeRow = checkNotNull(row)
+    val selected = checkNotNull(orientation)
+    activeRow.placements += ShelfPlacement(
+     unitPart, activeRow.cursorX, activeRow.y, selected.width, selected.height, selected.rotated
+    )
+    activeRow.cursorX += selected.width + kerf
+    quantityLeft--
+    processed++
+    if (processed >= nextProgress) {
+     onProgress?.invoke((processed * 100L / total.coerceAtLeast(1L)).toInt().coerceIn(0, 99))
+     nextProgress = processed + maxOf(1L, total / 100L)
+    }
+   }
+   if (quantityLeft > 0) countUnplaced(part, quantityLeft)
+  }
+
+  val results = builtSheets.mapIndexed { sheetIndex, sheet ->
+   val finalPlacements = mutableListOf<Placement>()
+   val finalCuts = mutableListOf<CutStep>()
+   val finalOffcuts = mutableListOf<Offcut>()
+   fun addCut(axis: CutAxis, x1: Double, y1: Double, x2: Double, y2: Double, partName: String) {
+    finalCuts += CutStep(finalCuts.size + 1, axis, x1, y1, x2, y2, partName)
+   }
+
+   sheet.rows.forEachIndexed { rowIndex, shelf ->
+    val rowBottom = shelf.y + shelf.height
+    val spaceAbove = layoutH - rowBottom
+    val rowHasSeparation = rowIndex < sheet.rows.lastIndex || (spaceAbove > 0 && validRemainder(spaceAbove))
+    if (rowHasSeparation) {
+     if (!transpose) {
+      addCut(CutAxis.HORIZONTAL, trim.left.toDouble(), rowBottom + trim.top + kerf / 2.0,
+       (stockW - trim.right).toDouble(), rowBottom + trim.top + kerf / 2.0, "ردیف \${rowIndex + 1}")
+     } else {
+      addCut(CutAxis.VERTICAL, rowBottom + trim.left + kerf / 2.0, trim.top.toDouble(),
+       rowBottom + trim.left + kerf / 2.0, (stockH - trim.bottom).toDouble(), "ردیف \${rowIndex + 1}")
+     }
+    }
+
+    shelf.placements.forEach { item ->
+     val actual = if (!transpose) {
+      Placement(item.part, item.x + trim.left, item.y + trim.top, item.width, item.height, item.rotated)
+     } else {
+      Placement(item.part, item.y + trim.left, item.x + trim.top, item.height, item.width, item.rotated)
+     }
+     finalPlacements += actual
+
+     val itemRight = item.x + item.width
+     if (itemRight < layoutW) {
+      val cutX = itemRight + kerf / 2.0
+      if (!transpose) {
+       addCut(CutAxis.VERTICAL, cutX + trim.left, shelf.y + trim.top.toDouble(),
+        cutX + trim.left, rowBottom + trim.top.toDouble(), item.part.name)
+      } else {
+       addCut(CutAxis.HORIZONTAL, shelf.y + trim.left.toDouble(), cutX + trim.top,
+        rowBottom + trim.left.toDouble(), cutX + trim.top, item.part.name)
+      }
+     }
+
+     val topGap = shelf.height - item.height
+     if (topGap > kerf && validRemainder(topGap)) {
+      val remHeight = topGap - kerf
+      if (!transpose) {
+       finalOffcuts += Offcut(item.x + trim.left, item.y + item.height + kerf + trim.top, item.width, remHeight)
+       val cutY = item.y + item.height + kerf / 2.0 + trim.top
+       addCut(CutAxis.HORIZONTAL, item.x + trim.left.toDouble(), cutY,
+        item.x + item.width + trim.left.toDouble(), cutY, item.part.name)
+      } else {
+       finalOffcuts += Offcut(item.y + item.height + kerf + trim.left, item.x + trim.top, remHeight, item.width)
+       val cutX = item.y + item.height + kerf / 2.0 + trim.left
+       addCut(CutAxis.VERTICAL, cutX, item.x + trim.top.toDouble(),
+        cutX, item.x + item.width + trim.top.toDouble(), item.part.name)
+      }
+     }
+    }
+
+    val last = shelf.placements.lastOrNull()
+    if (last != null) {
+     val rawRightGap = layoutW - last.x - last.width
+     if (rawRightGap > kerf && validRemainder(rawRightGap)) {
+      val rightOffcut = rawRightGap - kerf
+      if (!transpose) {
+       finalOffcuts += Offcut(last.x + last.width + kerf + trim.left, shelf.y + trim.top, rightOffcut, shelf.height)
+      } else {
+       finalOffcuts += Offcut(shelf.y + trim.left, last.x + last.width + kerf + trim.top, shelf.height, rightOffcut)
+      }
+     }
+    }
+   }
+
+   val lastRow = sheet.rows.lastOrNull()
+   if (lastRow != null) {
+    val rawTopGap = layoutH - lastRow.y - lastRow.height
+    if (rawTopGap > kerf && validRemainder(rawTopGap)) {
+     val topOffcut = rawTopGap - kerf
+     if (!transpose) {
+      finalOffcuts += Offcut(trim.left, lastRow.y + lastRow.height + kerf + trim.top, layoutW, topOffcut)
+     } else {
+      finalOffcuts += Offcut(lastRow.y + lastRow.height + kerf + trim.left, trim.top, topOffcut, layoutW)
+     }
+    }
+   }
+
+   val used = finalPlacements.sumOf { it.width.toLong() * it.height }
+   val trimmedArea = stockW.toLong() * stockH -
+    (stockW - trim.left - trim.right).toLong() * (stockH - trim.top - trim.bottom)
+   SheetResult(sheetIndex + 1, finalPlacements, stockW, stockH, used, finalCuts, finalOffcuts, trimmedArea)
+  }
+  val unplaced = ordered.mapNotNull { part ->
+   val quantity = unplacedCounts[part.id] ?: 0
+   if (quantity == 0) null else part.copy(quantity = quantity)
+  }
+  onProgress?.invoke(100)
+  return CuttingResult(results, unplaced, kerf)
  }
 
  private fun optimizeSingleOrder(
@@ -433,5 +686,6 @@ object CuttingEngine {
  }
 
  private const val MAX_DIMENSION_MM = 100_000
- internal const val MAX_TOTAL_PARTS = 5_000
+ internal const val MAX_TOTAL_PARTS = 1_000_000
+ internal const val HIGH_VOLUME_THRESHOLD = 5_000
 }

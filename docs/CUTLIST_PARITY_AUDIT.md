@@ -1,4 +1,4 @@
-# MDFCut 0.14.7 — CutList Optimizer comparison and verification map
+# MDFCut 0.14.9 — CutList Optimizer comparison and verification map
 
 This is a feature-by-feature audit of the observable CutList Optimizer workflow and MDFCut's corresponding implementation. It does not claim to reproduce proprietary source code or undisclosed algorithms.
 
@@ -13,7 +13,7 @@ The official Android listing describes panel-cut optimization from available sto
 | Part entry | Length, width, quantity | Editable RTL parts grid, voice transcript parsing, per-part labels, rotation, material, thickness, grain and banding |
 | Stock entry | Stock dimensions and quantities | Editable input rows plus saved offcuts; equivalent stock records group into a row with a tappable quantity editor |
 | Optimization priority | Least wasted area, fewer cuts, smaller stock first | Same three priorities plus a fit-all-parts mode |
-| Placement search | Internal implementation is proprietary | Deterministic multi-start search across part orderings, 3 guillotine split directions and up to 6 placement scores; best candidate retained |
+| Placement search | Internal implementation is proprietary | Multi-start guillotine search up to 5,000 panels; quantity-compressed shelf-guillotine fallback above that threshold, checking both permitted orientations per placement |
 | Cut orientation | Optimal or fixed direction | Automatic, horizontal or vertical; automatic compares all split directions |
 | Minimum trim | Avoids cuts that leave narrow strips | Enforced during fit validation, including kerf deduction |
 | Materials / thickness / grain | Material types, edge banding and grain direction | Per-row matching for material, thickness and grain; fixed-grain panels cannot rotate when grain matching is enabled |
@@ -24,7 +24,7 @@ The official Android listing describes panel-cut optimization from available sto
 ## Automated regression coverage
 
 - The shared 100-panel benchmark fixture checks every input quantity is accounted for and validates generated geometry.
-- The 1,000-panel fractional-centimetre stress test checks every piece is accounted for and enforces a bounded execution time.
+- The 1,000-panel fractional-centimetre stress test checks every piece is accounted for and enforces a bounded execution time.\n- The 1,000,000-quantity test verifies high-volume input acceptance, bounded one-sheet processing and exact placed/unplaced accounting.\n- The large-inventory test verifies batch-level stock selection without one optimizer rerun per consumed sheet.
 - The 500 deterministic randomized-layout test validates quantity accounting and non-overlapping geometry.
 - Priority comparator tests verify least unused area, fewer cuts, smaller-stock selection and fit-all-parts tie-breaks.
 - Minimum-trim tests verify candidate placements that leave strips below the threshold are rejected.
@@ -40,4 +40,4 @@ The official Android listing describes panel-cut optimization from available sto
 
 ## Release gate
 
-Version 0.14.7 is ready for user testing after CI passes Kotlin unit tests, Android emulator UI tests and the debug APK build. A CI pass does not replace physical-device microphone checks or verification against the actual panel saw.
+Version 0.14.9 is ready for user testing only after CI passes Kotlin unit tests, Android emulator UI tests and the debug APK build. Large-job shelf packing is a scalable heuristic and can produce different layouts from the deeper search used for smaller jobs. A CI pass does not replace physical-device microphone checks or verification against the actual panel saw.
