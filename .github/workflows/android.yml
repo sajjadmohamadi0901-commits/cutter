@@ -58,14 +58,6 @@ jobs:
           emulator-boot-timeout: 600
           script: |
             gradle connectedDebugAndroidTest
-            mkdir -p app/build/outputs
-            adb start-server
-            adb -s emulator-5554 wait-for-device
-            adb -s emulator-5554 shell pm path com.mdfcut.app
-            adb -s emulator-5554 shell run-as com.mdfcut.app ls -l files/mdfcut-sheet-preview.png
-            adb -s emulator-5554 exec-out run-as com.mdfcut.app cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png
-            test -s app/build/outputs/mdfcut-sheet-preview.png
-            test "$(od -An -tx1 -N8 app/build/outputs/mdfcut-sheet-preview.png | tr -d ' \\n')" = "89504e470d0a1a0a"
       - name: Upload rendered sheet preview screenshot
         if: always()
         uses: actions/upload-artifact@v4

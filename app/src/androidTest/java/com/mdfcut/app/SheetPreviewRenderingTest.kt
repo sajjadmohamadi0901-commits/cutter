@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -126,15 +127,17 @@ class SheetPreviewRenderingTest {
         }
         println("MDFCUT_SCREENSHOT_BYTES=${screenshotFile.length()}")
 
-        composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
-        composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
-        composeRule.onNodeWithContentDescription("نمایش ابعاد").assertIsDisplayed().performClick()
-        composeRule.onNodeWithContentDescription("نمایش ابعاد").performClick()
-        composeRule.onNodeWithContentDescription("نمایش ترتیب برش").assertIsDisplayed().performClick()
-        composeRule.onNodeWithContentDescription("نمایش ترتیب برش").performClick()
-        composeRule.onNodeWithContentDescription("چرخش ۹۰ درجه").performClick()
-        composeRule.onNodeWithContentDescription("فعال‌سازی جابه‌جایی و بزرگ‌نمایی").performClick()
+        composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("بستن تمام‌صفحه").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("بزرگ‌نمایی").get(1).assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithContentDescription("کوچک‌نمایی").get(1).assertIsDisplayed().performClick()
+        composeRule.onAllNodesWithContentDescription("نمایش ابعاد").get(1).performClick()
+        composeRule.onAllNodesWithContentDescription("نمایش ابعاد").get(1).performClick()
+        composeRule.onAllNodesWithContentDescription("چرخش ۹۰ درجه").get(1).performClick()
+        composeRule.onAllNodesWithContentDescription("فعال‌سازی جابه‌جایی و بزرگ‌نمایی").get(1).performClick()
+        composeRule.onNodeWithContentDescription("بستن تمام‌صفحه").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه").assertIsDisplayed()
     }
 }
