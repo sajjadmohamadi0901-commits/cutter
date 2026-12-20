@@ -2731,7 +2731,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
 
 @Composable
-private fun FullScreenCuttingResultsPage(
+internal fun FullScreenCuttingResultsPage(
     output: CuttingResult,
     projectName: String,
     selectedSheetIndex: Int,
