@@ -83,8 +83,30 @@ try {
     };
   }
 
+  const stockGridDiagnostics = await page.locator(".ui-grid").nth(1).evaluate(grid => ({
+    headerCells: [...grid.querySelectorAll(".ui-grid-header-cell")].map(cell => ({
+      text: cell.innerText,
+      html: cell.outerHTML.slice(0, 1800),
+      buttons: [...cell.querySelectorAll("button")].map(button => ({
+        title: button.title,
+        ariaLabel: button.getAttribute("aria-label"),
+        className: button.className,
+        html: button.outerHTML.slice(0, 800)
+      }))
+    })),
+    rows: [...grid.querySelectorAll(".ui-grid-row")].slice(0, 3).map(row => ({
+      text: row.innerText,
+      buttons: [...row.querySelectorAll("button")].map(button => ({
+        title: button.title, ariaLabel: button.getAttribute("aria-label"),
+        className: button.className, visible: !!(button.offsetWidth || button.offsetHeight)
+      }))
+    }))
+  }));
+  fs.writeFileSync(path.join(outputDir, "stock-grid-diagnostics.json"), JSON.stringify(stockGridDiagnostics, null, 2));
+
   const inputResult = {
     responseStatus: response?.status() ?? null,
+    stockGridDiagnostics,
     panels: [],
     stock: [],
     quantityAccepted: false,
