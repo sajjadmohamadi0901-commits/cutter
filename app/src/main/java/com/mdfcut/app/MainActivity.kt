@@ -176,6 +176,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var considerThickness by remember { mutableStateOf(active.considerThickness) }
     var minimizeRotations by remember { mutableStateOf(active.minimizeRotations) }
     var showPanelLabels by remember { mutableStateOf(active.showPanelLabels) }
+    var showPanelDimensions by remember { mutableStateOf(active.showPanelDimensions) }
+    var colorFilledPanels by remember { mutableStateOf(active.colorFilledPanels) }
+    var showCutOrder by remember { mutableStateOf(active.showCutOrder) }
+    var showBandingMarkers by remember { mutableStateOf(active.showBandingMarkers) }
     var onlyOneStockSheet by remember { mutableStateOf(active.onlyOneStockSheet) }
     var bandingEnabled by remember { mutableStateOf(active.bandingEnabled) }
     var bandingDirection by remember { mutableStateOf(active.bandingDirection) }
@@ -211,6 +215,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var pagesExpanded by remember { mutableStateOf(true) }
     var inventoryExpanded by remember { mutableStateOf(true) }
     var optionsExpanded by remember { mutableStateOf(true) }
+    var diagramOptionsExpanded by remember { mutableStateOf(true) }
     var showPartsMenu by remember { mutableStateOf(false) }
     var showInventoryMenu by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
@@ -459,6 +464,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         considerThickness = p.considerThickness
         minimizeRotations = p.minimizeRotations
         showPanelLabels = p.showPanelLabels
+        showPanelDimensions = p.showPanelDimensions
+        colorFilledPanels = p.colorFilledPanels
+        showCutOrder = p.showCutOrder
+        showBandingMarkers = p.showBandingMarkers
         onlyOneStockSheet = p.onlyOneStockSheet
         bandingEnabled = p.bandingEnabled
         bandingDirection = p.bandingDirection
@@ -474,6 +483,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         considerMaterialsValue: Boolean = considerMaterials,
         considerThicknessValue: Boolean = considerThickness,
         showPanelLabelsValue: Boolean = showPanelLabels,
+        showPanelDimensionsValue: Boolean = showPanelDimensions,
+        colorFilledPanelsValue: Boolean = colorFilledPanels,
+        showCutOrderValue: Boolean = showCutOrder,
+        showBandingMarkersValue: Boolean = showBandingMarkers,
         onlyOneStockSheetValue: Boolean = onlyOneStockSheet,
         bandingEnabledValue: Boolean = bandingEnabled,
         bandingDirectionValue: String = bandingDirection,
@@ -502,6 +515,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             considerMaterials = considerMaterialsValue,
             considerThickness = considerThicknessValue,
             showPanelLabels = showPanelLabelsValue,
+            showPanelDimensions = showPanelDimensionsValue,
+            colorFilledPanels = colorFilledPanelsValue,
+            showCutOrder = showCutOrderValue,
+            showBandingMarkers = showBandingMarkersValue,
             onlyOneStockSheet = onlyOneStockSheetValue,
             bandingEnabled = bandingEnabledValue,
             bandingDirection = bandingDirectionValue,
