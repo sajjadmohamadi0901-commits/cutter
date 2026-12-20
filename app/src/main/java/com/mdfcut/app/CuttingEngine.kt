@@ -138,6 +138,13 @@ internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> =
   else -> materialEfficiencyComparator()
 }
 
+internal fun highVolumeTransposeModes(cutOrientationPreference: Int): List<Boolean> = when (cutOrientationPreference) {
+ 0 -> listOf(false, true) // Optimal: compare horizontal-first and vertical-first shelf layouts.
+ 1 -> listOf(false) // Prefer horizontal cut lines.
+ 2 -> listOf(true) // Prefer vertical cut lines.
+ else -> throw IllegalArgumentException("جهت برش انتخاب‌شده معتبر نیست.")
+}
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
@@ -398,25 +405,43 @@ object CuttingEngine {
    .thenByDescending { maxOf(it.width, it.height) }
    .thenByDescending { minOf(it.width, it.height) }
    .thenBy { it.id }
-  val orderings = listOf(
+  val totalPieces = active.sumOf { it.quantity.toLong() }
+  val allOrderings = listOf(
    active.sortedWith(area),
    active.sortedWith(compareByDescending<Part> { maxOf(it.width, it.height) }
     .thenByDescending { it.width.toLong() * it.height }.thenBy { it.id }),
+   active.sortedWith(compareByDescending<Part> { minOf(it.width, it.height) }
+    .thenByDescending { it.width.toLong() * it.height }.thenBy { it.id }),
    active.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
-   active.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id })
+   active.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
+   active.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }
+    .thenByDescending { it.width.toLong() * it.height }.thenBy { it.id }),
+   active.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }
+    .thenByDescending { it.width.toLong() * it.height }.thenBy { it.id }),
+   active.sortedWith(compareBy<Part> { it.width.toLong() * it.height }
+    .thenByDescending { maxOf(it.width, it.height) }.thenBy { it.id })
   ).distinctBy { order -> order.joinToString("|") { it.id.toString() } }
+  // Keep the highest-cost million-panel run bounded; medium large jobs can afford
+  // a broader set of deterministic orderings and both cut-axis orientations.
+  val orderings = allOrderings.take(if (totalPieces > 100_000L) 4 else 8)
+  val transposeModes = highVolumeTransposeModes(options.cutOrientationPreference)
+  val candidateCount = (orderings.size * transposeModes.size).coerceAtLeast(1)
   val comparator = cuttingResultComparator(options.optimizationPriority)
   var best: CuttingResult? = null
-  orderings.forEachIndexed { index, ordering ->
-   val candidate = optimizeHighVolumeOrder(
-    stockW, stockH, kerf, ordering, options, maxSheets
-   ) { progress ->
-    val scaled = ((index * 100L + progress.coerceIn(0, 100)) / orderings.size.coerceAtLeast(1))
-     .toInt().coerceIn(0, 99)
-    onProgress?.invoke(scaled)
+  var candidateIndex = 0
+  orderings.forEach { ordering ->
+   transposeModes.forEach { transpose ->
+    val candidate = optimizeHighVolumeOrder(
+     stockW, stockH, kerf, ordering, options, transpose, maxSheets
+    ) { progress ->
+     val scaled = ((candidateIndex * 100L + progress.coerceIn(0, 100)) / candidateCount)
+      .toInt().coerceIn(0, 99)
+     onProgress?.invoke(scaled)
+    }
+    candidateIndex++
+    val current = best
+    if (current == null || comparator.compare(candidate, current) < 0) best = candidate
    }
-   val current = best
-   if (current == null || comparator.compare(candidate, current) < 0) best = candidate
   }
   onProgress?.invoke(100)
   return checkNotNull(best)
@@ -424,10 +449,9 @@ object CuttingEngine {
 
  private fun optimizeHighVolumeOrder(
   stockW: Int, stockH: Int, kerf: Int, ordered: List<Part>, options: CuttingOptions,
-  maxSheets: Int?, onProgress: ((Int) -> Unit)?
+  transpose: Boolean, maxSheets: Int?, onProgress: ((Int) -> Unit)?
  ): CuttingResult {
   val trim = options.edgeTrim
-  val transpose = options.cutOrientationPreference == 2
   val layoutW = if (transpose) stockH - trim.top - trim.bottom else stockW - trim.left - trim.right
   val layoutH = if (transpose) stockW - trim.left - trim.right else stockH - trim.top - trim.bottom
   val minRemnant = options.minimumTrimDimensionMm
