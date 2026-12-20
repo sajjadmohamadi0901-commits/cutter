@@ -439,6 +439,15 @@ class CuttingEngineTest {
   validate(result)
  }
 
+ @Test fun highVolumeOptimalCutDirectionComparesBothAxesAndHonorsFixedPreferences() {
+  assertEquals(listOf(false, true), highVolumeTransposeModes(0))
+  assertEquals(listOf(false), highVolumeTransposeModes(1))
+  assertEquals(listOf(true), highVolumeTransposeModes(2))
+  assertThrows(IllegalArgumentException::class.java) {
+   highVolumeTransposeModes(3)
+  }
+ }
+
  @Test fun highVolumePathChecksRotationAndEdgeTrimGeometry() {
   val rotatable = listOf(Part(19003, "Tall panel", 1000, 600, 5001, canRotate = true))
   val trim = SheetEdgeTrim(top = 10, right = 10, bottom = 10, left = 10)
