@@ -311,16 +311,30 @@ object MdfCutPdfExporter {
                 ox + (offcut.x + offcut.width) * scale,
                 oy + (offcut.y + offcut.height) * scale
             )
-            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(220, 229, 232) })
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 250, 237) })
+            if (rect.width() > 18f && rect.height() > 18f) {
+                val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(28, 174, 144, 83)
+                    strokeWidth = 0.8f
+                }
+                canvas.save()
+                canvas.clipRect(rect)
+                var hatchX = rect.left - rect.height()
+                while (hatchX < rect.right) {
+                    canvas.drawLine(hatchX, rect.bottom, hatchX + rect.height(), rect.top, hatch)
+                    hatchX += 12f
+                }
+                canvas.restore()
+            }
             if (rect.width() >= 30f && rect.height() >= 20f) {
                 val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(148, 157, 162)
+                    color = Color.rgb(148, 136, 111)
                     textAlign = Paint.Align.CENTER
                     textSize = (min(rect.width(), rect.height()) * 0.11f).coerceIn(7f, 10f)
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 canvas.drawText(
-                    MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height),
+                    MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height, unit, decimals, denominator),
                     rect.centerX(),
                     rect.centerY() + dimensionPaint.textSize * 0.35f,
                     dimensionPaint
@@ -331,14 +345,44 @@ object MdfCutPdfExporter {
             val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
-            if (rect.width() > 35f && rect.height() > 22f) {
+
+            val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
+            val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(224, 138, 54)
+                strokeWidth = (min(rect.width(), rect.height()) * 0.025f).coerceIn(2f, 3f)
+                strokeCap = Paint.Cap.SQUARE
+            }
+            val inset = bandPaint.strokeWidth * 0.6f
+            if (bands.top.isNotBlank()) canvas.drawLine(rect.left + inset, rect.top + inset, rect.right - inset, rect.top + inset, bandPaint)
+            if (bands.bottom.isNotBlank()) canvas.drawLine(rect.left + inset, rect.bottom - inset, rect.right - inset, rect.bottom - inset, bandPaint)
+            if (bands.left.isNotBlank()) canvas.drawLine(rect.left + inset, rect.top + inset, rect.left + inset, rect.bottom - inset, bandPaint)
+            if (bands.right.isNotBlank()) canvas.drawLine(rect.right - inset, rect.top + inset, rect.right - inset, rect.bottom - inset, bandPaint)
+
+            if (rect.width() > 25f && rect.height() > 18f) {
                 val label = panelLabelForOutput(placement.part.label)
                 if (label.isNotBlank()) {
-                    paragraph(canvas, label, rect.left + 2f, rect.centerY() - 10f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                    paragraph(canvas, label, rect.left + 2f, rect.centerY() - 3f, rect.width() - 4f, 8f, true, Color.DKGRAY)
                 }
-                if (rect.width() > 58f && rect.height() > 34f) {
-                    val dimensions = "${MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)} × ${MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)}"
-                    paragraph(canvas, dimensions, rect.left + 2f, rect.centerY() + 3f, rect.width() - 4f, 7f, true, Color.DKGRAY)
+                val widthLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)
+                val heightLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)
+                val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(52, 61, 67)
+                    textAlign = Paint.Align.CENTER
+                    textSize = (min(rect.width(), rect.height()) * 0.13f).coerceIn(6f, 9f)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                }
+                if (rect.width() > dimensionPaint.measureText(widthLabel) + 8f && rect.height() > dimensionPaint.textSize * 2f) {
+                    canvas.drawText(widthLabel, rect.centerX(), rect.top + dimensionPaint.textSize + 2f, dimensionPaint)
+                }
+                if (rect.height() > dimensionPaint.measureText(heightLabel) + 8f && rect.width() > dimensionPaint.textSize * 2f) {
+                    val sideX = rect.left + dimensionPaint.textSize + 2f
+                    canvas.save()
+                    canvas.rotate(-90f, sideX, rect.centerY())
+                    canvas.drawText(heightLabel, sideX, rect.centerY(), dimensionPaint)
+                    canvas.restore()
+                } else if (rect.width() > 55f && rect.height() > 25f) {
+                    val fallback = widthLabel + "×" + heightLabel
+                    canvas.drawText(fallback, rect.centerX(), rect.centerY() + dimensionPaint.textSize * 2f, dimensionPaint)
                 }
             }
         }
