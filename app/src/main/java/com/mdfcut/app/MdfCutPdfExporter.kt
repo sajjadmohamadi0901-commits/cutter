@@ -305,7 +305,27 @@ object MdfCutPdfExporter {
         val oy = y + (maxH - h) / 2f
         canvas.drawRect(ox, oy, ox + w, oy + h, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL })
         sheet.offcuts.forEach { offcut ->
-            canvas.drawRect(ox + offcut.x * scale, oy + offcut.y * scale, ox + (offcut.x + offcut.width) * scale, oy + (offcut.y + offcut.height) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(220, 229, 232) })
+            val rect = RectF(
+                ox + offcut.x * scale,
+                oy + offcut.y * scale,
+                ox + (offcut.x + offcut.width) * scale,
+                oy + (offcut.y + offcut.height) * scale
+            )
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(220, 229, 232) })
+            if (rect.width() >= 30f && rect.height() >= 20f) {
+                val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(148, 157, 162)
+                    textAlign = Paint.Align.CENTER
+                    textSize = (min(rect.width(), rect.height()) * 0.11f).coerceIn(7f, 10f)
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                canvas.drawText(
+                    MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height),
+                    rect.centerX(),
+                    rect.centerY() + dimensionPaint.textSize * 0.35f,
+                    dimensionPaint
+                )
+            }
         }
         sheet.placements.forEachIndexed { index, placement ->
             val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
