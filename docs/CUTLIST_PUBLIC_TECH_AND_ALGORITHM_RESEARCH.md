@@ -18,21 +18,11 @@ Public references:
 - https://www.cutlistoptimizer.com/
 - https://www.cutlistoptimizer.com/privacy-policy.html
 
-## Browser-client observations and terms boundary
+## Public technical disclosures and terms boundary
 
-The website's published Terms of Service grant only a limited viewing license and expressly prohibit attempting to decompile or reverse engineer software contained on the site. Accordingly, this project does not inspect private services, protected endpoints, credentials, source maps, obfuscated implementation details, or hidden server behavior, and no further attempts to infer the proprietary algorithm from its internal code are planned. Any future comparison should use only outputs and behavior the publisher expressly permits users to test, or require written permission from the publisher.
+Google Play identifies the developer and product, but does not disclose the programming language, framework or implementation algorithm used by the native Android application. The website's published Terms of Service grant only a limited viewing license and expressly prohibit attempting to decompile or reverse engineer software contained on the site. This project therefore does not inspect source bundles, protected services, source maps, credentials, hidden endpoints or server-side calculation code.
 
-A normal, unauthenticated browser visit to the public website returned HTTP 200 and exposed the following client-side dependencies in its ordinary page:
-- AngularJS (angular.min.js) with an application module named `app`
-- Angular UI Grid (ui-grid.min.js) for the editable lists
-- jQuery 3.4.1
-- Bootstrap 3.3.7
-- D3
-- Angular UI Bootstrap, ngSanitize, ngAnimate and toastr
-
-The client exposes a service named `TilingService` with public method names including `submitTask`, `stopTask`, `getTaskStatus` and `getRunningTaksIds`. The page also loads a `tiling-data` client module and has a data object containing `mosaics`, `data` and `shouldGroupEqualMosaics`.
-
-These names are architectural clues only. They are consistent with a browser application that uses a task-oriented calculation workflow, but they do not establish where the calculation runs or disclose the optimization method. No publicly documented native Android programming language or exact optimizer algorithm was found. The Terms of Service are the reason this project will not pursue code-level or hidden-server reverse engineering.
+Any technical comparison beyond ordinary documented product use should use only methods expressly permitted by the publisher or require written permission for deeper testing. The public developer contact listed by Google Play is support@cutlistoptimizer.com.
 
 ## Observable optimizer behavior and settings
 
@@ -47,9 +37,9 @@ The public product listing describes material, edge-banding and grain-direction 
 
 ## Black-box benchmark status
 
-- The public UI accepted and displayed a panel quantity of 1,000,000 in the Panels count.
-- Automated attempts to enter stock-sheet dimensions into the empty Stock sheets grid have not yet succeeded. This is a limitation of the current Playwright interaction script, not evidence that the product itself refuses stock input or cannot calculate large jobs.
-- Therefore no reference cut layout, sheet count or waste percentage for the million-panel input has been recorded yet.
+- An earlier ordinary UI exercise displayed a panel quantity of 1,000,000 in the Panels count, but did not produce a verified cutting result.
+- No reference cut layout, sheet count or waste percentage for that million-panel input has been established.
+- Further automated inspection of the site's implementation was stopped after reviewing the published Terms of Service.
 - MDFCut's own million-panel stress test is separate: it creates a complete one-million-placement layout and validates it. It does not establish parity with CutList Optimizer.
 
 ## Engineering decision for MDFCut
