@@ -438,10 +438,10 @@ object CuttingEngine {
     if (rowHasSeparation) {
      if (!transpose) {
       addCut(CutAxis.HORIZONTAL, trim.left.toDouble(), rowBottom + trim.top + kerf / 2.0,
-       (stockW - trim.right).toDouble(), rowBottom + trim.top + kerf / 2.0, "ردیف \${rowIndex + 1}")
+       (stockW - trim.right).toDouble(), rowBottom + trim.top + kerf / 2.0, "ردیف ${rowIndex + 1}")
      } else {
       addCut(CutAxis.VERTICAL, rowBottom + trim.left + kerf / 2.0, trim.top.toDouble(),
-       rowBottom + trim.left + kerf / 2.0, (stockH - trim.bottom).toDouble(), "ردیف \${rowIndex + 1}")
+       rowBottom + trim.left + kerf / 2.0, (stockH - trim.bottom).toDouble(), "ردیف ${rowIndex + 1}")
      }
     }
 
