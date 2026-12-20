@@ -359,6 +359,34 @@ class CuttingEngineTest {
   validate(result)
  }
 
+ @Test fun oneThousandFractionalCentimetrePanelsCompleteWithoutDroppingPieces() {
+  val dimensionsInCentimetres = listOf(
+   "35.5" to "55.2",
+   "36.1" to "54.7",
+   "34.8" to "56.3",
+   "37.2" to "52.5",
+   "33.9" to "57.1"
+  )
+  val parts = dimensionsInCentimetres.mapIndexed { index, (widthCm, heightCm) ->
+   val widthMm = requireNotNull(MeasurementUnits.toMillimetres(widthCm, MeasurementUnits.CM))
+   val heightMm = requireNotNull(MeasurementUnits.toMillimetres(heightCm, MeasurementUnits.CM))
+   Part(1500L + index, "Decimal panel $index", widthMm, heightMm, 200, canRotate = false)
+  }
+
+  assertEquals(355, parts.first().width)
+  assertEquals(552, parts.first().height)
+  val startedAt = System.nanoTime()
+  val result = CuttingEngine.optimize(2800, 2070, 3, parts)
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+
+  val placedCount = result.sheets.sumOf { it.placements.size }
+  val unplacedCount = result.unplaced.sumOf { it.quantity }
+  assertEquals(1_000, placedCount + unplacedCount)
+  assertTrue("The 1,000-panel stress run must complete within 30 seconds; took ${elapsedMillis}ms", elapsedMillis < 30_000)
+  assertTrue(result.sheets.isNotEmpty())
+  validate(result)
+ }
+
  @Test fun fiveHundredRandomLayoutsRemainValid() {
   val random=Random(20261217)
   repeat(500) {
