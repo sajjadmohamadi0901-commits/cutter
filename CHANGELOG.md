@@ -1,4 +1,11 @@
 # Changelog
+## 0.14.4 — Sheet typography and CutList-style controls
+- Fix the A+/A− control so it scales the actual diagram text: panel dimensions, part labels, reusable-offcut measurements, cut-order numbers and outer sheet dimensions. Text now has a wider 0.60×–2.50× range while still shrinking when a label cannot fit inside a small panel.
+- Reorder the diagram toolbar to the reference workflow: pan/zoom lock, reset, zoom in/out, text size, palette, dimensions, cut order and rotation.
+- Extend voice-entry transcript parsing to accept the multiplication sign (×) and “by”, in addition to Persian dimension separators.
+- Add Persian/Arabic numeral, decimal, compound-number, multiple-row and Android-rendering regression coverage. The UI test checks that A+ changes pixels in the drawing itself.
+- Increase Android versionCode to 39 and versionName to 0.14.4.
+
 ## 0.14.3 — Persian voice entry for part dimensions
 - Add a microphone action beside the Parts table to dictate dimensions instead of typing them.
 - Parse phrases such as “100 در 57 یک عدد” and “صد در پنجاه و هفت سه عدد” into Length, Width and Quantity.
