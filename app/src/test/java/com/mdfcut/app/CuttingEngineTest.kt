@@ -49,9 +49,9 @@ class CuttingEngineTest {
   }
  }
 
- @Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
+ @Test fun rejectsMoreThanOneMillionPhysicalPartsBeforeOptimization() {
   assertThrows(IllegalArgumentException::class.java) {
-   CuttingEngine.optimize(1000, 1000, 3, listOf(Part(1, "Large order", 10, 10, 5001)))
+   CuttingEngine.optimize(1000, 1000, 3, listOf(Part(1, "Large order", 10, 10, 1_000_001)))
   }
  }
 
