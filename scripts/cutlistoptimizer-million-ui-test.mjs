@@ -32,16 +32,15 @@ try {
   const cookie = page.locator('[aria-label="dismiss cookie message"]');
   if (await cookie.count()) await cookie.first().click().catch(() => {});
 
-  async function setGridValue(gridSelector, field, value) {
+  async function setGridValue(gridSelector, column, field, value) {
     const grid = page.locator(gridSelector);
-    const headers = await grid.locator(".ui-grid-header-cell-primary-focus").allTextContents();
-    const column = headers.findIndex(text => text.trim().toLowerCase() === field.toLowerCase());
-    if (column < 0) throw new Error("Visible column not found: " + field + " in " + gridSelector);
-
     const rows = grid.locator(".ui-grid-row");
     if (await rows.count() < 1) throw new Error("No visible data row in " + gridSelector);
     const cells = rows.first().locator(".ui-grid-cell");
-    const cellIndex = column + 1; // ui-grid's first cell is the row drag/selector cell
+    const cellIndex = column + 1; // visible columns are Length, Width, Qty after the row selector
+    if (await cells.count() <= cellIndex) {
+      throw new Error("Expected editable " + field + " cell at index " + cellIndex + " in " + gridSelector);
+    }
     const cell = cells.nth(cellIndex);
     await cell.dblclick();
     const editor = grid.locator("input:visible").last();
@@ -71,12 +70,12 @@ try {
   };
 
   await page.screenshot({ path: path.join(outputDir, "before-entry.png"), fullPage: true });
-  inputResult.panels.push(await setGridValue(".grid1", "Length", 100));
-  inputResult.panels.push(await setGridValue(".grid1", "Width", 100));
-  inputResult.panels.push(await setGridValue(".grid1", "Qty", 1000000));
-  inputResult.stock.push(await setGridValue(".grid2", "Length", 1000));
-  inputResult.stock.push(await setGridValue(".grid2", "Width", 1000));
-  inputResult.stock.push(await setGridValue(".grid2", "Qty", 1));
+  inputResult.panels.push(await setGridValue(".grid1", 0, "Length", 100));
+  inputResult.panels.push(await setGridValue(".grid1", 1, "Width", 100));
+  inputResult.panels.push(await setGridValue(".grid1", 2, "Qty", 1000000));
+  inputResult.stock.push(await setGridValue(".grid2", 0, "Length", 1000));
+  inputResult.stock.push(await setGridValue(".grid2", 1, "Width", 1000));
+  inputResult.stock.push(await setGridValue(".grid2", 2, "Qty", 1));
 
   const gridSnapshot = await page.evaluate(() => ({
     panels: document.querySelector(".grid1")?.innerText ?? "",
