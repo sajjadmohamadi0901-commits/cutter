@@ -2719,15 +2719,26 @@ internal fun SheetPreview(
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
 
+    // Muted, colour-filled panels inspired by Cut List Optimizer.
+    // A panel keeps the same colour for every copy of the same part ID.
     val palettes = listOf(
-        listOf(Color(0xFFE4EAF0), Color(0xFFE9E3D9), Color(0xFFE2EAE3), Color(0xFFF0E1E1), Color(0xFFE7E2EF)),
-        listOf(Color(0xFFDCEAF2), Color(0xFFE5ECD9), Color(0xFFF2E6D4), Color(0xFFE8E0F0), Color(0xFFF2DDDD)),
-        listOf(Color(0xFFE9E1D7), Color(0xFFDDE7E1), Color(0xFFE0E5EF), Color(0xFFF0DFD8), Color(0xFFE7E5D8))
+        listOf(
+            Color(0xFFF0D5D4), Color(0xFFD5E7F0), Color(0xFFF1E8CF),
+            Color(0xFFE4DDF0), Color(0xFFDCE9D9), Color(0xFFF0DFCD)
+        ),
+        listOf(
+            Color(0xFFEAD8E5), Color(0xFFD6E7E8), Color(0xFFF3E4D5),
+            Color(0xFFDFE5F2), Color(0xFFE3EBD5), Color(0xFFF1E0DF)
+        ),
+        listOf(
+            Color(0xFFE8DFD0), Color(0xFFD4E3ED), Color(0xFFE9DCE0),
+            Color(0xFFDDE8DD), Color(0xFFE7E1F0), Color(0xFFF2E8D3)
+        )
     )
     val resetEnabled = zoom != 1f || labelScale != 1f || panX != 0f || panY != 0f
     val toolbarTint = Color(0xFF455A64)
 
-    Column(modifier.background(Color(0xFFF2F4F6))) {
+    Column(modifier.background(Color(0xFFF1F2F3))) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -2737,14 +2748,14 @@ internal fun SheetPreview(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "ورق ${sheet.index}",
+                "ورق " + sheet.index,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF263238)
             )
             Spacer(Modifier.weight(1f))
             Text(
-                "${sheet.placements.size} قطعه",
+                sheet.placements.size.toString() + " قطعه",
                 fontSize = 11.sp,
                 color = Color(0xFF52616A)
             )
@@ -2756,9 +2767,9 @@ internal fun SheetPreview(
                     .background(Color(0xFFD9DEE2))
             )
             Text(
-                "${sheet.offcuts.size} پرت",
+                sheet.offcuts.size.toString() + " پرت",
                 fontSize = 11.sp,
-                color = Color(0xFF7C898F)
+                color = Color(0xFF8B8374)
             )
         }
 
@@ -2768,7 +2779,7 @@ internal fun SheetPreview(
                 .weight(1f)
                 .padding(horizontal = 5.dp, vertical = 4.dp)
                 .clipToBounds()
-                .background(Color(0xFFEDF0F2))
+                .background(Color(0xFFF0F1F2))
         ) {
             Canvas(
                 Modifier
@@ -2785,10 +2796,13 @@ internal fun SheetPreview(
             ) {
                 val displayWidth = if (rotated90) sheet.sheetHeight else sheet.sheetWidth
                 val displayHeight = if (rotated90) sheet.sheetWidth else sheet.sheetHeight
-                val leftMargin = if (dimensionsVisible) 58.dp.toPx() else 10.dp.toPx()
-                val topMargin = if (dimensionsVisible) 48.dp.toPx() else 10.dp.toPx()
-                val rightMargin = 12.dp.toPx()
-                val bottomMargin = 12.dp.toPx()
+
+                // Reserve space on the bottom and right for the total sheet dimensions,
+                // as in the reference optimizer. The drawing surface itself remains clipped.
+                val leftMargin = if (dimensionsVisible) 12.dp.toPx() else 10.dp.toPx()
+                val topMargin = if (dimensionsVisible) 12.dp.toPx() else 10.dp.toPx()
+                val rightMargin = if (dimensionsVisible) 58.dp.toPx() else 12.dp.toPx()
+                val bottomMargin = if (dimensionsVisible) 42.dp.toPx() else 12.dp.toPx()
                 val availableWidth = (size.width - leftMargin - rightMargin).coerceAtLeast(1f)
                 val availableHeight = (size.height - topMargin - bottomMargin).coerceAtLeast(1f)
                 val fitScale = min(
@@ -2825,31 +2839,58 @@ internal fun SheetPreview(
 
                 val native = drawContext.canvas.nativeCanvas
                 val sheetRect = Size(sheetPixelWidth, sheetPixelHeight)
-                val shadow = 3.dp.toPx()
+                val shadow = 2.dp.toPx()
 
-                // Neutral work surface, with a subtle page shadow like a printed cutting plan.
-                drawRect(Color(0xFFEDF0F2), size = size)
+                // White stock sheet on a neutral grey work surface.
+                drawRect(Color(0xFFF0F1F2), size = size)
                 drawRect(
                     Color(0x18000000),
                     Offset(ox + shadow, oy + shadow),
                     sheetRect
                 )
-                drawRect(Color(0xFFFFFEFC), Offset(ox, oy), sheetRect)
+                drawRect(Color.White, Offset(ox, oy), sheetRect)
 
+                // Offcuts are intentionally quieter than usable panels, with warm pale fill.
                 val offcutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.rgb(239, 242, 243)
+                    color = android.graphics.Color.argb(145, 145, 131, 103)
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
+                val hatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(24, 174, 144, 83)
+                    strokeWidth = 0.8.dp.toPx()
+                }
                 sheet.offcuts.forEach { offcut ->
                     val (origin, rectSize) = mappedRect(offcut.x, offcut.y, offcut.width, offcut.height)
-                    drawRect(Color(0xFFF0F2F3), origin, rectSize)
+                    drawRect(Color(0xFFFFFAED), origin, rectSize)
                     drawRect(
-                        Color(0xFFB7C1C6),
+                        Color(0xFFE7DDBF),
                         origin,
                         rectSize,
-                        style = Stroke(width = 0.8.dp.toPx())
+                        style = Stroke(width = 0.75.dp.toPx())
                     )
+
+                    if (rectSize.width > 18.dp.toPx() && rectSize.height > 18.dp.toPx()) {
+                        native.save()
+                        native.clipRect(
+                            origin.x,
+                            origin.y,
+                            origin.x + rectSize.width,
+                            origin.y + rectSize.height
+                        )
+                        var hatchX = origin.x - rectSize.height
+                        while (hatchX < origin.x + rectSize.width) {
+                            native.drawLine(
+                                hatchX,
+                                origin.y + rectSize.height,
+                                hatchX + rectSize.height,
+                                origin.y,
+                                hatchPaint
+                            )
+                            hatchX += 12.dp.toPx()
+                        }
+                        native.restore()
+                    }
 
                     if (dimensionsVisible &&
                         rectSize.width >= 34.dp.toPx() &&
@@ -2858,7 +2899,7 @@ internal fun SheetPreview(
                         val offcutWidth = if (rotated90) offcut.height else offcut.width
                         val offcutHeight = if (rotated90) offcut.width else offcut.height
                         val offcutLabel = MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight)
-                        offcutPaint.textSize = (min(rectSize.width, rectSize.height) * 0.14f)
+                        offcutPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f)
                             .coerceIn(7.sp.toPx(), 9.sp.toPx())
                         if (offcutPaint.measureText(offcutLabel) <= rectSize.width - 6.dp.toPx()) {
                             native.drawText(
@@ -2871,76 +2912,159 @@ internal fun SheetPreview(
                     }
                 }
 
-                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.rgb(42, 52, 58)
+                val panelDimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.rgb(52, 61, 67)
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 }
+                val panelLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.rgb(62, 72, 78)
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                }
 
-                sheet.placements.forEachIndexed { index, placement ->
+                sheet.placements.forEach { placement ->
                     val (origin, rectSize) = mappedRect(
                         placement.x,
                         placement.y,
                         placement.width,
                         placement.height
                     )
-                    val fill = palettes[paletteIndex][index % palettes[paletteIndex].size]
+                    val partColorIndex = Math.floorMod(
+                        placement.part.id,
+                        palettes[paletteIndex].size.toLong()
+                    ).toInt()
+                    val fill = palettes[paletteIndex][partColorIndex]
                     drawRect(fill, origin, rectSize)
                     drawRect(
-                        Color(0xFF59666D),
+                        Color(0xFF4D5960),
                         origin,
                         rectSize,
-                        style = Stroke(width = 0.9.dp.toPx())
+                        style = Stroke(width = 0.85.dp.toPx())
                     )
 
-                    val widthValue = if (rotated90) placement.height else placement.width
-                    val heightValue = if (rotated90) placement.width else placement.height
-                    val dimensionsText = MeasurementUnits.panelDimensionsLabel(widthValue, heightValue)
+                    val panelWidthMm = if (rotated90) placement.height else placement.width
+                    val panelHeightMm = if (rotated90) placement.width else placement.height
+                    val widthLabel = MeasurementUnits.fromMillimetresForSheetLabel(
+                        panelWidthMm,
+                        unitSystem,
+                        decimalPlaces,
+                        fractionDenominator
+                    )
+                    val heightLabel = MeasurementUnits.fromMillimetresForSheetLabel(
+                        panelHeightMm,
+                        unitSystem,
+                        decimalPlaces,
+                        fractionDenominator
+                    )
                     val centerX = origin.x + rectSize.width / 2f
                     val centerY = origin.y + rectSize.height / 2f
-                    val labelText = if (showLabels) panelLabelForOutput(placement.part.label) else ""
-                    val canDrawTwoLines = rectSize.width >= 48.dp.toPx() &&
-                        rectSize.height >= 42.dp.toPx()
-                    val dimensionsSize = (min(rectSize.width, rectSize.height) * 0.15f * labelScale)
-                        .coerceIn(8.sp.toPx(), 11.sp.toPx())
+                    val preferredTextSize = (min(rectSize.width, rectSize.height) * 0.13f * labelScale)
+                        .coerceIn(7.sp.toPx(), 10.sp.toPx())
+                    var widthTextDrawn = false
+                    var heightTextDrawn = false
 
-                    if (dimensionsVisible &&
-                        rectSize.width >= 30.dp.toPx() &&
-                        rectSize.height >= 22.dp.toPx()
-                    ) {
-                        textPaint.color = android.graphics.Color.rgb(43, 53, 59)
-                        textPaint.textSize = dimensionsSize
-                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        val fitsWidth = textPaint.measureText(dimensionsText) <= rectSize.width - 8.dp.toPx()
-                        if (fitsWidth) {
-                            val dimensionY = if (labelText.isNotBlank() && canDrawTwoLines) {
-                                centerY + textPaint.textSize * 0.92f
-                            } else {
-                                centerY + textPaint.textSize * 0.35f
+                    if (dimensionsVisible) {
+                        // Width is printed horizontally just inside the top edge.
+                        panelDimensionPaint.textSize = preferredTextSize
+                        while (
+                            panelDimensionPaint.measureText(widthLabel) > rectSize.width - 8.dp.toPx() &&
+                            panelDimensionPaint.textSize > 6.sp.toPx()
+                        ) {
+                            panelDimensionPaint.textSize -= 0.5f.sp.toPx()
+                        }
+                        if (
+                            rectSize.width >= 20.dp.toPx() &&
+                            rectSize.height >= 14.dp.toPx() &&
+                            panelDimensionPaint.measureText(widthLabel) <= rectSize.width - 6.dp.toPx()
+                        ) {
+                            native.drawText(
+                                widthLabel,
+                                centerX,
+                                origin.y + panelDimensionPaint.textSize + 2.dp.toPx(),
+                                panelDimensionPaint
+                            )
+                            widthTextDrawn = true
+                        }
+
+                        // Height is printed vertically just inside the left edge.
+                        panelDimensionPaint.textSize = preferredTextSize
+                        while (
+                            panelDimensionPaint.measureText(heightLabel) > rectSize.height - 8.dp.toPx() &&
+                            panelDimensionPaint.textSize > 6.sp.toPx()
+                        ) {
+                            panelDimensionPaint.textSize -= 0.5f.sp.toPx()
+                        }
+                        if (
+                            rectSize.height >= 20.dp.toPx() &&
+                            rectSize.width >= 14.dp.toPx() &&
+                            panelDimensionPaint.measureText(heightLabel) <= rectSize.height - 6.dp.toPx()
+                        ) {
+                            val verticalTextX = origin.x + panelDimensionPaint.textSize + 2.dp.toPx()
+                            native.save()
+                            native.rotate(-90f, verticalTextX, centerY)
+                            native.drawText(heightLabel, verticalTextX, centerY, panelDimensionPaint)
+                            native.restore()
+                            heightTextDrawn = true
+                        }
+
+                        // Very small panels fall back to a compact combined size rather than
+                        // silently losing their measurements.
+                        if (!widthTextDrawn && !heightTextDrawn) {
+                            val compactLabel = MeasurementUnits.panelDimensionsLabel(
+                                panelWidthMm,
+                                panelHeightMm
+                            )
+                            panelDimensionPaint.textSize = 7.sp.toPx()
+                            while (
+                                panelDimensionPaint.measureText(compactLabel) > rectSize.width - 4.dp.toPx() &&
+                                panelDimensionPaint.textSize > 5.5.sp.toPx()
+                            ) {
+                                panelDimensionPaint.textSize -= 0.5f.sp.toPx()
                             }
-                            native.drawText(dimensionsText, centerX, dimensionY, textPaint)
+                            if (
+                                rectSize.width >= 16.dp.toPx() &&
+                                rectSize.height >= 12.dp.toPx() &&
+                                panelDimensionPaint.measureText(compactLabel) <= rectSize.width - 3.dp.toPx()
+                            ) {
+                                native.drawText(
+                                    compactLabel,
+                                    centerX,
+                                    centerY + panelDimensionPaint.textSize * 0.35f,
+                                    panelDimensionPaint
+                                )
+                            }
                         }
                     }
 
-                    if (labelText.isNotBlank() &&
-                        rectSize.width >= 42.dp.toPx() &&
-                        rectSize.height >= 34.dp.toPx()
+                    val labelText = if (showLabels) panelLabelForOutput(placement.part.label) else ""
+                    if (
+                        labelText.isNotBlank() &&
+                        rectSize.width >= 48.dp.toPx() &&
+                        rectSize.height >= 38.dp.toPx()
                     ) {
-                        textPaint.color = android.graphics.Color.rgb(69, 82, 89)
-                        textPaint.textSize = (dimensionsSize * 0.88f).coerceAtLeast(8.sp.toPx())
-                        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        val labelFits = textPaint.measureText(labelText) <= rectSize.width - 10.dp.toPx()
-                        if (labelFits) {
-                            val labelY = if (dimensionsVisible && canDrawTwoLines) {
-                                centerY - textPaint.textSize * 0.25f
-                            } else {
-                                centerY + textPaint.textSize * 0.35f
-                            }
-                            native.drawText(labelText, centerX, labelY, textPaint)
+                        panelLabelPaint.textSize = (preferredTextSize * 0.9f).coerceIn(7.sp.toPx(), 9.sp.toPx())
+                        while (
+                            panelLabelPaint.measureText(labelText) > rectSize.width - 12.dp.toPx() &&
+                            panelLabelPaint.textSize > 6.sp.toPx()
+                        ) {
+                            panelLabelPaint.textSize -= 0.5f.sp.toPx()
+                        }
+                        if (panelLabelPaint.measureText(labelText) <= rectSize.width - 8.dp.toPx()) {
+                            native.drawText(
+                                labelText,
+                                centerX,
+                                centerY + panelLabelPaint.textSize * 0.35f,
+                                panelLabelPaint
+                            )
                         }
                     }
                 }
 
+                val cutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+                }
                 if (cutOrderVisible || highlightedCutNumber != null) {
                     sheet.cutSteps.forEachIndexed { index, cut ->
                         val start = mappedPoint(cut.x1Mm, cut.y1Mm)
@@ -2955,33 +3079,32 @@ internal fun SheetPreview(
                             end,
                             strokeWidth = if (isHighlighted) 3.dp.toPx() else 1.4.dp.toPx()
                         )
-                        textPaint.color = if (isHighlighted) android.graphics.Color.rgb(230, 126, 0)
+                        cutPaint.color = if (isHighlighted) android.graphics.Color.rgb(230, 126, 0)
                         else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.rgb(190, 65, 65)
                         else android.graphics.Color.rgb(55, 96, 145)
-                        textPaint.textSize = if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()
-                        textPaint.typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
+                        cutPaint.textSize = if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()
                         native.drawText(
                             (index + 1).toString(),
                             (start.x + end.x) / 2f,
                             (start.y + end.y) / 2f - 4.dp.toPx(),
-                            textPaint
+                            cutPaint
                         )
                     }
                 }
 
-                // Sheet outline is drawn last so it remains crisp around all pieces and remnants.
+                // Crisp outline around the full stock sheet.
                 drawRect(
                     Color(0xFF37474F),
                     Offset(ox, oy),
                     sheetRect,
-                    style = Stroke(width = 1.3.dp.toPx())
+                    style = Stroke(width = 1.25.dp.toPx())
                 )
 
                 if (dimensionsVisible) {
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.rgb(111, 91, 91)
+                        color = android.graphics.Color.rgb(192, 91, 91)
                         strokeWidth = 1.dp.toPx()
-                        textSize = 10.sp.toPx() * labelScale
+                        textSize = 9.sp.toPx() * labelScale
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
@@ -2999,35 +3122,36 @@ internal fun SheetPreview(
                         decimalPlaces,
                         fractionDenominator
                     )
-                    val topDimensionY = oy - 19.dp.toPx()
                     val rightEdge = ox + sheetPixelWidth
-                    val leftDimensionX = ox - 21.dp.toPx()
                     val bottomEdge = oy + sheetPixelHeight
+                    val bottomDimensionY = bottomEdge + 17.dp.toPx()
+                    val rightDimensionX = rightEdge + 19.dp.toPx()
 
-                    // Horizontal dimension: top edge of the board.
-                    native.drawLine(ox, topDimensionY, rightEdge, topDimensionY, dimensionPaint)
-                    native.drawLine(ox, topDimensionY - 3.dp.toPx(), ox, topDimensionY + 3.dp.toPx(), dimensionPaint)
-                    native.drawLine(rightEdge, topDimensionY - 3.dp.toPx(), rightEdge, topDimensionY + 3.dp.toPx(), dimensionPaint)
-                    native.drawLine(ox, topDimensionY, ox, oy - 3.dp.toPx(), dimensionPaint)
-                    native.drawLine(rightEdge, topDimensionY, rightEdge, oy - 3.dp.toPx(), dimensionPaint)
+                    // Total sheet length along the bottom edge.
+                    native.drawLine(ox, bottomDimensionY, rightEdge, bottomDimensionY, dimensionPaint)
+                    native.drawLine(ox, bottomDimensionY - 3.dp.toPx(), ox, bottomDimensionY + 3.dp.toPx(), dimensionPaint)
+                    native.drawLine(rightEdge, bottomDimensionY - 3.dp.toPx(), rightEdge, bottomDimensionY + 3.dp.toPx(), dimensionPaint)
+                    native.drawLine(ox, bottomEdge + 2.dp.toPx(), ox, bottomDimensionY, dimensionPaint)
+                    native.drawLine(rightEdge, bottomEdge + 2.dp.toPx(), rightEdge, bottomDimensionY, dimensionPaint)
                     native.drawText(
-                        "$horizontalDimensionName: $horizontalValue",
+                        horizontalDimensionName + ": " + horizontalValue,
                         (ox + rightEdge) / 2f,
-                        topDimensionY - 4.dp.toPx(),
+                        bottomDimensionY + dimensionPaint.textSize + 4.dp.toPx(),
                         dimensionPaint
                     )
 
-                    // Vertical dimension: left edge of the board.
-                    native.drawLine(leftDimensionX, oy, leftDimensionX, bottomEdge, dimensionPaint)
-                    native.drawLine(leftDimensionX - 3.dp.toPx(), oy, leftDimensionX + 3.dp.toPx(), oy, dimensionPaint)
-                    native.drawLine(leftDimensionX - 3.dp.toPx(), bottomEdge, leftDimensionX + 3.dp.toPx(), bottomEdge, dimensionPaint)
-                    native.drawLine(leftDimensionX, oy, ox - 3.dp.toPx(), oy, dimensionPaint)
-                    native.drawLine(leftDimensionX, bottomEdge, ox - 3.dp.toPx(), bottomEdge, dimensionPaint)
+                    // Total sheet width/height along the right edge.
+                    native.drawLine(rightDimensionX, oy, rightDimensionX, bottomEdge, dimensionPaint)
+                    native.drawLine(rightDimensionX - 3.dp.toPx(), oy, rightDimensionX + 3.dp.toPx(), oy, dimensionPaint)
+                    native.drawLine(rightDimensionX - 3.dp.toPx(), bottomEdge, rightDimensionX + 3.dp.toPx(), bottomEdge, dimensionPaint)
+                    native.drawLine(rightEdge + 2.dp.toPx(), oy, rightDimensionX, oy, dimensionPaint)
+                    native.drawLine(rightEdge + 2.dp.toPx(), bottomEdge, rightDimensionX, bottomEdge, dimensionPaint)
+                    val verticalTextX = rightDimensionX + 9.dp.toPx()
                     native.save()
-                    native.rotate(-90f, leftDimensionX - 8.dp.toPx(), (oy + bottomEdge) / 2f)
+                    native.rotate(-90f, verticalTextX, (oy + bottomEdge) / 2f)
                     native.drawText(
-                        "$verticalDimensionName: $verticalValue",
-                        leftDimensionX - 8.dp.toPx(),
+                        verticalDimensionName + ": " + verticalValue,
+                        verticalTextX,
                         (oy + bottomEdge) / 2f,
                         dimensionPaint
                     )
@@ -3047,7 +3171,10 @@ internal fun SheetPreview(
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+            IconButton(
+                onClick = { panZoomEnabled = !panZoomEnabled },
+                modifier = Modifier.size(34.dp)
+            ) {
                 Icon(
                     if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock,
                     contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی",
