@@ -28,6 +28,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CutList-Optimizer-browser-probe
-          path: |\n            artifacts/cutlistoptimizer-probe/\n            artifacts/cutlistoptimizer-million/
+          path: |
+            artifacts/cutlistoptimizer-probe/
+            artifacts/cutlistoptimizer-million/
           if-no-files-found: warn
           retention-days: 7
