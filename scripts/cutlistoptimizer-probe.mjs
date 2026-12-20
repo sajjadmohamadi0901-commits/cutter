@@ -109,6 +109,31 @@ try {
         parent:icon.parentElement?.outerHTML?.slice(0,1400),
         grandparent:icon.parentElement?.parentElement?.outerHTML?.slice(0,2200)
       })).filter(item=>["menu","more_vert","add","add_circle","playlist_add"].includes(item.text)).slice(0,100),
+      stockGridController:(() => {
+        const button=document.querySelector('.tile-options-header button[aria-label="Enable / Disable all"]');
+        if(!button || !window.angular) return null;
+        const scope=window.angular.element(button).scope();
+        const grid=scope?.grid;
+        const appScope=grid?.appScope;
+        if(!appScope) return {buttonFound:true,scopeKeys:Object.keys(scope||{}).filter(k=>!k.startsWith("$")).slice(0,80)};
+        const keys=Object.keys(appScope).filter(k=>!k.startsWith("$"));
+        const summaries={};
+        for(const key of keys){
+          const value=appScope[key];
+          if(Array.isArray(value)) summaries[key]={type:"array",length:value.length};
+          else if(value && typeof value==="object") summaries[key]={type:"object",keys:Object.keys(value).filter(k=>!/token|password|secret|credential/i.test(k)).slice(0,50)};
+          else summaries[key]={type:typeof value};
+        }
+        const functions=Object.entries(appScope).filter(([name,value])=>
+          typeof value==="function"&&!/token|password|secret|credential|authheader/i.test(name)
+        ).map(([name])=>name);
+        return {
+          appScopeKeys:keys,
+          stockRelatedSummaries:Object.fromEntries(Object.entries(summaries).filter(([k])=>/stock|tile|row|panel|menu|grid/i.test(k))),
+          publicFunctionNames:functions,
+          relevantFunctionNames:functions.filter(name=>/stock|tile|row|panel|menu|grid|add|insert|edit|save|update/i.test(name)).slice(0,250)
+        };
+      })(),
       menuLikeElements:[...document.querySelectorAll('[aria-label],[title],[data-tip],button,a')].filter(el=>{
         const text=((el.innerText||el.textContent||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.getAttribute("title")||"")+" "+(el.getAttribute("data-tip")||"")).toLowerCase();
         return /menu|add|import|stock|sheet|row/.test(text);
