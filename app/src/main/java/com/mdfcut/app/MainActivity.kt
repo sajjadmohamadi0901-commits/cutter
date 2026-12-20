@@ -2700,7 +2700,7 @@ private fun StatisticsTable(title: String, rows: List<Pair<String, String>>) {
 }
 
 @Composable
-private fun SheetPreview(
+internal fun SheetPreview(
     sheet: SheetResult,
     modifier: Modifier = Modifier,
     showLabels: Boolean = true,
