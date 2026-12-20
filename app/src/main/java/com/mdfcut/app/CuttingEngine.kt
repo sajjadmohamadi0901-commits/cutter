@@ -306,7 +306,6 @@ object CuttingEngine {
    var rowKey: Long? = null
    var rowExtent = 0L
    var rowAdvanceEnd = if (transposed) top else left
-   var previousRowEnd = if (transposed) left else top
 
    for (placement in sheet.placements) {
     check(placement.width > 0 && placement.height > 0) { "ابعاد یکی از قطعات در نقشه بزرگ معتبر نیست." }
@@ -332,7 +331,6 @@ object CuttingEngine {
      val priorKey = rowKey
      if (priorKey != null) {
       check(key >= priorKey + rowExtent + kerf) { "ردیف‌های نقشه بزرگ با هم تداخل دارند." }
-      previousRowEnd = key
      }
      rowKey = key
      rowExtent = 0L
@@ -643,6 +641,9 @@ object CuttingEngine {
    val trimmedArea = stockW.toLong() * stockH -
     (stockW - trim.left - trim.right).toLong() * (stockH - trim.top - trim.bottom)
    SheetResult(sheetIndex + 1, finalPlacements, stockW, stockH, used, finalCuts, finalOffcuts, trimmedArea)
+  }.also {
+   // Drop temporary shelf-placement objects as soon as the immutable output for this sheet is built.
+   sheet.rows.forEach { row -> row.placements.clear() }
   }
   val unplaced = ordered.mapNotNull { part ->
    val quantity = unplacedCounts[part.id] ?: 0
