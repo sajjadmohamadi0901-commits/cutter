@@ -44,6 +44,47 @@ class VectorCutExporterTest {
         assertTrue(dxf.contains("39.5 x 80 cm"))
     }
 
+    @Test fun svgAndDxfUseTheSelectedUnitAndMarkBandedPanelEdges() {
+        val bandedSheet = sampleSheet().copy(
+            placements = listOf(
+                Placement(
+                    Part(
+                        1,
+                        "Banded door",
+                        600,
+                        400,
+                        1,
+                        label = "Door",
+                        edgeTop = "PVC 1 mm",
+                        edgeRight = "ABS 2 mm"
+                    ),
+                    0,
+                    0,
+                    600,
+                    400,
+                    false
+                )
+            )
+        )
+
+        val svg = VectorCutExporter.svgDocument(
+            bandedSheet,
+            unit = MeasurementUnits.MM
+        )
+        val dxf = VectorCutExporter.dxfDocument(
+            bandedSheet,
+            unit = MeasurementUnits.MM
+        )
+
+        assertTrue(svg.contains("id=\"panel-dimensions\""))
+        assertTrue(svg.contains("id=\"edge-banding\""))
+        assertTrue(svg.contains(">600</text>"))
+        assertTrue(svg.contains(">400</text>"))
+        assertTrue(dxf.contains("BANDING"))
+        assertTrue(dxf.contains("DIMENSIONS"))
+        assertTrue(dxf.contains("395 x 800 mm"))
+    }
+
     @Test fun svgAndDxfDoNotInventPNumberLabels() {
         val noLabelSheet = sampleSheet().copy(
             placements = listOf(
