@@ -2,6 +2,34 @@ package com.mdfcut.app
 
 internal data class PartTableDimensions(val widthMm: Int, val heightMm: Int)
 
+/** Edge-banding values after rotating a rectangular panel for the displayed orientation. */
+internal data class EdgeBandingSides(
+    val top: String,
+    val left: String,
+    val bottom: String,
+    val right: String
+) {
+    val hasAny: Boolean
+        get() = top.isNotBlank() || left.isNotBlank() || bottom.isNotBlank() || right.isNotBlank()
+}
+
+/**
+ * Rotates the four original panel edges into the sheet-diagram coordinate system.
+ * One quarter-turn follows the same counter-clockwise transform used by SheetPreview.
+ */
+internal fun rotateEdgeBandingForSheetDisplay(part: Part, quarterTurns: Int): EdgeBandingSides {
+    var edges = EdgeBandingSides(part.edgeTop, part.edgeLeft, part.edgeBottom, part.edgeRight)
+    repeat(((quarterTurns % 4) + 4) % 4) {
+        edges = EdgeBandingSides(
+            top = edges.right,
+            left = edges.top,
+            bottom = edges.left,
+            right = edges.bottom
+        )
+    }
+    return edges
+}
+
 /** Maps displayed Length × Width to cutting-engine horizontal × vertical axes. */
 internal fun partTableDimensions(lengthMm: Int, widthMm: Int): PartTableDimensions =
     PartTableDimensions(widthMm = lengthMm, heightMm = widthMm)
