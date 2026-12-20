@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — Optimizer-style cutting sheet preview
+- Redesign the cutting-sheet view with a dedicated sheet header, a larger clipped drawing area and a fixed bottom toolbar separated from the diagram.
+- Move the sheet's length/width dimension lines outside the board, add clearer part labels and measurements, and keep reusable offcut dimensions subtle inside the remnant areas.
+- Improve pan and zoom range, keep controls outside the zoomable canvas, and reset the view after changing sheet orientation.
+- Increase Android versionCode to 35 and versionName to 0.14.0.
+
 ## 0.13.9 — Offcut labels, compact options and large-order stress test
 - Add subtle centimetre dimensions inside reusable offcuts on the cutting-sheet preview, PDF sheet diagrams, SVG files and DXF files, including correct labels after 90° display rotation in the interactive preview.
 - Replace bulky option switches with compact blue checkboxes and slightly stronger option text.
