@@ -89,6 +89,59 @@ internal data class TableRowDraft(
     val label: String = ""
 )
 
+
+internal data class StockInventoryBatchKey(
+    val widthMm: Int,
+    val heightMm: Int,
+    val material: String,
+    val thicknessMm: Int,
+    val grainDirection: String,
+    val sourceProjectId: String?,
+    val enabled: Boolean,
+    val label: String
+)
+
+internal data class StockInventoryBatch(val items: List<StoredOffcut>) {
+    val representative: StoredOffcut get() = items.first()
+    val quantity: Int get() = items.size
+}
+
+internal fun groupStockInventoryBatches(items: List<StoredOffcut>): List<StockInventoryBatch> {
+    val grouped = linkedMapOf<StockInventoryBatchKey, MutableList<StoredOffcut>>()
+    items.forEach { item ->
+        val key = StockInventoryBatchKey(
+            widthMm = item.widthMm,
+            heightMm = item.heightMm,
+            material = item.material,
+            thicknessMm = item.thicknessMm,
+            grainDirection = item.grainDirection,
+            sourceProjectId = item.sourceProjectId,
+            enabled = item.enabled,
+            label = item.label
+        )
+        grouped.getOrPut(key) { mutableListOf() }.add(item)
+    }
+    return grouped.values.map { StockInventoryBatch(it.toList()) }
+}
+
+internal fun resizeStockInventoryBatch(
+    batch: List<StoredOffcut>,
+    requestedQuantity: Int,
+    idFactory: () -> String = { java.util.UUID.randomUUID().toString() }
+): List<StoredOffcut> {
+    require(batch.isNotEmpty()) { "ردیف موجودی برای ویرایش پیدا نشد." }
+    require(requestedQuantity in 1..10_000) { "تعداد باید بین ۱ تا ۱۰٬۰۰۰ باشد." }
+    if (requestedQuantity <= batch.size) return batch.take(requestedQuantity)
+    val template = batch.first()
+    val additions = List(requestedQuantity - batch.size) { index ->
+        template.copy(
+            id = idFactory(),
+            createdAtEpochMs = System.currentTimeMillis() + index + 1
+        )
+    }
+    return batch + additions
+}
+
 class MainActivity : ComponentActivity() {
     private val approvedInstallers = setOf(
         "com.farsitel.bazaar", // کافه‌بازار
@@ -315,6 +368,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var editingBandingRowIndex by remember { mutableIntStateOf(-1) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
     var editingOffcutId by remember { mutableStateOf<String?>(null) }
+    var editingOffcutBatch by remember { mutableStateOf<List<StoredOffcut>?>(null) }
+    var showOffcutQuantityDialog by remember { mutableStateOf(false) }
+    var offcutBatchQuantityDraft by remember { mutableStateOf("1") }
     var showNewProject by remember { mutableStateOf(false) }
     var showRenameProject by remember { mutableStateOf(false) }
     var showDeleteProjectConfirm by remember { mutableStateOf(false) }
@@ -322,6 +378,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
+    val offcutGroups = remember(offcuts) { groupStockInventoryBatches(offcuts) }
     var csvContentToExport by remember { mutableStateOf("") }
     var excelWorkbookToExport by remember { mutableStateOf(byteArrayOf()) }
     val excelExportLauncher = rememberLauncherForActivityResult(
@@ -1464,7 +1521,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
                             }
 
-                            offcuts.forEach { item ->
+                            offcutGroups.forEach { batch ->
+                                val item = batch.representative
+                                val batchIds = batch.items.map { it.id }.toSet()
                                 Column {
                                     Row(
                                         Modifier.fillMaxWidth().height(32.dp).background(
@@ -1494,13 +1553,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             maxLines = 1, softWrap = false
                                         )
                                         Box(stockDivider)
-                                        Text("1", Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                        Text(
+                                            batch.quantity.toString(),
+                                            Modifier
+                                                .weight(.45f)
+                                                .padding(horizontal = 2.dp)
+                                                .clickable {
+                                                    editingOffcutBatch = batch.items
+                                                    offcutBatchQuantityDraft = batch.quantity.toString()
+                                                    showOffcutQuantityDialog = true
+                                                },
                                             style = androidx.compose.ui.text.TextStyle(
                                                 fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Blue,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                                 textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
                                             ),
-                                            maxLines = 1, softWrap = false)
+                                            maxLines = 1, softWrap = false
+                                        )
                                         if (considerMaterials) {
                                             Box(stockDivider)
                                             Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -1521,7 +1592,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             TextButton(
                                                 onClick = {
                                                     val nextGrain = nextStockGrainDirection(item.grainDirection)
-                                                    store.saveOffcut(item.copy(grainDirection = nextGrain))
+                                                    store.replaceConsumedOffcuts(batchIds, batch.items.map { it.copy(grainDirection = nextGrain) })
                                                     offcuts = store.loadOffcuts()
                                                     if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
                                                         considerGrainDirection = true
@@ -1534,7 +1605,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 14.sp) }
                                             TextButton(
                                                 onClick = {
-                                                    store.saveOffcut(item.copy(enabled = !item.enabled))
+                                                    store.replaceConsumedOffcuts(batchIds, batch.items.map { it.copy(enabled = !item.enabled) })
                                                     offcuts = store.loadOffcuts()
                                                     result = null
                                                 },
@@ -1542,12 +1613,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text(if (item.enabled) "✓" else "□", color = Blue, fontSize = 15.sp) }
                                             TextButton(
-                                                onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
+                                                onClick = { store.replaceConsumedOffcuts(batchIds, emptyList()); offcuts = store.loadOffcuts(); invalidateCuttingResult() },
                                                 modifier = Modifier.width(18.dp),
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text("✖", color = Red, fontSize = 14.sp) }
                                             TextButton(
-                                                onClick = { editingOffcutId = item.id },
+                                                onClick = { editingOffcutBatch = batch.items; editingOffcutId = item.id },
                                                 modifier = Modifier.width(18.dp),
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text("⚙", color = Color(0xFF455A64), fontSize = 14.sp) }
@@ -2579,6 +2650,68 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         )
     }
 
+    if (showOffcutQuantityDialog && !editingOffcutBatch.isNullOrEmpty()) {
+        val batch = editingOffcutBatch!!
+        val quantityValue = offcutBatchQuantityDraft.toIntOrNull()
+        AlertDialog(
+            onDismissRequest = {
+                showOffcutQuantityDialog = false
+                editingOffcutBatch = null
+            },
+            title = { Text(appText(languageCode, "ویرایش تعداد ورق", "Edit sheet quantity")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        appText(
+                            languageCode,
+                            "ابعاد این ردیف: ${MeasurementUnits.fromMillimetres(batch.first().widthMm, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(batch.first().heightMm, unitSystem, decimalPlaces, fractionDenominator)}",
+                            "Dimensions: ${MeasurementUnits.fromMillimetres(batch.first().widthMm, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(batch.first().heightMm, unitSystem, decimalPlaces, fractionDenominator)}"
+                        ),
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                    OutlinedTextField(
+                        value = offcutBatchQuantityDraft,
+                        onValueChange = { next -> if (next.all(Char::isDigit)) offcutBatchQuantityDraft = next },
+                        label = { Text(appText(languageCode, "تعداد ورق", "Sheet quantity")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = quantityValue == null || quantityValue !in 1..10_000
+                    )
+                    Text(
+                        appText(
+                            languageCode,
+                            "مقدار جدید جایگزین تعداد فعلی ${batch.size} می‌شود.",
+                            "This replaces the current quantity of ${batch.size}."
+                        ),
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = quantityValue != null && quantityValue in 1..10_000,
+                    onClick = {
+                        val currentBatch = editingOffcutBatch ?: return@TextButton
+                        val updatedBatch = resizeStockInventoryBatch(currentBatch, quantityValue!!)
+                        store.replaceConsumedOffcuts(currentBatch.map { it.id }.toSet(), updatedBatch)
+                        offcuts = store.loadOffcuts()
+                        showOffcutQuantityDialog = false
+                        editingOffcutBatch = null
+                        invalidateCuttingResult()
+                    }
+                ) { Text(appText(languageCode, "ذخیره", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showOffcutQuantityDialog = false
+                    editingOffcutBatch = null
+                }) { Text(appText(languageCode, "انصراف", "Cancel")) }
+            }
+        )
+    }
+
     val editingOffcut = editingOffcutId?.let { id -> offcuts.firstOrNull { it.id == id } }
     if (editingOffcut != null) {
         StockDetailsDialog(
@@ -2595,8 +2728,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             showDimensions = true,
             onDismiss = { editingOffcutId = null },
             onSave = { updated ->
-                store.saveOffcut(
-                    editingOffcut.copy(
+                val batchItems = editingOffcutBatch ?: listOf(editingOffcut)
+                val updatedBatch = batchItems.map { stock ->
+                    stock.copy(
                         widthMm = updated.width.toInt(),
                         heightMm = updated.length.toInt(),
                         material = updated.material,
@@ -2604,10 +2738,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         grainDirection = updated.grainDirection,
                         label = updated.label
                     )
-                )
+                }
+                store.replaceConsumedOffcuts(batchItems.map { it.id }.toSet(), updatedBatch)
                 offcuts = store.loadOffcuts()
                 editingOffcutId = null
-                result = null
+                editingOffcutBatch = null
+                invalidateCuttingResult()
             }
         )
     }
