@@ -1653,7 +1653,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
-                                                VectorCutExporter.shareSvg(context, active.name, sheet)
+                                                VectorCutExporter.shareSvg(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
                                             }.onFailure { error = it.message ?: "خطا در خروجی SVG" }
                                         },
                                         modifier = Modifier.weight(1f)
@@ -1661,7 +1661,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
-                                                VectorCutExporter.shareDxf(context, active.name, sheet)
+                                                VectorCutExporter.shareDxf(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
                                             }.onFailure { error = it.message ?: "خطا در خروجی DXF" }
                                         },
                                         modifier = Modifier.weight(1f)
