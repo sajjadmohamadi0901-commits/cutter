@@ -27,11 +27,13 @@ import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class SheetPreviewRenderingTest {
@@ -369,6 +371,26 @@ class SheetPreviewRenderingTest {
         )
         composeRule.onNodeWithText("آمار").assertIsDisplayed()
         composeRule.onNodeWithText("ترتیب برش").assertIsDisplayed()
+    }
+
+
+    @Test
+    fun savedStockQuantityCellIsEasyToTapAndOpensItsEditor() {
+        val clicks = AtomicInteger(0)
+        composeRule.setContent {
+            MaterialTheme {
+                StockInventoryBatchQuantityCell(
+                    quantity = 1,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    testTag = "stock-quantity-cell-test",
+                    onClick = { clicks.incrementAndGet() }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("stock-quantity-cell-test")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, clicks.get())
     }
 
 }
