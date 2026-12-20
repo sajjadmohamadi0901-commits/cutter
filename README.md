@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.13.8
+## Current version — 0.14.4
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -27,7 +27,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Unplaced panels show a reason: stock compatibility mismatch, size/trim/kerf restriction, single-sheet mode or insufficient compatible inventory.
 - The part-entry grid displays at least five vertically stacked editable rows, automatically adds a blank row when the last row is completed, and keeps dimensions, quantity, banding, label, optional material and grain controls inside the screen width in right-to-left column order, matching CutList Optimizer; empty input cells show no leftover placeholder words; numeric values are right-aligned while digit strings retain normal numeric order; quantity starts blank and keyboard Next moves between input fields.
 - Banding can be typed directly in a row and is assigned to all four edges; the part-details dialog retains independent per-edge banding control.
-- Cutting-diagram labels remain readable when zooming because text size scales with the view.
+- Cutting-diagram labels remain readable when zooming because text size scales with the view. The A+/A− controls also scale panel dimensions, part names, offcut labels, cut-order numbers and outer sheet dimensions independently of zoom.
 - The interface uses a blue accent and compact option controls; measurement choices are limited to Generic, millimetres and centimetres.
 - Automatic optimization first fits the maximum number of parts, then minimizes stock-sheet count, then unrecoverable waste; remaining offcuts are considered for reuse.
 - Per-sheet results appear before overall statistics. The selected cutting map can be sent directly to the Android system print dialog.
