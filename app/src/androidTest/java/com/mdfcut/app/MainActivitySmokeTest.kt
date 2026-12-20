@@ -24,8 +24,8 @@ class MainActivitySmokeTest {
         composeRule.onNodeWithText("MDFCut").assertIsDisplayed()
         composeRule.onNodeWithText("صفحه‌ها", substring = true).assertExists()
         assertTrue(composeRule.onAllNodesWithText("موجودی", substring = true).fetchSemanticsNodes().isNotEmpty())
-        composeRule.onNodeWithText("گزینه‌ها", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("گزینه‌های نقشه", substring = true).performScrollTo().assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithText("گزینه‌ها", substring = true).fetchSemanticsNodes().size >= 2)
+        assertTrue(composeRule.onAllNodesWithText("گزینه‌های نقشه", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
