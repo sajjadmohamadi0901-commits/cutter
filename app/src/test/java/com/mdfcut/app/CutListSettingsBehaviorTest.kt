@@ -304,4 +304,29 @@ class CutListSettingsBehaviorTest {
         assertEquals(1, displaySheetGroups(sheets, 1).size)
         assertEquals(6, displaySheetGroups(sheets, 0).first().count)
     }
+
+    @Test fun minimumTrimDimensionRejectsAPlacementThatLeavesANarrowStrip() {
+        val parts = listOf(Part(700, "Panel", 900, 400, 1, false))
+        val safe = CuttingEngine.optimize(
+            1000, 500, 3, parts,
+            CuttingOptions(minimumTrimDimensionMm = 100)
+        )
+        assertTrue(safe.sheets.isEmpty())
+        assertEquals(1, safe.unplaced.sumOf { it.quantity })
+    }
+
+    @Test fun inventoryScoringUsesUnusedAreaBeforeWasteForLeastWastePriority() {
+        val inventory = listOf(
+            StoredOffcut(widthMm = 1000, heightMm = 1000, material = "MDF"),
+            StoredOffcut(widthMm = 600, heightMm = 600, material = "MDF")
+        )
+        val parts = listOf(Part(710, "Panel", 400, 400, 1, false))
+        val result = optimizeFromInventory(
+            inventory, parts, 3, true,
+            optimizationPriority = 0
+        )
+        assertEquals(600, result.sheets.single().sheetWidth)
+        assertTrue(result.unplaced.isEmpty())
+    }
+
 }
