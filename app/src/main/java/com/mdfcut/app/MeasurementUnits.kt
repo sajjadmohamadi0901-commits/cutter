@@ -71,7 +71,7 @@ object MeasurementUnits {
         unit: String,
         decimalPlaces: Int = 2,
         fractionDenominator: Int = 16
-    ): String = fromMillimetres(mm, supportedUnit(unit), decimalPlaces, fractionDenominator)
+    ): String = fromMillimetres(mm, unit, decimalPlaces, fractionDenominator)
 
     /** Compact panel/offcut dimensions, using the same measurement unit as the rest of the project. */
     fun panelDimensionsLabel(
