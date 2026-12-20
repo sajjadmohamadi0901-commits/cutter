@@ -128,6 +128,10 @@ class SheetPreviewRenderingTest {
 
         composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
+        composeRule.onNodeWithContentDescription("نمایش ابعاد").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("نمایش ابعاد").performClick()
+        composeRule.onNodeWithContentDescription("نمایش ترتیب برش").assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription("نمایش ترتیب برش").performClick()
         composeRule.onNodeWithContentDescription("چرخش ۹۰ درجه").performClick()
         composeRule.onNodeWithContentDescription("فعال‌سازی جابه‌جایی و بزرگ‌نمایی").performClick()
         composeRule.waitForIdle()
