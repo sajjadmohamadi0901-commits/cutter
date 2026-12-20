@@ -646,7 +646,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         ),
                         title = {
                             Text(
-                                appText(languageCode, "نقشه برش · @@{active.name}", "Cut plan · @@{active.name}"),
+                                appText(languageCode, "نقشه برش · ${active.name}", "Cut plan · ${active.name}"),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp,
                                 maxLines = 1
@@ -659,7 +659,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     onClick = { visibleSheetIndex = (visibleSheetIndex + 1).coerceAtMost(resultGroups.lastIndex) }
                                 ) { Icon(Icons.Default.ChevronLeft, contentDescription = "ورق بعدی") }
                                 Text(
-                                    "@@{visibleSheetIndex.coerceIn(0, resultGroups.lastIndex) + 1} / @@{resultGroups.size}",
+                                    "${visibleSheetIndex.coerceIn(0, resultGroups.lastIndex) + 1} / ${resultGroups.size}",
                                     fontSize = 12.sp,
                                     color = Color.White
                                 )
@@ -1005,7 +1005,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     thicknessMm = sourceSheet.thicknessMm,
                                     grainDirection = sourceSheet.grainDirection,
                                     sourceProjectId = activeId,
-                                    label = appText(languageCode, "پرت ورق @@{sourceSheet.index}", "Offcut sheet @@{sourceSheet.index}")
+                                    label = appText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
                                 )
                             }
                         }
