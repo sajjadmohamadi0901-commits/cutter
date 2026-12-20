@@ -214,12 +214,12 @@ class CuttingEngineTest {
 
 
  @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
-  assertEquals(listOf(0, 1, 2, 3, 4, 5), placementScoringModesFor(1))
-  assertEquals(listOf(0, 1, 2, 3, 4, 5), placementScoringModesFor(100))
-  assertEquals(listOf(0, 1, 2, 4), placementScoringModesFor(101))
-  assertEquals(listOf(0, 1, 2, 4), placementScoringModesFor(1000))
-  assertEquals(listOf(0, 2, 4), placementScoringModesFor(1001))
-  assertEquals(listOf(0, 2, 4), placementScoringModesFor(5000))
+  assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), placementScoringModesFor(1))
+  assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), placementScoringModesFor(100))
+  assertEquals(listOf(0, 1, 2, 4, 6), placementScoringModesFor(101))
+  assertEquals(listOf(0, 1, 2, 4, 6), placementScoringModesFor(1000))
+  assertEquals(listOf(0, 2, 4, 6), placementScoringModesFor(1001))
+  assertEquals(listOf(0, 2, 4, 6), placementScoringModesFor(5000))
  }
 
  @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
