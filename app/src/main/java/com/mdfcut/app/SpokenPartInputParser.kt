@@ -8,7 +8,7 @@ internal data class SpokenPartDimension(
 
 /** Converts spoken Persian measurements into Length, Width and Quantity table values. */
 internal object SpokenPartInputParser {
-    private val tokenizer = Regex("""\d+(?:[.,٫]\d+)?|[\p{L}]+""")
+    private val tokenizer = Regex("""\d+(?:[.,٫]\d+)?|[\p{L}]+|×""")
     private val numberWords = mapOf(
         "صفر" to 0, "یک" to 1, "یه" to 1, "اول" to 1,
         "دو" to 2, "سه" to 3, "چهار" to 4, "پنج" to 5,
@@ -23,7 +23,7 @@ internal object SpokenPartInputParser {
         "هفتصد" to 700, "هشتصد" to 800, "نهصد" to 900,
         "هزار" to 1000
     )
-    private val dimensionSeparators = setOf("در", "ضربدر", "به", "x", "×", "روی")
+    private val dimensionSeparators = setOf("در", "ضربدر", "به", "x", "×", "روی", "by", "times")
     private val fillerWords = setOf(
         "طول", "عرض", "اندازه", "ابعاد", "سانتی", "سانت", "سانتیمتر",
         "میلی", "میلیمتر", "میلی‌متر", "تعداد", "عدد", "تا", "قطعه", "قطعه‌ها"
