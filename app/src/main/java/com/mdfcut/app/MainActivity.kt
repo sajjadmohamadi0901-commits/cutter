@@ -3448,12 +3448,14 @@ internal fun optimizeFromInventory(
             1 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
             )
             2 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.sheetArea }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
             )
@@ -3463,11 +3465,13 @@ internal fun optimizeFromInventory(
                         candidate.sheet.placements.map { it.part.id }.distinct().size
                     }
                     .thenByDescending { it.sheet.usedArea }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
             )
             else -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.sheetArea }
