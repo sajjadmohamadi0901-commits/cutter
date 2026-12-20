@@ -2748,7 +2748,7 @@ private fun SheetPreview(
                 fontSize = 11.sp,
                 color = Color(0xFF52616A)
             )
-            Box(
+            Spacer(
                 Modifier
                     .padding(horizontal = 8.dp)
                     .width(1.dp)
