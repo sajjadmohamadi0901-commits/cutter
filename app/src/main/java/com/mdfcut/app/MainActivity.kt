@@ -3066,6 +3066,9 @@ internal fun SheetPreview(
         }
 
         HorizontalDivider(color = Color(0xFFDCE1E4), thickness = 0.7.dp)
+        // Keep all diagram controls in a fixed strip outside the drawing area.
+        // This is the CutList Optimizer interaction order: lock, reset, zoom,
+        // text size, palette, dimensions, cut order and orientation.
         Row(
             Modifier
                 .fillMaxWidth()
@@ -3076,35 +3079,35 @@ internal fun SheetPreview(
             horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f }, enabled = resetEnabled, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
-                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(2.50f) }, enabled = labelScale < 2.50f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 2.50f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.60f) }, enabled = labelScale > 0.60f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.60f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
             }
             if (allowFullScreen) {
                 IconButton(onClick = { fullScreenPreview = true }, modifier = Modifier.size(34.dp)) {
@@ -3245,6 +3248,8 @@ internal fun SheetPreview(
                         val offcutLabel = MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight, unitSystem, decimalPlaces, fractionDenominator)
                         offcutPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f)
                             .coerceIn(7.sp.toPx(), 9.sp.toPx())
+                            .times(labelScale)
+                            .coerceAtMost(22.sp.toPx())
                         if (offcutPaint.measureText(offcutLabel) <= rectSize.width - 6.dp.toPx()) {
                             native.drawText(
                                 offcutLabel,
@@ -3350,8 +3355,10 @@ internal fun SheetPreview(
                     )
                     val centerX = origin.x + rectSize.width / 2f
                     val centerY = origin.y + rectSize.height / 2f
-                    val preferredTextSize = (min(rectSize.width, rectSize.height) * 0.13f * labelScale)
+                    val preferredTextSize = (min(rectSize.width, rectSize.height) * 0.13f)
                         .coerceIn(7.sp.toPx(), 10.sp.toPx())
+                        .times(labelScale)
+                        .coerceAtMost(24.sp.toPx())
                     var widthTextDrawn = false
                     var heightTextDrawn = false
 
@@ -3411,7 +3418,7 @@ internal fun SheetPreview(
                             )
                             val shortSide = min(rectSize.width, rectSize.height)
                             val longSide = maxOf(rectSize.width, rectSize.height)
-                            panelDimensionPaint.textSize = (shortSide * 0.72f).coerceAtMost(5.sp.toPx())
+                            panelDimensionPaint.textSize = (shortSide * 0.72f).coerceAtMost(5.sp.toPx() * labelScale)
                             while (
                                 panelDimensionPaint.measureText(compactLabel) > longSide - 2.dp.toPx() &&
                                 panelDimensionPaint.textSize > 1.2.sp.toPx()
@@ -3438,7 +3445,7 @@ internal fun SheetPreview(
                         rectSize.width >= 12.dp.toPx() &&
                         rectSize.height >= 4.dp.toPx()
                     ) {
-                        panelLabelPaint.textSize = (preferredTextSize * 0.75f).coerceIn(3.sp.toPx(), 8.sp.toPx())
+                        panelLabelPaint.textSize = (preferredTextSize * 0.75f).coerceAtMost(18.sp.toPx())
                         while (
                             panelLabelPaint.measureText(labelText) > rectSize.width - 2.dp.toPx() &&
                             panelLabelPaint.textSize > 2.5.sp.toPx()
@@ -3477,7 +3484,8 @@ internal fun SheetPreview(
                         cutPaint.color = if (isHighlighted) android.graphics.Color.rgb(230, 126, 0)
                         else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.rgb(190, 65, 65)
                         else android.graphics.Color.rgb(55, 96, 145)
-                        cutPaint.textSize = if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()
+                        cutPaint.textSize = ((if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()) * labelScale)
+                            .coerceAtMost(22.sp.toPx())
                         native.drawText(
                             (index + 1).toString(),
                             (start.x + end.x) / 2f,
@@ -3499,7 +3507,7 @@ internal fun SheetPreview(
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(192, 91, 91)
                         strokeWidth = 1.dp.toPx()
-                        textSize = 9.sp.toPx() * labelScale
+                        textSize = (9.sp.toPx() * labelScale).coerceAtMost(22.sp.toPx())
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
