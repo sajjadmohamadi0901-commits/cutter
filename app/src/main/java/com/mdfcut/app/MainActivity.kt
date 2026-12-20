@@ -1682,7 +1682,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     showDimensions = showPanelDimensions,
                                     filledPanels = colorFilledPanels,
                                     showCutOrder = showCutOrder,
-                                    showBandingMarkers = showBandingMarkers && bandingEnabled
+                                    showBandingMarkers = showBandingMarkers
                                 )
                                 OutlinedButton(
                             onClick = {
@@ -1973,7 +1973,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         showDimensions = showPanelDimensions,
                                         filledPanels = colorFilledPanels,
                                         showCutOrder = showCutOrder,
-                                        showBandingMarkers = showBandingMarkers && bandingEnabled,
+                                        showBandingMarkers = showBandingMarkers,
                                         highlightedCutNumber = workshopCutIndex + 1
                                     )
                                     if (workshopCut != null) {
