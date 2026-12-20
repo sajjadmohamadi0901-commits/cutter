@@ -1,4 +1,11 @@
 # Changelog
+## 0.14.6 — Dedicated CutList-style results workspace
+- After a successful optimization, open a dedicated cutting-results screen instead of leaving the sheet diagram embedded below the parts, stock and options forms.
+- Let the sheet drawing use the full available app viewport beneath the top bar. Keep sheet navigation in the top bar and place statistics, cut sequence, unplaced parts, image export, print, SVG, DXF, offcut saving and Excel export in a compact scrollable action strip.
+- Keep a back action to return to the editable project. If a result still exists, provide a one-tap action to reopen the dedicated results screen.
+- Add an Android emulator regression that measures the dedicated results workspace against device width and height.
+- Increase Android versionCode to 41 and versionName to 0.14.6.
+
 ## 0.14.5 — True full-screen sheet preview
 - Expand the sheet preview to the full phone viewport instead of the embedded result-card dimensions; the full-screen dialog uses the entire window width and height while keeping the toolbar outside the drawing canvas.
 - Pin the enter/exit full-screen button so it remains visible even when the remaining diagram tools need horizontal scrolling.
