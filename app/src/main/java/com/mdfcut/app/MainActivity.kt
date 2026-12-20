@@ -1432,12 +1432,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(appText(languageCode, "ضخامت برش", "Cut thickness"), Modifier.weight(1f), fontSize = 12.sp)
                             SimpleNumber(unitLabel(unitSystem), kerf, { kerf = it; invalidateCuttingResult() }, Modifier.width(82.dp))
                         }
-                        SettingsToggle(appText(languageCode, "برچسب‌ها در پانل‌ها", "Panel labels"), showPanelLabels) { enabled ->
-                            showPanelLabels = enabled
-                            // Show only labels explicitly entered by the user; never invent P1/P2 codes.
-                            save(showPanelLabelsValue = enabled)
-                            invalidateCuttingResult()
-                        }
                         SettingsToggle(appText(languageCode, "تنها یک ورق از موجودی استفاده شود", "Use only one stock sheet"), onlyOneStockSheet) {
                             onlyOneStockSheet = it
                             save(onlyOneStockSheetValue = it)
@@ -1481,6 +1475,65 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(
                                 appText(languageCode, "جهت رگه هر قطعه و هر ورق را با دکمه جهت در همان ردیف تغییر دهید.", "Set the grain direction for each part and stock sheet from its row action."),
                                 fontSize = 11.sp,
+                                color = Color.Gray
+                            )
+                        }
+                    }
+                }
+
+                SectionBar(
+                    appText(languageCode, "گزینه‌های نقشه", "Diagram options"),
+                    diagramOptionsExpanded
+                ) { diagramOptionsExpanded = !diagramOptionsExpanded }
+                if (diagramOptionsExpanded) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SettingsToggle(
+                            appText(languageCode, "نمایش اندازه قطعات روی نقشه", "Panel dimensions"),
+                            showPanelDimensions
+                        ) {
+                            showPanelDimensions = it
+                            save(showPanelDimensionsValue = it)
+                        }
+                        SettingsToggle(
+                            appText(languageCode, "رنگی نمایش دادن قطعات", "Color-filled panels"),
+                            colorFilledPanels
+                        ) {
+                            colorFilledPanels = it
+                            save(colorFilledPanelsValue = it)
+                        }
+                        SettingsToggle(
+                            appText(languageCode, "نمایش برچسب روی قطعات", "Labels on panels"),
+                            showPanelLabels
+                        ) {
+                            showPanelLabels = it
+                            // Only labels explicitly entered by the user are drawn.
+                            save(showPanelLabelsValue = it)
+                        }
+                        SettingsToggle(
+                            appText(languageCode, "نمایش ترتیب برش روی نقشه", "Cuts order"),
+                            showCutOrder
+                        ) {
+                            showCutOrder = it
+                            save(showCutOrderValue = it)
+                        }
+                        SettingsToggle(
+                            appText(languageCode, "علامت‌گذاری لبه‌های بانداژ", "Show edge-banding marks"),
+                            showBandingMarkers
+                        ) {
+                            showBandingMarkers = it
+                            save(showBandingMarkersValue = it)
+                        }
+                        if (bandingEnabled) {
+                            Text(
+                                appText(
+                                    languageCode,
+                                    "لبه‌های انتخاب‌شده با خط نارنجی روی نقشه مشخص می‌شوند.",
+                                    "Selected banded edges are marked with an orange line on the diagram."
+                                ),
+                                fontSize = 10.sp,
                                 color = Color.Gray
                             )
                         }
