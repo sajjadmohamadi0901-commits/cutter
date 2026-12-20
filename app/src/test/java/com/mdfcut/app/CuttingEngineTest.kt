@@ -511,4 +511,59 @@ class CuttingEngineTest {
   )
  }
 
+ @Test fun optimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
+  val progress = mutableListOf<Int>()
+  val parts = listOf(
+   Part(801, "Side", 720, 560, 2, true),
+   Part(802, "Shelf", 680, 300, 3, false),
+   Part(803, "Rail", 1000, 100, 2, true)
+  )
+
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3, parts,
+   onProgress = { progress += it }
+  )
+
+  assertTrue(progress.isNotEmpty())
+  assertEquals(100, progress.last())
+  assertTrue(progress.all { it in 0..100 })
+  assertTrue(
+   "Optimizer progress must never move backwards.",
+   progress.zipWithNext().all { (previous, next) -> next >= previous }
+  )
+  assertTrue(result.sheets.isNotEmpty())
+  assertEquals(
+   parts.sumOf { it.quantity },
+   result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity }
+  )
+  validate(result)
+ }
+
+ @Test fun inventoryOptimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
+  val progress = mutableListOf<Int>()
+  val inventory = listOf(
+   StoredOffcut(id = "progress-stock-1", widthMm = 1000, heightMm = 500),
+   StoredOffcut(id = "progress-stock-2", widthMm = 1000, heightMm = 500)
+  )
+  val parts = listOf(Part(811, "Full sheet panel", 1000, 500, 2, false))
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false,
+   onProgress = { progress += it }
+  )
+
+  assertTrue(progress.isNotEmpty())
+  assertEquals(100, progress.last())
+  assertTrue(progress.all { it in 0..100 })
+  assertTrue(
+   "Inventory-search progress must never move backwards.",
+   progress.zipWithNext().all { (previous, next) -> next >= previous }
+  )
+  assertEquals(2, result.sheets.size)
+  assertTrue(result.unplaced.isEmpty())
+ }
+
 }
