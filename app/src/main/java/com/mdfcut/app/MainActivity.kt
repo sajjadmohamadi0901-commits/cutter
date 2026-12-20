@@ -2737,7 +2737,7 @@ private fun SheetPreview(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "ورق ${sheet.index + 1}",
+                "ورق ${sheet.index}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF263238)
