@@ -18,6 +18,10 @@ data class MdfProject(
     val considerMaterials: Boolean = false,
     val considerThickness: Boolean = false,
     val showPanelLabels: Boolean = true,
+    val showPanelDimensions: Boolean = true,
+    val colorFilledPanels: Boolean = true,
+    val showCutOrder: Boolean = false,
+    val showBandingMarkers: Boolean = true,
     val onlyOneStockSheet: Boolean = false,
     val bandingEnabled: Boolean = false,
     val bandingDirection: String = "ALL_EDGES",
@@ -252,6 +256,10 @@ class LocalProjectStore(context: Context) {
         put("considerMaterials", project.considerMaterials)
         put("considerThickness", project.considerThickness)
         put("showPanelLabels", project.showPanelLabels)
+        put("showPanelDimensions", project.showPanelDimensions)
+        put("colorFilledPanels", project.colorFilledPanels)
+        put("showCutOrder", project.showCutOrder)
+        put("showBandingMarkers", project.showBandingMarkers)
         put("onlyOneStockSheet", project.onlyOneStockSheet)
         put("bandingEnabled", project.bandingEnabled)
         put("bandingDirection", project.bandingDirection)
@@ -312,6 +320,10 @@ class LocalProjectStore(context: Context) {
             considerMaterials = value.optBoolean("considerMaterials", false),
             considerThickness = value.optBoolean("considerThickness", false),
             showPanelLabels = value.optBoolean("showPanelLabels", true),
+            showPanelDimensions = value.optBoolean("showPanelDimensions", true),
+            colorFilledPanels = value.optBoolean("colorFilledPanels", true),
+            showCutOrder = value.optBoolean("showCutOrder", false),
+            showBandingMarkers = value.optBoolean("showBandingMarkers", true),
             onlyOneStockSheet = value.optBoolean("onlyOneStockSheet", false),
             bandingEnabled = value.optBoolean("bandingEnabled", false),
             bandingDirection = value.optString("bandingDirection", "ALL_EDGES"),
