@@ -53,12 +53,18 @@ try {
     }
     if (await page.locator(".ui-grid input:visible").count() === 0) {
       let rowMenuText = "";
+      const gridMenu = grid.locator(".ui-grid-icon-menu");
+      if (await gridMenu.count()) {
+        await gridMenu.first().click().catch(() => {});
+        await page.waitForTimeout(400);
+        rowMenuText = (await page.locator("body").innerText()).slice(0, 5000);
+        await page.screenshot({ path: path.join(outputDir, "stock-grid-menu.png"), fullPage: true });
+      }
       const rowMenu = rows.first().locator('button[aria-label="Row actions"]');
       if (await rowMenu.count()) {
         await rowMenu.click().catch(() => {});
-        await page.waitForTimeout(400);
-        rowMenuText = (await page.locator("body").innerText()).slice(0, 5000);
-        await page.screenshot({ path: path.join(outputDir, "stock-row-menu.png"), fullPage: true });
+        await page.waitForTimeout(300);
+        rowMenuText += "\\nROW MENU: " + (await page.locator("body").innerText()).slice(0, 3000);
       }
       const diagnostics = await page.locator("input:visible").evaluateAll(inputs => inputs.map(input => ({
         value: input.value, type: input.type, name: input.name, outerHTML: input.outerHTML.slice(0, 220)
