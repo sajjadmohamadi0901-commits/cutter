@@ -57,26 +57,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           emulator-boot-timeout: 600
           script: |
-            set -e
-            gradle connectedDebugAndroidTest
-            mkdir -p app/build/outputs
-            APP_ID="com.mdfcut.app"
-            APP_SERIAL=""
-            for SERIAL in $(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ { print $1 }'); do
-              if adb -s "$SERIAL" shell pm path "$APP_ID" >/dev/null 2>&1; then
-                APP_SERIAL="$SERIAL"
-                break
-              fi
-            done
-            if [ -z "$APP_SERIAL" ]; then
-              echo "Unable to find the emulator with $APP_ID installed."
-              adb devices -l
-              exit 1
-            fi
-            adb -s "$APP_SERIAL" exec-out run-as "$APP_ID" cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png
-            test -s app/build/outputs/mdfcut-sheet-preview.png
-            PNG_SIGNATURE=$(od -An -tx1 -N8 app/build/outputs/mdfcut-sheet-preview.png | tr -d ' \n')
-            test "$PNG_SIGNATURE" = "89504e470d0a1a0a"
+            gradle connectedDebugAndroidTest && mkdir -p app/build/outputs && APP_ID="com.mdfcut.app" && APP_SERIAL="$(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ { print $1; exit }')" && test -n "$APP_SERIAL" && adb -s "$APP_SERIAL" shell pm path "$APP_ID" >/dev/null && adb -s "$APP_SERIAL" exec-out run-as "$APP_ID" cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png && test -s app/build/outputs/mdfcut-sheet-preview.png && test "$(od -An -tx1 -N8 app/build/outputs/mdfcut-sheet-preview.png | tr -d ' \n')" = "89504e470d0a1a0a"
       - name: Upload rendered sheet preview screenshot
         if: always()
         uses: actions/upload-artifact@v4
