@@ -191,7 +191,12 @@ object CuttingEngine {
   }
   if (totalPieces > HIGH_VOLUME_THRESHOLD) {
    val largeResult = optimizeHighVolume(stockW, stockH, kerf, activeInput, options, maxSheets, onProgress)
-   validateCuttingResultGeometry(largeResult, options.edgeTrim)
+   val placedCount = largeResult.sheets.sumOf { it.placements.size.toLong() }
+   if (placedCount <= HIGH_VOLUME_FULL_VALIDATION_LIMIT) {
+    validateCuttingResultGeometry(largeResult, options.edgeTrim)
+   } else {
+    validateHighVolumeResultGeometry(largeResult, options.edgeTrim, options.cutOrientationPreference == 2, kerf)
+   }
    return largeResult
   }
   val area: (Part) -> Long = { it.width.toLong() * it.height }
@@ -272,6 +277,103 @@ object CuttingEngine {
   validateCuttingResultGeometry(best, options.edgeTrim)
   onProgress?.invoke(100)
   return best
+ }
+
+ /**
+  * Linear-memory validation for shelf layouts with very large placement counts.
+  * The packer emits placements in row-major shelf order; checking the monotonic
+  * row and in-row cursors proves panel separation without allocating the O(n)
+  * rectangle/event/index collections used by the general sweep-line validator.
+  * Offcuts are also bounds-checked here; their disjointness follows from the
+  * shelf/column partition used to create them.
+  */
+ private fun validateHighVolumeResultGeometry(
+  result: CuttingResult,
+  trim: SheetEdgeTrim,
+  transposed: Boolean,
+  kerf: Int
+ ) {
+  for (sheet in result.sheets) {
+   val left = trim.left.toLong()
+   val top = trim.top.toLong()
+   val right = sheet.sheetWidth.toLong() - trim.right
+   val bottom = sheet.sheetHeight.toLong() - trim.bottom
+   check(left >= 0L && top >= 0L && left < right && top < bottom) {
+    "محدوده قابل برش در نقشه بزرگ معتبر نیست."
+   }
+
+   var measuredArea = 0L
+   var rowKey: Long? = null
+   var rowExtent = 0L
+   var rowAdvanceEnd = if (transposed) top else left
+   var previousRowEnd = if (transposed) left else top
+
+   for (placement in sheet.placements) {
+    check(placement.width > 0 && placement.height > 0) { "ابعاد یکی از قطعات در نقشه بزرگ معتبر نیست." }
+    val x = placement.x.toLong()
+    val y = placement.y.toLong()
+    val panelRight = x + placement.width
+    val panelBottom = y + placement.height
+    check(x >= left && y >= top && panelRight <= right && panelBottom <= bottom) {
+     "یکی از قطعات نقشه بزرگ از محدوده قابل برش خارج شده است."
+    }
+
+    val expectedWidth = if (placement.rotated) placement.part.height else placement.part.width
+    val expectedHeight = if (placement.rotated) placement.part.width else placement.part.height
+    check(placement.width == expectedWidth && placement.height == expectedHeight) {
+     "ابعاد یا جهت چرخش یکی از قطعات نقشه بزرگ نادرست است."
+    }
+
+    val key = if (transposed) x else y
+    val advance = if (transposed) y else x
+    val advanceSize = if (transposed) placement.height.toLong() else placement.width.toLong()
+    val extent = if (transposed) placement.width.toLong() else placement.height.toLong()
+    if (rowKey == null || rowKey != key) {
+     val priorKey = rowKey
+     if (priorKey != null) {
+      check(key >= priorKey + rowExtent + kerf) { "ردیف‌های نقشه بزرگ با هم تداخل دارند." }
+      previousRowEnd = key
+     }
+     rowKey = key
+     rowExtent = 0L
+     rowAdvanceEnd = if (transposed) top else left
+    }
+    check(advance >= rowAdvanceEnd) { "قطعات یک ردیف در نقشه بزرگ با هم تداخل دارند." }
+    rowAdvanceEnd = advance + advanceSize + kerf
+    rowExtent = maxOf(rowExtent, extent)
+    measuredArea += placement.width.toLong() * placement.height
+   }
+
+   for (offcut in sheet.offcuts) {
+    check(offcut.width > 0 && offcut.height > 0) { "ابعاد یکی از پرت‌های نقشه بزرگ معتبر نیست." }
+    val x = offcut.x.toLong()
+    val y = offcut.y.toLong()
+    check(x >= left && y >= top && x + offcut.width <= right && y + offcut.height <= bottom) {
+     "یکی از پرت‌های نقشه بزرگ از محدوده قابل استفاده خارج شده است."
+    }
+   }
+   check(measuredArea == sheet.usedArea) { "مساحت قطعات نقشه بزرگ با مساحت مصرفی برابر نیست." }
+
+   val rawArea = sheet.sheetWidth.toLong() * sheet.sheetHeight
+   val usableArea = (right - left) * (bottom - top)
+   check(sheet.trimmedAreaMm2 == rawArea - usableArea) { "مساحت لبه‌گیری نقشه بزرگ نادرست است." }
+
+   sheet.cutSteps.forEachIndexed { index, cut ->
+    check(cut.number == index + 1) { "شماره‌گذاری خطوط برش نقشه بزرگ پیوسته نیست." }
+    check(cut.x1Mm.isFinite() && cut.y1Mm.isFinite() && cut.x2Mm.isFinite() && cut.y2Mm.isFinite()) {
+     "مختصات یکی از خطوط برش نقشه بزرگ نامعتبر است."
+    }
+    check(
+     cut.x1Mm >= left && cut.x1Mm <= right && cut.x2Mm >= left && cut.x2Mm <= right &&
+      cut.y1Mm >= top && cut.y1Mm <= bottom && cut.y2Mm >= top && cut.y2Mm <= bottom
+    ) { "یکی از خطوط برش نقشه بزرگ از محدوده قابل برش خارج شده است." }
+    val validAxis = when (cut.axis) {
+     CutAxis.VERTICAL -> kotlin.math.abs(cut.x1Mm - cut.x2Mm) < 0.000001 && cut.y2Mm > cut.y1Mm
+     CutAxis.HORIZONTAL -> kotlin.math.abs(cut.y1Mm - cut.y2Mm) < 0.000001 && cut.x2Mm > cut.x1Mm
+    }
+    check(validAxis) { "جهت یا طول یکی از خطوط برش نقشه بزرگ نادرست است." }
+   }
+  }
  }
 
  private data class ShelfPlacement(
@@ -716,4 +818,5 @@ object CuttingEngine {
  private const val MAX_DIMENSION_MM = 100_000
  internal const val MAX_TOTAL_PARTS = 1_000_000
  internal const val HIGH_VOLUME_THRESHOLD = 5_000
+ internal const val HIGH_VOLUME_FULL_VALIDATION_LIMIT = 10_000
 }
