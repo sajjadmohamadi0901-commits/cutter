@@ -268,6 +268,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var isCalculating by remember { mutableStateOf(false) }
+    var optimizationProgress by remember { mutableIntStateOf(0) }
 
     fun invalidateCuttingResult() {
         result = null
@@ -962,6 +963,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 val calculationMatchGrain = considerGrainDirection
                                 val calculationMatchThickness = considerThickness
                                 isCalculating = true
+                                optimizationProgress = 0
                                 calculationScope.launch {
                                     try {
                                         val calculation = withContext(Dispatchers.Default) {
@@ -975,18 +977,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                     calculationOptions,
                                                     considerMaterials = calculationMatchMaterials,
                                                     considerGrainDirection = calculationMatchGrain,
-                                                    considerThickness = calculationMatchThickness
+                                                    considerThickness = calculationMatchThickness,
+                                                    onProgress = { progress ->
+                                                        calculationScope.launch {
+                                                            if (isCalculating) optimizationProgress = progress
+                                                        }
+                                                    }
                                                 )
                                             }
                                         }
                                         calculation.fold(
                                             onSuccess = { output ->
+                                                optimizationProgress = 100
                                                 result = output
                                                 visibleSheetIndex = 0
                                                 showDedicatedResultsPage = true
                                                 error = ""
                                             },
                                             onFailure = { failure ->
+                                                optimizationProgress = 0
                                                 result = null
                                                 error = failure.message ?: "خطا در محاسبه"
                                             }
@@ -1002,11 +1011,26 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     contentColor = Color.White
                 ) {
                     if (isCalculating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = Color.White,
-                            strokeWidth = 3.dp
-                        )
+                        Column(
+                            modifier = Modifier.size(40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                progress = optimizationProgress / 100f,
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.25f),
+                                strokeWidth = 2.5.dp
+                            )
+                            Text(
+                                "$optimizationProgress٪",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 10.sp
+                            )
+                        }
                     } else {
                         Icon(Icons.Default.PlayArrow, "محاسبه", modifier = Modifier.size(38.dp))
                     }
