@@ -1,4 +1,14 @@
 # Changelog
+## 0.14.2 — Compact PVC marks and full-screen sheet preview
+- Replace the input banding tick with a tiny four-edge diagram showing exactly which sides receive PVC.
+- Draw selected PVC edges as thin dotted orange lines and move the sheet toolbar above the drawing, matching the Cut List Optimizer layout.
+- Add a full-screen sheet view so zooming uses the phone display instead of the small embedded preview.
+- Keep measurements visible on narrow panels such as 100 × 8 by shrinking compact dimension text and retaining the combined size when an axis label does not fit.
+- Make manually entered panel labels visible on smaller placements; change reusable offcuts from cream to white.
+- Rename the Options control to “نوار PVC” and move stock quantity into the previous label column.
+- Keep each part row’s disable and delete actions separate.
+- Increase Android versionCode to 37 and versionName to 0.14.2.
+
 
 ## 0.14.1 — Cut List Optimizer-style diagram details
 - Display panel and offcut dimensions in the project's selected unit across the on-screen preview, PDF, SVG and DXF; fix centimetre labels being scaled down (for example, 100 showing as 10).

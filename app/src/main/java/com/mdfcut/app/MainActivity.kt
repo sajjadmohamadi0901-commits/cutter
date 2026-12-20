@@ -44,6 +44,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
@@ -1004,7 +1006,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     val hasBanding = listOf(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
                                         .any { it.isNotBlank() }
                                     if (hasBanding) {
-                                        Text("✓", fontSize = 12.sp, color = Blue, maxLines = 1, softWrap = false)
+                                        Canvas(Modifier.size(width = 18.dp, height = 11.dp)) {
+                                            val edgeColor = Color(0xFFE08A36)
+                                            val edgeStroke = 1.dp.toPx()
+                                            val edgeDash = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.5.dp.toPx()))
+                                            val l = 1.dp.toPx()
+                                            val t = 1.dp.toPx()
+                                            val rr = size.width - l
+                                            val b = size.height - t
+                                            drawRect(Color(0xFFB0B9BE), Offset(l, t), Size(rr-l, b-t), style = Stroke(width = 0.55.dp.toPx()))
+                                            if (row.edgeTop.isNotBlank()) drawLine(edgeColor, Offset(l, t), Offset(rr, t), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeBottom.isNotBlank()) drawLine(edgeColor, Offset(l, b), Offset(rr, b), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeLeft.isNotBlank()) drawLine(edgeColor, Offset(l, t), Offset(l, b), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeRight.isNotBlank()) drawLine(edgeColor, Offset(rr, t), Offset(rr, b), edgeStroke, pathEffect = edgeDash)
+                                        }
                                     }
                                 }
                                 if (showPanelLabels) {
@@ -1105,7 +1120,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text(appText(languageCode, "حذف ردیف", "Delete row"), color = Red) },
+                                                text = { Text(appText(languageCode, "حذف این ردیف", "Delete this row"), color = Red) },
                                                 onClick = {
                                                     rowMenuExpanded = false
                                                     if (row.id > 0) {
@@ -1201,11 +1216,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Modifier.weight(.95f).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
                                 )
-                                if (showPanelLabels) {
-                                    Box(stockDivider)
-                                    Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.68f).padding(horizontal = 2.dp),
-                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
-                                }
+                                Box(stockDivider)
+                                Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                                 if (considerMaterials) {
                                     Box(stockDivider)
                                     Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -1216,9 +1229,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Text(appText(languageCode, "ضخامت", "Thick."), Modifier.weight(.48f).padding(horizontal = 2.dp),
                                         fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false)
                                 }
-                                Box(stockDivider)
-                                Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.45f).padding(horizontal = 2.dp),
-                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                if (showPanelLabels) {
+                                    Box(stockDivider)
+                                    Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                }
                                 Box(stockDivider)
                                 Text(appText(languageCode, "رگه / عملیات", "Grain / actions"), Modifier.width(stockActionWidth),
                                     fontWeight = FontWeight.Bold, fontSize = 8.sp,
@@ -1254,11 +1269,14 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ),
                                             maxLines = 1, softWrap = false
                                         )
-                                        if (showPanelLabels) {
-                                            Box(stockDivider)
-                                            Text(item.label, Modifier.weight(.68f).padding(horizontal = 2.dp),
-                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
-                                        }
+                                        Box(stockDivider)
+                                        Text("1", Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 11.sp,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                            ),
+                                            maxLines = 1, softWrap = false)
                                         if (considerMaterials) {
                                             Box(stockDivider)
                                             Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -1269,14 +1287,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             Text(item.thicknessMm.toString(), Modifier.weight(.48f).padding(horizontal = 2.dp),
                                                 fontSize = 10.sp, maxLines = 1, softWrap = false)
                                         }
-                                        Box(stockDivider)
-                                        Text("1", Modifier.weight(.45f).padding(horizontal = 2.dp),
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 11.sp,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                            ),
-                                            maxLines = 1, softWrap = false)
+                                        if (showPanelLabels) {
+                                            Box(stockDivider)
+                                            Text(item.label, Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                        }
                                         Box(stockDivider)
                                         Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                             TextButton(
@@ -1363,12 +1378,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             invalidateCuttingResult()
                                         }, Modifier.weight(.95f))
                                     }
-                                    if (showPanelLabels) {
-                                        Box(stockDivider)
-                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v))
+                                    Box(stockDivider)
+                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
                                             invalidateCuttingResult() },
-                                            Modifier.weight(.68f), fontSizeSp = 9)
-                                    }
+                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
                                     if (considerMaterials) {
                                         Box(stockDivider)
                                         TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v))
@@ -1381,10 +1394,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             invalidateCuttingResult() },
                                             Modifier.weight(.48f), keyboardType = KeyboardType.Number)
                                     }
-                                    Box(stockDivider)
-                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
+                                    if (showPanelLabels) {
+                                        Box(stockDivider)
+                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v))
                                             invalidateCuttingResult() },
-                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
+                                            Modifier.weight(.68f), fontSizeSp = 9)
+                                    }
                                     Box(stockDivider)
                                     Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(
@@ -1454,7 +1469,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 color = Color.Gray
                             )
                         }
-                        SettingsToggle(appText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) {
+                        SettingsToggle(appText(languageCode, "نوار PVC", "PVC edge banding"), bandingEnabled) {
                             bandingEnabled = it
                             save(bandingEnabledValue = it)
                             invalidateCuttingResult()
@@ -1530,8 +1545,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(
                                 appText(
                                     languageCode,
-                                    "لبه‌های انتخاب‌شده با خط نارنجی روی نقشه مشخص می‌شوند.",
-                                    "Selected banded edges are marked with an orange line on the diagram."
+                                    "اضلاع نوارخورده با خط نقطه‌چین نارنجی روی نقشه مشخص می‌شوند.",
+                                    "Banded sides are marked with compact orange dotted lines."
                                 ),
                                 fontSize = 10.sp,
                                 color = Color.Gray
@@ -2789,7 +2804,9 @@ internal fun SheetPreview(
     filledPanels: Boolean = true,
     showCutOrder: Boolean = false,
     showBandingMarkers: Boolean = true,
-    highlightedCutNumber: Int? = null
+    highlightedCutNumber: Int? = null,
+    allowFullScreen: Boolean = true,
+    onExitFullScreen: (() -> Unit)? = null
 ) {
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
@@ -2800,6 +2817,28 @@ internal fun SheetPreview(
     var rotated90 by remember(sheet.index) { mutableStateOf(false) }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
+    var fullScreenPreview by remember(sheet.index) { mutableStateOf(false) }
+    if (allowFullScreen && fullScreenPreview) {
+        Dialog(onDismissRequest = { fullScreenPreview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize(), color = Color(0xFFF1F2F3)) {
+                SheetPreview(
+                    sheet = sheet,
+                    modifier = Modifier.fillMaxSize(),
+                    showLabels = showLabels,
+                    unitSystem = unitSystem,
+                    decimalPlaces = decimalPlaces,
+                    fractionDenominator = fractionDenominator,
+                    showDimensions = showDimensions,
+                    filledPanels = filledPanels,
+                    showCutOrder = showCutOrder,
+                    showBandingMarkers = showBandingMarkers,
+                    highlightedCutNumber = highlightedCutNumber,
+                    allowFullScreen = false,
+                    onExitFullScreen = { fullScreenPreview = false }
+                )
+            }
+        }
+    }
 
     // Muted, colour-filled panels inspired by Cut List Optimizer.
     // A panel keeps the same colour for every copy of the same part ID.
@@ -2845,8 +2884,8 @@ internal fun SheetPreview(
                     ).any(String::isNotBlank)
                 }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(Modifier.width(13.dp).height(3.dp).background(Color(0xFFE08A36)))
-                    Text("بانداژ", fontSize = 9.sp, color = Color(0xFF9A632B))
+                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(0xFFE08A36), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.4.dp.toPx())) }
+                    Text("نوار PVC", fontSize = 9.sp, color = Color(0xFF9A632B))
                 }
                 Spacer(Modifier.width(7.dp))
             }
@@ -2867,6 +2906,58 @@ internal fun SheetPreview(
                 fontSize = 11.sp,
                 color = Color(0xFF8B8374)
             )
+        }
+
+        HorizontalDivider(color = Color(0xFFDCE1E4), thickness = 0.7.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(Color.White)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 3.dp, vertical = 1.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f }, enabled = resetEnabled, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            if (allowFullScreen) {
+                IconButton(onClick = { fullScreenPreview = true }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Fullscreen, contentDescription = "نمایش تمام‌صفحه", tint = toolbarTint, modifier = Modifier.size(19.dp))
+                }
+            } else if (onExitFullScreen != null) {
+                IconButton(onClick = onExitFullScreen, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "بستن تمام‌صفحه", tint = toolbarTint, modifier = Modifier.size(19.dp))
+                }
+            }
         }
 
         Box(
@@ -2953,14 +3044,14 @@ internal fun SheetPreview(
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val hatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(24, 174, 144, 83)
+                    color = android.graphics.Color.argb(24, 118, 132, 140)
                     strokeWidth = 0.8.dp.toPx()
                 }
                 sheet.offcuts.forEach { offcut ->
                     val (origin, rectSize) = mappedRect(offcut.x, offcut.y, offcut.width, offcut.height)
-                    drawRect(Color(0xFFFFFAED), origin, rectSize)
+                    drawRect(Color.White, origin, rectSize)
                     drawRect(
-                        Color(0xFFE7DDBF),
+                        Color(0xFFD4DADD),
                         origin,
                         rectSize,
                         style = Stroke(width = 0.75.dp.toPx())
@@ -3043,16 +3134,18 @@ internal fun SheetPreview(
                     if (showBandingMarkers) {
                         val turns = (if (placement.rotated) 1 else 0) + (if (rotated90) 1 else 0)
                         val bands = rotateEdgeBandingForSheetDisplay(placement.part, turns)
-                        val bandStroke = (min(rectSize.width, rectSize.height) * 0.025f)
-                            .coerceIn(2.dp.toPx(), 3.dp.toPx())
-                        val inset = bandStroke * 0.7f
+                        val bandStroke = (min(rectSize.width, rectSize.height) * 0.012f)
+                            .coerceIn(0.8.dp.toPx(), 1.2.dp.toPx())
+                        val inset = bandStroke * 1.2f
                         val bandColor = Color(0xFFE08A36)
+                        val bandPathEffect = PathEffect.dashPathEffect(floatArrayOf(1.2.dp.toPx(), 1.8.dp.toPx()))
                         if (bands.top.isNotBlank()) {
                             drawLine(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.bottom.isNotBlank()) {
@@ -3060,7 +3153,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + rectSize.height - inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.left.isNotBlank()) {
@@ -3068,7 +3162,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + inset),
                                 Offset(origin.x + inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.right.isNotBlank()) {
@@ -3076,7 +3171,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + rectSize.width - inset, origin.y + inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                     }
@@ -3148,7 +3244,7 @@ internal fun SheetPreview(
 
                         // Very small panels fall back to a compact combined size rather than
                         // silently losing their measurements.
-                        if (!widthTextDrawn && !heightTextDrawn) {
+                        if (!widthTextDrawn || !heightTextDrawn) {
                             val compactLabel = MeasurementUnits.panelDimensionsLabel(
                                 panelWidthMm,
                                 panelHeightMm,
@@ -3156,24 +3252,25 @@ internal fun SheetPreview(
                                 decimalPlaces,
                                 fractionDenominator
                             )
-                            panelDimensionPaint.textSize = 7.sp.toPx()
+                            val shortSide = min(rectSize.width, rectSize.height)
+                            val longSide = maxOf(rectSize.width, rectSize.height)
+                            panelDimensionPaint.textSize = (shortSide * 0.72f).coerceAtMost(5.sp.toPx())
                             while (
-                                panelDimensionPaint.measureText(compactLabel) > rectSize.width - 4.dp.toPx() &&
-                                panelDimensionPaint.textSize > 5.5.sp.toPx()
+                                panelDimensionPaint.measureText(compactLabel) > longSide - 2.dp.toPx() &&
+                                panelDimensionPaint.textSize > 1.2.sp.toPx()
                             ) {
-                                panelDimensionPaint.textSize -= 0.5f.sp.toPx()
+                                panelDimensionPaint.textSize -= 0.25f.sp.toPx()
                             }
-                            if (
-                                rectSize.width >= 16.dp.toPx() &&
-                                rectSize.height >= 12.dp.toPx() &&
-                                panelDimensionPaint.measureText(compactLabel) <= rectSize.width - 3.dp.toPx()
-                            ) {
-                                native.drawText(
-                                    compactLabel,
-                                    centerX,
-                                    centerY + panelDimensionPaint.textSize * 0.35f,
-                                    panelDimensionPaint
-                                )
+                            if (longSide >= 8.dp.toPx() && shortSide >= 1.2.dp.toPx() &&
+                                panelDimensionPaint.measureText(compactLabel) <= longSide - 1.dp.toPx()) {
+                                if (rectSize.width >= rectSize.height) {
+                                    native.drawText(compactLabel, centerX, centerY + panelDimensionPaint.textSize * 0.35f, panelDimensionPaint)
+                                } else {
+                                    native.save()
+                                    native.rotate(-90f, centerX, centerY)
+                                    native.drawText(compactLabel, centerX, centerY + panelDimensionPaint.textSize * 0.35f, panelDimensionPaint)
+                                    native.restore()
+                                }
                             }
                         }
                     }
@@ -3181,17 +3278,17 @@ internal fun SheetPreview(
                     val labelText = if (showLabels) panelLabelForOutput(placement.part.label) else ""
                     if (
                         labelText.isNotBlank() &&
-                        rectSize.width >= 48.dp.toPx() &&
-                        rectSize.height >= 38.dp.toPx()
+                        rectSize.width >= 12.dp.toPx() &&
+                        rectSize.height >= 4.dp.toPx()
                     ) {
-                        panelLabelPaint.textSize = (preferredTextSize * 0.9f).coerceIn(7.sp.toPx(), 9.sp.toPx())
+                        panelLabelPaint.textSize = (preferredTextSize * 0.75f).coerceIn(3.sp.toPx(), 8.sp.toPx())
                         while (
-                            panelLabelPaint.measureText(labelText) > rectSize.width - 12.dp.toPx() &&
-                            panelLabelPaint.textSize > 6.sp.toPx()
+                            panelLabelPaint.measureText(labelText) > rectSize.width - 2.dp.toPx() &&
+                            panelLabelPaint.textSize > 2.5.sp.toPx()
                         ) {
                             panelLabelPaint.textSize -= 0.5f.sp.toPx()
                         }
-                        if (panelLabelPaint.measureText(labelText) <= rectSize.width - 8.dp.toPx()) {
+                        if (panelLabelPaint.measureText(labelText) <= rectSize.width - 1.dp.toPx()) {
                             native.drawText(
                                 labelText,
                                 centerX,
@@ -3301,48 +3398,7 @@ internal fun SheetPreview(
             }
         }
 
-        HorizontalDivider(color = Color(0xFFDCE1E4), thickness = 0.7.dp)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .background(Color.White)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 3.dp, vertical = 1.dp),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f }, enabled = resetEnabled, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
-                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-        }
+
     }
 }
 

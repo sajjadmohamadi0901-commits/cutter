@@ -112,7 +112,7 @@ class SheetPreviewRenderingTest {
         composeRule.onNodeWithText("ورق 1").assertIsDisplayed()
         composeRule.onNodeWithText("3 قطعه").assertIsDisplayed()
         composeRule.onNodeWithText("1 پرت").assertIsDisplayed()
-        composeRule.onNodeWithText("بانداژ").assertIsDisplayed()
+        composeRule.onNodeWithText("نوار PVC").assertIsDisplayed()
 
         // Save the real Compose rendering from the emulator so the preview can be reviewed.
         val screenshot = composeRule.onRoot().captureToImage().asAndroidBitmap()
@@ -126,6 +126,7 @@ class SheetPreviewRenderingTest {
         }
         println("MDFCUT_SCREENSHOT_BYTES=${screenshotFile.length()}")
 
+        composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
         composeRule.onNodeWithContentDescription("نمایش ابعاد").assertIsDisplayed().performClick()
