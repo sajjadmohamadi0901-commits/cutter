@@ -1554,32 +1554,16 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             maxLines = 1, softWrap = false
                                         )
                                         Box(stockDivider)
-                                        Box(
-                                            Modifier
-                                                .weight(.45f)
-                                                .fillMaxHeight()
-                                                .testTag("stock-batch-quantity-${item.id}")
-                                                .clickable {
-                                                    editingOffcutBatch = batch.items
-                                                    offcutBatchQuantityDraft = batch.quantity.toString()
-                                                    showOffcutQuantityDialog = true
-                                                }
-                                                .padding(horizontal = 2.dp),
-                                            contentAlignment = Alignment.CenterEnd
-                                        ) {
-                                            Text(
-                                                batch.quantity.toString(),
-                                                style = androidx.compose.ui.text.TextStyle(
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Blue,
-                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                                ),
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                        StockInventoryBatchQuantityCell(
+                                            quantity = batch.quantity,
+                                            modifier = Modifier.weight(.45f).fillMaxHeight(),
+                                            testTag = "stock-batch-quantity-${item.id}",
+                                            onClick = {
+                                                editingOffcutBatch = batch.items
+                                                offcutBatchQuantityDraft = batch.quantity.toString()
+                                                showOffcutQuantityDialog = true
+                                            }
+                                        )
                                         if (considerMaterials) {
                                             Box(stockDivider)
                                             Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -3204,6 +3188,36 @@ internal fun FullScreenCuttingResultsPage(
     }
 }
 
+
+
+@Composable
+internal fun StockInventoryBatchQuantityCell(
+    quantity: Int,
+    modifier: Modifier = Modifier,
+    testTag: String = "stock-batch-quantity",
+    onClick: () -> Unit
+) {
+    Box(
+        modifier
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Text(
+            quantity.toString(),
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Blue,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+            ),
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 @Composable
 private fun TableCell(
