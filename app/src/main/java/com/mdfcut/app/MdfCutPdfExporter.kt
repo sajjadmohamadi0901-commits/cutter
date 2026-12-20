@@ -298,11 +298,15 @@ object MdfCutPdfExporter {
     }
 
     private fun drawSheet(canvas: Canvas, sheet: SheetResult, x: Float, y: Float, maxW: Float, maxH: Float, unit: String, decimals: Int, denominator: Int) {
-        val scale = min(maxW / sheet.sheetWidth.toFloat(), maxH / sheet.sheetHeight.toFloat())
+        val dimensionRightSpace = 24f
+        val dimensionBottomSpace = 22f
+        val contentWidth = (maxW - dimensionRightSpace).coerceAtLeast(1f)
+        val contentHeight = (maxH - dimensionBottomSpace).coerceAtLeast(1f)
+        val scale = min(contentWidth / sheet.sheetWidth.toFloat(), contentHeight / sheet.sheetHeight.toFloat())
         val w = sheet.sheetWidth * scale
         val h = sheet.sheetHeight * scale
-        val ox = x + (maxW - w) / 2f
-        val oy = y + (maxH - h) / 2f
+        val ox = x + (contentWidth - w) / 2f
+        val oy = y + (contentHeight - h) / 2f
         canvas.drawRect(ox, oy, ox + w, oy + h, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL })
         sheet.offcuts.forEach { offcut ->
             val rect = RectF(
@@ -396,6 +400,41 @@ object MdfCutPdfExporter {
             canvas.drawLine(ox + cut.x1Mm.toFloat() * scale, oy + cut.y1Mm.toFloat() * scale, ox + cut.x2Mm.toFloat() * scale, oy + cut.y2Mm.toFloat() * scale, paint)
         }
         canvas.drawRect(ox, oy, ox + w, oy + h, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.5f })
+
+        // Stock length/width dimensions stay outside the cutting sheet, as in the app preview.
+        val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(192, 91, 91)
+            strokeWidth = 1f
+            textSize = 8f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val right = ox + w
+        val bottom = oy + h
+        val bottomDimensionY = bottom + 12f
+        val rightDimensionX = right + 12f
+        val horizontalName = if (sheet.sheetWidth >= sheet.sheetHeight) "طول" else "عرض"
+        val verticalName = if (sheet.sheetHeight >= sheet.sheetWidth) "طول" else "عرض"
+        val horizontalValue = MeasurementUnits.fromMillimetres(sheet.sheetWidth, unit, decimals, denominator)
+        val verticalValue = MeasurementUnits.fromMillimetres(sheet.sheetHeight, unit, decimals, denominator)
+
+        canvas.drawLine(ox, bottomDimensionY, right, bottomDimensionY, dimensionPaint)
+        canvas.drawLine(ox, bottomDimensionY - 3f, ox, bottomDimensionY + 3f, dimensionPaint)
+        canvas.drawLine(right, bottomDimensionY - 3f, right, bottomDimensionY + 3f, dimensionPaint)
+        canvas.drawLine(ox, bottom + 2f, ox, bottomDimensionY, dimensionPaint)
+        canvas.drawLine(right, bottom + 2f, right, bottomDimensionY, dimensionPaint)
+        canvas.drawText(horizontalName + ": " + horizontalValue, (ox + right) / 2f, bottomDimensionY + 10f, dimensionPaint)
+
+        canvas.drawLine(rightDimensionX, oy, rightDimensionX, bottom, dimensionPaint)
+        canvas.drawLine(rightDimensionX - 3f, oy, rightDimensionX + 3f, oy, dimensionPaint)
+        canvas.drawLine(rightDimensionX - 3f, bottom, rightDimensionX + 3f, bottom, dimensionPaint)
+        canvas.drawLine(right + 2f, oy, rightDimensionX, oy, dimensionPaint)
+        canvas.drawLine(right + 2f, bottom, rightDimensionX, bottom, dimensionPaint)
+        val verticalTextX = rightDimensionX + 8f
+        canvas.save()
+        canvas.rotate(-90f, verticalTextX, (oy + bottom) / 2f)
+        canvas.drawText(verticalName + ": " + verticalValue, verticalTextX, (oy + bottom) / 2f, dimensionPaint)
+        canvas.restore()
     }
 
     private fun drawLabel(canvas: Canvas, part: Part, x: Float, y: Float, width: Float, height: Float, unit: String, decimals: Int, denominator: Int, serial: Int) {
