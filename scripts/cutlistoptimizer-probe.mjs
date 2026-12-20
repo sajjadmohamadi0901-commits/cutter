@@ -145,8 +145,21 @@ try {
     };
   });
   const sourceFiles = {};
-  for (const key of ["app-controller.min.js","panel-list-service.min.js","panel-list-controller.min.js","cut-list-service.min.js","app-config.min.js","dimension-processor.min.js","project-service.min.js"]) {
-    const url = snapshot.scripts.find(x => x.endsWith("/"+key));
+  // Only retrieve browser scripts already referenced by the public page itself.
+  // Exclude authentication, billing and account-management bundles.
+  const publicClientBundles = [
+    "app.min.js",
+    "app-controller.min.js",
+    "cut-list-service.min.js",
+    "tiling-data.min.js",
+    "diagram-service.min.js",
+    "dimension-processor.min.js",
+    "material-service.min.js",
+    "csv-handler.min.js",
+    "panel-labels.min.js"
+  ];
+  for (const key of publicClientBundles) {
+    const url = snapshot.scripts.find(x => new URL(x).pathname.endsWith("/"+key));
     if (url) {
       const response = await page.request.get(url);
       if (response.ok()) sourceFiles[key] = await response.text();
