@@ -21,6 +21,13 @@ The official Android listing describes panel-cut optimization from available sto
 | Repeated layouts | Group repeated identical layouts for display | Auto / Always / Never display grouping, without changing physical sheet count |
 | Outputs | PDF/image, CSV | Image, print, PDF report, SVG, DXF, Excel, inventory CSV and JSON backup |
 
+## MDFCut 0.14.9 experimental packing strategy
+
+- Adds a largest-free-rectangle-first candidate score: for each area-descending part, it prefers the largest currently available free rectangle that can accept it, then minimizes residual area and short-side gap.
+- The strategy is evaluated alongside the existing placement scores, part orderings and guillotine split directions; the normal optimization comparator still chooses the final plan.
+- It does not claim global optimality and does not reproduce CutList Optimizer's proprietary implementation. It is a measurable independent heuristic.
+- Kerf, rotation eligibility, grain/edge settings, trim rules and geometry validation remain enforced by the existing engine.
+
 ## Automated regression coverage
 
 - The shared 100-panel benchmark fixture checks every input quantity is accounted for and validates generated geometry.
