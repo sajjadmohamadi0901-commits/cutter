@@ -1678,7 +1678,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     showPanelLabels,
                                     unitSystem,
                                     decimalPlaces,
-                                    fractionDenominator
+                                    fractionDenominator,
+                                    showDimensions = showPanelDimensions,
+                                    filledPanels = colorFilledPanels,
+                                    showCutOrder = showCutOrder,
+                                    showBandingMarkers = showBandingMarkers && bandingEnabled
                                 )
                                 OutlinedButton(
                             onClick = {
@@ -1966,6 +1970,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         unitSystem,
                                         decimalPlaces,
                                         fractionDenominator,
+                                        showDimensions = showPanelDimensions,
+                                        filledPanels = colorFilledPanels,
+                                        showCutOrder = showCutOrder,
+                                        showBandingMarkers = showBandingMarkers && bandingEnabled,
                                         highlightedCutNumber = workshopCutIndex + 1
                                     )
                                     if (workshopCut != null) {
