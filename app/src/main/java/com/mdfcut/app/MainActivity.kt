@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -2963,24 +2965,50 @@ internal fun SheetPreview(
     showBandingMarkers: Boolean = true,
     highlightedCutNumber: Int? = null,
     allowFullScreen: Boolean = true,
-    onExitFullScreen: (() -> Unit)? = null
+    onExitFullScreen: (() -> Unit)? = null,
+    fullScreenMode: Boolean = false
 ) {
-    var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.toFloat().coerceAtLeast(1f)
+    val screenHeightDp = configuration.screenHeightDp.toFloat().coerceAtLeast(1f)
+    val normalFitScale = min(
+        screenWidthDp / sheet.sheetWidth.coerceAtLeast(1),
+        screenHeightDp / sheet.sheetHeight.coerceAtLeast(1)
+    )
+    val rotatedFitScale = min(
+        screenWidthDp / sheet.sheetHeight.coerceAtLeast(1),
+        screenHeightDp / sheet.sheetWidth.coerceAtLeast(1)
+    )
+    val bestFullscreenRotation = fullScreenMode && rotatedFitScale > normalFitScale
+    var zoom by remember(sheet.index, fullScreenMode) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
     var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
     var paletteIndex by remember(sheet.index) { mutableIntStateOf(0) }
     var dimensionsVisible by remember(sheet.index, showDimensions) { mutableStateOf(showDimensions) }
     var cutOrderVisible by remember(sheet.index, showCutOrder) { mutableStateOf(showCutOrder) }
-    var rotated90 by remember(sheet.index) { mutableStateOf(false) }
+    var rotated90 by remember(sheet.index, fullScreenMode, configuration.screenWidthDp, configuration.screenHeightDp) {
+        mutableStateOf(bestFullscreenRotation)
+    }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
     var fullScreenPreview by remember(sheet.index) { mutableStateOf(false) }
     if (allowFullScreen && fullScreenPreview) {
-        Dialog(onDismissRequest = { fullScreenPreview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFFF1F2F3)) {
+        Dialog(
+            onDismissRequest = { fullScreenPreview = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                Modifier.fillMaxSize().testTag("mdfcut-fullscreen-sheet"),
+                color = Color(0xFFF1F2F3)
+            ) {
                 SheetPreview(
                     sheet = sheet,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
                     showLabels = showLabels,
                     unitSystem = unitSystem,
                     decimalPlaces = decimalPlaces,
@@ -2991,7 +3019,8 @@ internal fun SheetPreview(
                     showBandingMarkers = showBandingMarkers,
                     highlightedCutNumber = highlightedCutNumber,
                     allowFullScreen = false,
-                    onExitFullScreen = { fullScreenPreview = false }
+                    onExitFullScreen = { fullScreenPreview = false },
+                    fullScreenMode = true
                 )
             }
         }
@@ -3074,11 +3103,18 @@ internal fun SheetPreview(
                 .fillMaxWidth()
                 .height(40.dp)
                 .background(Color.White)
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 3.dp, vertical = 1.dp),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Scrollable diagram actions stay separate from the pinned full-screen action.
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
                 Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
             }
@@ -3109,13 +3145,30 @@ internal fun SheetPreview(
             IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
             }
+            }
             if (allowFullScreen) {
-                IconButton(onClick = { fullScreenPreview = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Fullscreen, contentDescription = "نمایش تمام‌صفحه", tint = toolbarTint, modifier = Modifier.size(19.dp))
+                IconButton(
+                    onClick = { fullScreenPreview = true },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Fullscreen,
+                        contentDescription = "نمایش تمام‌صفحه",
+                        tint = toolbarTint,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
             } else if (onExitFullScreen != null) {
-                IconButton(onClick = onExitFullScreen, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "بستن تمام‌صفحه", tint = toolbarTint, modifier = Modifier.size(19.dp))
+                IconButton(
+                    onClick = onExitFullScreen,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "بستن تمام‌صفحه",
+                        tint = toolbarTint,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
             }
         }
