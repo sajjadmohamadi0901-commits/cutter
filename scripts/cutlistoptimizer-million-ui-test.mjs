@@ -52,10 +52,19 @@ try {
       editor = page.locator(".ui-grid input:visible").last();
     }
     if (await page.locator(".ui-grid input:visible").count() === 0) {
+      let rowMenuText = "";
+      const rowMenu = rows.first().locator('button[aria-label="Row actions"]');
+      if (await rowMenu.count()) {
+        await rowMenu.click().catch(() => {});
+        await page.waitForTimeout(400);
+        rowMenuText = (await page.locator("body").innerText()).slice(0, 5000);
+        await page.screenshot({ path: path.join(outputDir, "stock-row-menu.png"), fullPage: true });
+      }
       const diagnostics = await page.locator("input:visible").evaluateAll(inputs => inputs.map(input => ({
         value: input.value, type: input.type, name: input.name, outerHTML: input.outerHTML.slice(0, 220)
       })));
-      throw new Error("No editable input for " + field + " in " + gridSelector + "; visible inputs: " + JSON.stringify(diagnostics));
+      throw new Error("No editable input for " + field + " in " + gridSelector +
+        "; visible inputs: " + JSON.stringify(diagnostics) + "; row menu text: " + rowMenuText);
     }
     await editor.fill(String(value));
     await editor.press("Enter");
@@ -85,6 +94,8 @@ try {
   inputResult.panels.push(await setGridValue(".grid1", 0, "Length", 100));
   inputResult.panels.push(await setGridValue(".grid1", 1, "Width", 100));
   inputResult.panels.push(await setGridValue(".grid1", 2, "Qty", 1000000));
+  inputResult.panelsSnapshot = await page.locator(".grid1").innerText();
+  await page.screenshot({ path: path.join(outputDir, "panels-entered.png"), fullPage: true });
   inputResult.stock.push(await setGridValue(".grid2", 0, "Length", 1000));
   inputResult.stock.push(await setGridValue(".grid2", 1, "Width", 1000));
   inputResult.stock.push(await setGridValue(".grid2", 2, "Qty", 1));
