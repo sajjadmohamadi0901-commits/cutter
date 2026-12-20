@@ -58,108 +58,37 @@ try {
             while (child) { queue.push(child); child = child.$nextSibling; }
           }
         }
-        // Record public, client-side framework and service names only. Do not inspect
-        // authentication tokens, private account data, hidden endpoints or credentials.
-        for (const name of ["CutListCfg","ClientInfo","TilingData","AuthService","TilingService","DrawService","PanelListService","ProjectService","DimensionProcessor","MaterialService","CutListService","ConfigurationProperties"]) {
+        for (const name of ["cutListService","panelListService","projectService","configurationService","appConfig","dimensionProcessor","diagramService"]) {
           try {
             const service = injector.get(name);
-            const prototype = Object.getPrototypeOf(service || {});
-            angularInfo.services[name] = {
-              keys:Object.keys(service||{}).filter(k=>!k.toLowerCase().includes("token")&&!k.toLowerCase().includes("password")),
-              methodNames:Object.getOwnPropertyNames(prototype||{}).filter(k=>k!=="constructor").slice(0,120),
-              functionNames:Object.entries(service||{}).filter(([k,v])=>typeof v==="function"&&!/token|password|secret|credential/i.test(k)).map(([k])=>k).slice(0,120)
-            };
+            angularInfo.services[name] = {keys:Object.keys(service||{}),prototypeKeys:Object.getOwnPropertyNames(Object.getPrototypeOf(service||{})).slice(0,100),summary:Object.fromEntries(Object.entries(service||{}).filter(([k,v])=>!k.startsWith("$")&&(typeof v!=="function")).map(([k,v])=>[k,Array.isArray(v)?{type:"array",length:v.length,sample:v.slice(0,2)}:typeof v==="object"&&v?{type:"object",keys:Object.keys(v).slice(0,40)}:v]).slice(0,50))};
           } catch {}
         }
       }
     } catch (e) { angularInfo.error = String(e); }
     const grids = [...document.querySelectorAll(".ui-grid")].map((grid,index)=> {
-      const element = window.angular?.element(grid);
-      const scope = element?.scope();
-      const isolated = element?.isolateScope?.();
-      const api = isolated?.grid || scope?.grid;
-      const appScope = api?.appScope;
-      const safeFunctionNames = object => Object.entries(object || {})
-        .filter(([name,value]) => typeof value === "function" && !/token|password|secret|credential|authheader/i.test(name))
-        .map(([name]) => name).slice(0,250);
+      const scope = window.angular?.element(grid).scope();
+      const api = scope?.grid;
       return {
         index, id:grid.id, className:grid.className,
         html:grid.querySelector(".ui-grid-canvas")?.innerHTML.slice(0,12000) || grid.innerHTML.slice(0,12000),
         scopeId:scope?.$id,
         scopeKeys:scope?Object.keys(scope).filter(k=>!k.startsWith("$")):[],
-        isolateKeys:isolated?Object.keys(isolated).filter(k=>!k.startsWith("$")):[],
         gridKeys:api?Object.keys(api):[],
-        appScopeKeys:appScope?Object.keys(appScope).filter(k=>!k.startsWith("$")).slice(0,250):[],
-        appFunctions:safeFunctionNames(appScope),
         dataLength:api?.options?.data?.length,
-        columnDefs:api?.options?.columnDefs?.map(c=>({
-          name:c.name,field:c.field,displayName:c.displayName,
-          enableCellEdit:c.enableCellEdit, enableCellEditOnFocus:c.enableCellEditOnFocus,
-          cellTemplate:c.cellTemplate?.slice?.(0,500)
-        }))
+        columnDefs:api?.options?.columnDefs?.map(c=>({name:c.name,field:c.field,displayName:c.displayName,enableCellEdit:c.enableCellEdit}))
       };
     });
     return {
-      title:document.title,url:location.href,angularVersion:window.angular?.version?.full || null,bodyText:(document.body?.innerText||"").slice(0,12000),
+      title:document.title,url:location.href,bodyText:(document.body?.innerText||"").slice(0,12000),
       controls:nodes.slice(0,300).map((e,index)=>{const r=e.getBoundingClientRect();return {index,tag:e.tagName,type:e.getAttribute("type"),name:e.getAttribute("name"),id:e.id||"",placeholder:e.getAttribute("placeholder")||"",ariaLabel:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",role:e.getAttribute("role")||"",value:"value" in e?e.value:"",text:(e.innerText||e.textContent||"").trim().replace(/\\s+/g," ").slice(0,160),visible:r.width>0&&r.height>0,outerHTML:e.outerHTML.slice(0,500)}}),
       fileInputs:nodes.filter(e=>e.tagName==="INPUT"&&e.getAttribute("type")==="file").length,
-      scripts,angular:typeof window.angular,angularInfo,grids,
-      materialIconControls:[...document.querySelectorAll(".material-icons")].map(icon=>({
-        text:(icon.textContent||"").trim(),
-        parent:icon.parentElement?.outerHTML?.slice(0,1400),
-        grandparent:icon.parentElement?.parentElement?.outerHTML?.slice(0,2200)
-      })).filter(item=>["menu","more_vert","add","add_circle","playlist_add"].includes(item.text)).slice(0,100),
-      stockGridController:(() => {
-        const button=document.querySelector('.tile-options-header button[aria-label="Enable / Disable all"]');
-        if(!button || !window.angular) return null;
-        const scope=window.angular.element(button).scope();
-        const grid=scope?.grid;
-        const appScope=grid?.appScope;
-        if(!appScope) return {buttonFound:true,scopeKeys:Object.keys(scope||{}).filter(k=>!k.startsWith("$")).slice(0,80)};
-        const keys=Object.keys(appScope).filter(k=>!k.startsWith("$"));
-        const summaries={};
-        for(const key of keys){
-          const value=appScope[key];
-          if(Array.isArray(value)) summaries[key]={type:"array",length:value.length};
-          else if(value && typeof value==="object") summaries[key]={type:"object",keys:Object.keys(value).filter(k=>!/token|password|secret|credential/i.test(k)).slice(0,50)};
-          else summaries[key]={type:typeof value};
-        }
-        const functions=Object.entries(appScope).filter(([name,value])=>
-          typeof value==="function"&&!/token|password|secret|credential|authheader/i.test(name)
-        ).map(([name])=>name);
-        return {
-          appScopeKeys:keys,
-          stockRelatedSummaries:Object.fromEntries(Object.entries(summaries).filter(([k])=>/stock|tile|row|panel|menu|grid/i.test(k))),
-          publicFunctionNames:functions,
-          relevantFunctionNames:functions.filter(name=>/stock|tile|row|panel|menu|grid|add|insert|edit|save|update/i.test(name)).slice(0,250)
-        };
-      })(),
-      menuLikeElements:[...document.querySelectorAll('[aria-label],[title],[data-tip],button,a')].filter(el=>{
-        const text=((el.innerText||el.textContent||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.getAttribute("title")||"")+" "+(el.getAttribute("data-tip")||"")).toLowerCase();
-        return /menu|add|import|stock|sheet|row/.test(text);
-      }).slice(0,150).map(el=>({
-        tag:el.tagName,text:(el.innerText||el.textContent||"").trim().replace(/\\s+/g," ").slice(0,150),
-        aria:el.getAttribute("aria-label"),title:el.getAttribute("title"),dataTip:el.getAttribute("data-tip"),
-        classes:el.className,html:el.outerHTML.slice(0,1000)
-      }))
+      scripts,angular:typeof window.angular,angularInfo,grids
     };
   });
   const sourceFiles = {};
-  // Only retrieve browser scripts already referenced by the public page itself.
-  // Exclude authentication, billing and account-management bundles.
-  const publicClientBundles = [
-    "app.min.js",
-    "app-controller.min.js",
-    "cut-list-service.min.js",
-    "tiling-data.min.js",
-    "diagram-service.min.js",
-    "dimension-processor.min.js",
-    "material-service.min.js",
-    "csv-handler.min.js",
-    "panel-labels.min.js"
-  ];
-  for (const key of publicClientBundles) {
-    const url = snapshot.scripts.find(x => new URL(x).pathname.endsWith("/"+key));
+  for (const key of ["app-controller.min.js","panel-list-service.min.js","panel-list-controller.min.js","cut-list-service.min.js","app-config.min.js","dimension-processor.min.js","project-service.min.js"]) {
+    const url = snapshot.scripts.find(x => x.endsWith("/"+key));
     if (url) {
       const response = await page.request.get(url);
       if (response.ok()) sourceFiles[key] = await response.text();
