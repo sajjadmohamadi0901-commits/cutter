@@ -65,16 +65,25 @@ object MeasurementUnits {
         }
     }
 
-    /** Formats dimensions printed inside sheet diagrams as centimetres, with at most one decimal place. */
-    @Suppress("UNUSED_PARAMETER")
-    fun fromMillimetresForSheetLabel(mm: Int, unit: String, decimalPlaces: Int = 2, fractionDenominator: Int = 16): String {
-        val centimetres = decimal(mm / 10.0, 1)
-        return centimetres.removeSuffix(".0")
-    }
+    /** Formats a dimension on a cutting diagram in the unit selected by the project. */
+    fun fromMillimetresForSheetLabel(
+        mm: Int,
+        unit: String,
+        decimalPlaces: Int = 2,
+        fractionDenominator: Int = 16
+    ): String = fromMillimetres(mm, supportedUnit(unit), decimalPlaces, fractionDenominator)
 
-    /** One-line CutList-style dimensions for each panel inside the cutting-sheet diagram. */
-    fun panelDimensionsLabel(widthMm: Int, heightMm: Int): String =
-        fromMillimetresForSheetLabel(widthMm, CM) + "×" + fromMillimetresForSheetLabel(heightMm, CM)
+    /** Compact panel/offcut dimensions, using the same measurement unit as the rest of the project. */
+    fun panelDimensionsLabel(
+        widthMm: Int,
+        heightMm: Int,
+        unit: String = MM,
+        decimalPlaces: Int = 2,
+        fractionDenominator: Int = 16
+    ): String =
+        fromMillimetresForSheetLabel(widthMm, unit, decimalPlaces, fractionDenominator) +
+            "×" +
+            fromMillimetresForSheetLabel(heightMm, unit, decimalPlaces, fractionDenominator)
 
     fun formatAreaFromSquareMillimetres(areaMm2: Long, unit: String, decimalPlaces: Int = 2): String {
         val places = decimalPlaces.coerceIn(0, 10)
