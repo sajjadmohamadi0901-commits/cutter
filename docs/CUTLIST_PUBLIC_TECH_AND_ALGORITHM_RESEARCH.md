@@ -18,7 +18,9 @@ Public references:
 - https://www.cutlistoptimizer.com/
 - https://www.cutlistoptimizer.com/privacy-policy.html
 
-## Browser-client observations
+## Browser-client observations and terms boundary
+
+The website's published Terms of Service grant only a limited viewing license and expressly prohibit attempting to decompile or reverse engineer software contained on the site. Accordingly, this project does not inspect private services, protected endpoints, credentials, source maps, obfuscated implementation details, or hidden server behavior, and no further attempts to infer the proprietary algorithm from its internal code are planned. Any future comparison should use only outputs and behavior the publisher expressly permits users to test, or require written permission from the publisher.
 
 A normal, unauthenticated browser visit to the public website returned HTTP 200 and exposed the following client-side dependencies in its ordinary page:
 - AngularJS (angular.min.js) with an application module named `app`
@@ -30,7 +32,7 @@ A normal, unauthenticated browser visit to the public website returned HTTP 200 
 
 The client exposes a service named `TilingService` with public method names including `submitTask`, `stopTask`, `getTaskStatus` and `getRunningTaksIds`. The page also loads a `tiling-data` client module and has a data object containing `mosaics`, `data` and `shouldGroupEqualMosaics`.
 
-These names are architectural clues only. They are consistent with the browser submitting a calculation task and polling its status, then storing/rendering returned tiling results. They do not prove where every calculation runs, and they do not reveal the private optimization implementation. No publicly documented native Android programming language or exact optimizer algorithm was found.
+These names are architectural clues only. They are consistent with a browser application that uses a task-oriented calculation workflow, but they do not establish where the calculation runs or disclose the optimization method. No publicly documented native Android programming language or exact optimizer algorithm was found. The Terms of Service are the reason this project will not pursue code-level or hidden-server reverse engineering.
 
 ## Observable optimizer behavior and settings
 
