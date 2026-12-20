@@ -482,6 +482,24 @@ class CuttingEngineTest {
   validateCuttingResultGeometry(result)
  }
 
+ @Test fun createsAndValidatesAFullOneMillionPanelLayout() {
+  val startedAt = System.nanoTime()
+  val result = CuttingEngine.optimize(
+   100_000, 100_000, 0,
+   listOf(Part(19006, "100 by 100 stress panel", 100, 100, 1_000_000, canRotate = true)),
+   maxSheets = 1
+  )
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+  val sheet = result.sheets.single()
+
+  assertEquals(1_000_000, sheet.placements.size)
+  assertTrue(result.unplaced.isEmpty())
+  assertEquals(10_000_000_000L, sheet.usedArea)
+  assertEquals(1_000_000, result.sheets.sumOf { it.placements.size })
+  assertTrue("Full million-panel layout should complete within 90 seconds; took ${elapsedMillis}ms", elapsedMillis < 90_000)
+  assertEquals(999_999, sheet.cutSteps.size)
+ }
+
  @Test fun acceptsOneMillionRequestedPanelsAndAccountsForTheSheetLimit() {
   val progress = mutableListOf<Int>()
   val source = Part(19001, "Million-count source", 100, 100, 1_000_000, canRotate = true)
