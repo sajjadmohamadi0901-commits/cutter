@@ -88,40 +88,62 @@ internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality
   largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
  )
 }
+internal fun totalPlacedPanelArea(result: CuttingResult): Long =
+ result.sheets.sumOf { sheet ->
+  sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
+ }
+
+internal fun totalUnusedStockArea(result: CuttingResult): Long =
+ result.sheets.sumOf { sheet -> (sheet.sheetArea - sheet.usedArea).coerceAtLeast(0L) }
+
+internal fun totalCutCount(result: CuttingResult): Int =
+ result.sheets.sumOf { it.cutSteps.size }
+
+/** CutList-style least-unused-area objective, after every source panel is accounted for. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-  .thenBy { it.sheets.size }
+  .thenBy { totalUnusedStockArea(it) }
   .thenBy { it.wasteArea }
+  .thenByDescending { totalPlacedPanelArea(it) }
   .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+  .thenBy { totalCutCount(it) }
+  .thenBy { it.sheets.size }
 
-/**
- * Explicit "fit all parts" objective: first maximize the number of physical panels
- * placed, then prefer layouts that place more panel area before considering sheet
- * count, waste and cut count.
- */
+/** Fit all physical panels first, then prefer more distinct part rows and more placed area. */
 internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenByDescending { result ->
    result.sheets.flatMap { sheet -> sheet.placements }
     .map { placement -> placement.part.id }.distinct().size
   }
-  .thenByDescending { result ->
-   result.sheets.sumOf { sheet ->
-    sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
-   }
-  }
-  .thenBy { it.sheets.size }
+  .thenByDescending { totalPlacedPanelArea(it) }
+  .thenBy { totalUnusedStockArea(it) }
   .thenBy { it.wasteArea }
+  .thenBy { totalCutCount(it) }
   .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+
+/** Priorities exposed in MDFCut mirror the public CutList concepts. */
+internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> = when (priority) {
+  1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+   .thenBy { totalCutCount(it) }
+   .thenBy { totalUnusedStockArea(it) }
+   .thenBy { it.wasteArea }
+   .thenByDescending { reusableOffcutQuality(it) }
+  2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+   .thenBy { it.sheets.sumOf { sheet -> sheet.sheetArea } }
+   .thenBy { totalUnusedStockArea(it) }
+   .thenBy { it.wasteArea }
+   .thenBy { totalCutCount(it) }
+  3 -> fitAllPartsComparator()
+  else -> materialEfficiencyComparator()
+}
 
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
- totalPieces <= 100L -> listOf(0, 1, 2, 3)
- totalPieces <= 1_000L -> listOf(0, 1, 2)
- else -> listOf(0, 2)
+ totalPieces <= 100L -> listOf(0, 1, 2, 3, 4, 5)
+ totalPieces <= 1_000L -> listOf(0, 1, 2, 4)
+ else -> listOf(0, 2, 4)
 }
 
 /**
@@ -198,21 +220,7 @@ object CuttingEngine {
   // Compare free-rectangle scoring heuristics as well as part order and cut direction.
   // Large jobs use fewer modes to keep calculation time bounded.
   val scoringModes = placementScoringModesFor(totalPieces)
-  val priority = options.optimizationPriority.coerceIn(0, 3)
-  val comparator = when (priority) {
-   1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-    .thenBy { it.sheets.size }
-    .thenBy { it.wasteArea }
-    .thenByDescending { reusableOffcutQuality(it) }
-   2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-    .thenBy { result -> result.sheets.sumOf { it.sheetArea } }
-    .thenBy { it.wasteArea }
-    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-    .thenByDescending { reusableOffcutQuality(it) }
-   3 -> fitAllPartsComparator()
-   else -> materialEfficiencyComparator()
-  }
+  val comparator = cuttingResultComparator(options.optimizationPriority)
   // Keep only the best candidate instead of retaining every full layout in memory.
   // Expand quantities once per part ordering, then reuse that immutable list for each
   // split and scoring mode. This removes repeated thousands-of-object allocations.
@@ -285,7 +293,7 @@ object CuttingEngine {
      val validW = gw == 0 || gw >= kerf
      val validH = gh == 0 || gh >= kerf
      if (w <= r.w && h <= r.h && validW && validH) {
-      val fitScore = placementScore(placementScoringMode, r, w, h)
+      val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
       val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
       val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
@@ -310,7 +318,7 @@ object CuttingEngine {
     if (maxSheets != null && placements.size >= maxSheets) { unplaced += part; continue }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
-     val base = placementScore(placementScoringMode, initialFreeRect, width, height)
+     val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
      return base + if (options.minimizeRotations && rotatedCandidate) 1_000_000_000_000L else 0L
     }
     val normalScore = if (normal) fitScore(part.width, part.height, false) else Long.MAX_VALUE
@@ -366,15 +374,31 @@ object CuttingEngine {
   return CuttingResult(sheets,unplacedSummary,kerf)
  }
 
- private fun placementScore(mode: Int, rect: FreeRect, width: Int, height: Int): Long {
+ private fun placementScore(
+  mode: Int,
+  rect: FreeRect,
+  width: Int,
+  height: Int,
+  usableW: Int,
+  usableH: Int
+ ): Long {
   val gapW = rect.w - width
   val gapH = rect.h - height
   val shortSide = minOf(gapW, gapH)
   val longSide = maxOf(gapW, gapH)
+  val unusedArea = rect.w.toLong() * rect.h - width.toLong() * height
+  val edgeContact = (if (rect.x == 0) height else 0) +
+   (if (rect.y == 0) width else 0) +
+   (if (rect.x + width == usableW) height else 0) +
+   (if (rect.y + height == usableH) width else 0)
   return when (mode) {
-   1 -> rect.w.toLong() * rect.h - width.toLong() * height
+   1 -> unusedArea
    2 -> longSide.toLong() * 1_000_000L + shortSide
    3 -> (rect.y + height).toLong() * 1_000_000L + rect.x
+   4 -> -edgeContact.toLong() * 1_000_000_000L +
+    (rect.y + height).toLong() * 1_000L + rect.x
+   5 -> kotlin.math.abs(gapW - gapH).toLong() * 1_000_000_000L +
+    unusedArea * 1_000L + (rect.y + height)
    else -> shortSide.toLong() * 1_000_000L + longSide
   }
  }
