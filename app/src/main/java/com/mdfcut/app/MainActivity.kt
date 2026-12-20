@@ -1554,26 +1554,32 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             maxLines = 1, softWrap = false
                                         )
                                         Box(stockDivider)
-                                        Text(
-                                            batch.quantity.toString(),
+                                        Box(
                                             Modifier
                                                 .weight(.45f)
-                                                .padding(horizontal = 2.dp)
+                                                .fillMaxHeight()
                                                 .testTag("stock-batch-quantity-${item.id}")
                                                 .clickable {
                                                     editingOffcutBatch = batch.items
                                                     offcutBatchQuantityDraft = batch.quantity.toString()
                                                     showOffcutQuantityDialog = true
-                                                },
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Blue,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                            ),
-                                            maxLines = 1, softWrap = false
-                                        )
+                                                }
+                                                .padding(horizontal = 2.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Text(
+                                                batch.quantity.toString(),
+                                                style = androidx.compose.ui.text.TextStyle(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Blue,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                                                ),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                         if (considerMaterials) {
                                             Box(stockDivider)
                                             Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -2678,7 +2684,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         label = { Text(appText(languageCode, "تعداد ورق", "Sheet quantity")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        isError = quantityValue == null || quantityValue !in 1..10_000
+                        isError = quantityValue == null || quantityValue !in 1..10_000,
+                        modifier = Modifier.testTag("stock-batch-quantity-input")
                     )
                     Text(
                         appText(
@@ -2693,6 +2700,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.testTag("stock-batch-quantity-save"),
                     enabled = quantityValue != null && quantityValue in 1..10_000,
                     onClick = {
                         val currentBatch = editingOffcutBatch ?: return@TextButton
