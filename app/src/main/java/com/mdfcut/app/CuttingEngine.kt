@@ -102,25 +102,22 @@ internal fun totalCutCount(result: CuttingResult): Int =
 /** CutList-style least-unused-area objective, after every source panel is accounted for. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-  .thenBy { totalUnusedStockArea(it) }
-  .thenBy { it.wasteArea }
-  .thenByDescending { totalPlacedPanelArea(it) }
-  .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { totalCutCount(it) }
   .thenBy { it.sheets.size }
+  .thenByDescending { reusableOffcutQuality(it) }
+  .thenByDescending { it.reusableOffcutArea }
+  .thenBy { it.wasteArea }
+  .thenBy { totalCutCount(it) }
+  .thenBy { totalUnusedStockArea(it) }
 
 /** Fit all physical panels first, then prefer more distinct part rows and more placed area. */
 internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-  .thenByDescending { result ->
-   result.sheets.flatMap { sheet -> sheet.placements }
-    .map { placement -> placement.part.id }.distinct().size
-  }
-  .thenByDescending { totalPlacedPanelArea(it) }
-  .thenBy { totalUnusedStockArea(it) }
+  .thenBy { it.sheets.size }
+  .thenByDescending { reusableOffcutQuality(it) }
+  .thenByDescending { it.reusableOffcutArea }
   .thenBy { it.wasteArea }
   .thenBy { totalCutCount(it) }
-  .thenByDescending { reusableOffcutQuality(it) }
+  .thenBy { totalUnusedStockArea(it) }
 
 /** Priorities exposed in MDFCut mirror the public CutList concepts. */
 internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> = when (priority) {
@@ -140,13 +137,8 @@ internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> =
 
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
-internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
- // Mode 6 is the largest-free-rectangle-first strategy requested for MDFCut.
- // Keep it in every workload tier while reducing secondary modes for large jobs.
- totalPieces <= 100L -> listOf(0, 1, 2, 3, 4, 5, 6)
- totalPieces <= 1_000L -> listOf(0, 1, 2, 4, 6)
- else -> listOf(0, 2, 4, 6)
-}
+/** One hundred distinct primary/secondary heuristic combinations are evaluated per job. */
+internal fun placementScoringModesFor(totalPieces: Long): List<Int> = (0 until 100).toList()
 
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
@@ -220,15 +212,16 @@ object CuttingEngine {
   // An explicit user preference is respected and is never overridden by the search.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2)
    else listOf(options.cutOrientationPreference)
-  // Compare free-rectangle scoring heuristics as well as part order and cut direction.
-  // Large jobs use fewer modes to keep calculation time bounded.
+  // Exactly 100 distinct scoring strategies are tested. Each strategy also rotates
+  // through the available part orderings and split directions, keeping runtime bounded
+  // instead of multiplying 100 by every ordering and split combination.
   val scoringModes = placementScoringModesFor(totalPieces)
   val comparator = cuttingResultComparator(options.optimizationPriority)
-  // Keep only the best candidate instead of retaining every full layout in memory.
-  // Expand quantities once per part ordering, then reuse that immutable list for each
-  // split and scoring mode. This removes repeated thousands-of-object allocations.
+  val expandedOrderings = orderings.map { ordered ->
+   ordered.flatMap { part -> List(part.quantity) { part.copy(quantity = 1) } }
+  }
   var bestResult: CuttingResult? = null
-  val totalCandidates = (orderings.size * splitStrategies.size * scoringModes.size).coerceAtLeast(1)
+  val totalCandidates = scoringModes.size.coerceAtLeast(1)
   var completedCandidates = 0
   var lastReportedProgress = 0
   fun reportProgress(candidateFraction: Double) {
@@ -240,29 +233,24 @@ object CuttingEngine {
    }
   }
   onProgress?.invoke(0)
-  for (ordered in orderings) {
-   val expandedOrder = ordered.flatMap { part ->
-    List(part.quantity) { part.copy(quantity = 1) }
-   }
-   for (strategy in splitStrategies) {
-    val strategyOptions = options.copy(cutOrientationPreference = strategy)
-    for (scoringMode in scoringModes) {
-     val candidate = optimizeSingleOrder(
-      stockW,
-      stockH,
-      kerf,
-      expandedOrder,
-      strategyOptions,
-      scoringMode,
-      maxSheets
-     ) { partFraction -> reportProgress(partFraction) }
-     completedCandidates++
-     reportProgress(1.0)
-     val currentBest = bestResult
-     if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
-      bestResult = candidate
-     }
-    }
+  for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
+   val orderIndex = strategyIndex % orderings.size
+   val splitIndex = strategyIndex % splitStrategies.size
+   val strategyOptions = options.copy(cutOrientationPreference = splitStrategies[splitIndex])
+   val candidate = optimizeSingleOrder(
+    stockW,
+    stockH,
+    kerf,
+    expandedOrderings[orderIndex],
+    strategyOptions,
+    scoringMode,
+    maxSheets
+   ) { partFraction -> reportProgress(partFraction) }
+   completedCandidates++
+   reportProgress(1.0)
+   val currentBest = bestResult
+   if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
+    bestResult = candidate
    }
   }
   val best = checkNotNull(bestResult)
@@ -281,7 +269,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..6) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..99) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -317,7 +305,7 @@ object CuttingEngine {
      if (w <= r.w && h <= r.h && validW && validH) {
       val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
       val rotationPenalty = if (options.minimizeRotations && rot) {
-       if (placementScoringMode == 6) 2_000_000_000_000_000_000L else 1_000_000_000_000L
+       2_000_000_000_000_000_000L
       } else 0L
       val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
@@ -352,7 +340,7 @@ object CuttingEngine {
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
      val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
      val rotationPenalty = if (options.minimizeRotations && rotatedCandidate) {
-      if (placementScoringMode == 6) 2_000_000_000_000_000_000L else 1_000_000_000_000L
+      2_000_000_000_000_000_000L
      } else 0L
      return base + rotationPenalty
     }
@@ -427,22 +415,30 @@ object CuttingEngine {
    (if (rect.y == 0) width else 0) +
    (if (rect.x + width == usableW) height else 0) +
    (if (rect.y + height == usableH) width else 0)
-  return when (mode) {
-   1 -> unusedArea
-   2 -> longSide.toLong() * 1_000_000L + shortSide
-   3 -> (rect.y + height).toLong() * 1_000_000L + rect.x
-   4 -> -edgeContact.toLong() * 1_000_000_000L +
-    (rect.y + height).toLong() * 1_000L + rect.x
-   5 -> kotlin.math.abs(gapW - gapH).toLong() * 1_000_000_000L +
-    unusedArea * 1_000L + (rect.y + height)
-   // Largest-free-space-first: the free rectangle's area is the primary key.
-   // A 100,000-point multiplier makes even a 1 mm² area difference outweigh
-   // the capped secondary fit score, without risking Long overflow at max dimensions.
-   // Rotation preference is handled with a separate, larger penalty above.
-   6 -> -(rect.w.toLong() * rect.h) * 100_000L +
-    minOf(unusedArea, 90_000L) + minOf(shortSide, 9_999)
-   else -> shortSide.toLong() * 1_000_000L + longSide
-  }
+  // Modes 0..99 are 10 primary fit objectives x 10 secondary tie-breakers.
+  // Every feature is normalized to 0..1,000,000 so lexicographic priority is stable
+  // and the score remains far below the separate rotation penalty.
+  fun normalized(value: Long, maximum: Long): Long =
+   ((value.coerceAtLeast(0L) * 1_000_000L) / maximum.coerceAtLeast(1L))
+    .coerceIn(0L, 1_000_000L)
+  val rectArea = rect.w.toLong() * rect.h
+  val sheetArea = usableW.toLong() * usableH
+  val shapeMismatch = kotlin.math.abs(gapW.toLong() * height - gapH.toLong() * width)
+  val features = longArrayOf(
+   normalized(shortSide.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(longSide.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(unusedArea, rectArea),
+   normalized(kotlin.math.abs(gapW - gapH).toLong(), maxOf(usableW, usableH).toLong()),
+   normalized((rect.y + height).toLong(), (usableH.toLong() + maxOf(usableW, usableH)).coerceAtLeast(1L)),
+   1_000_000L - normalized(edgeContact.toLong(), (2L * (usableW + usableH)).coerceAtLeast(1L)),
+   1_000_000L - normalized(rectArea, sheetArea),
+   normalized(gapW.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(shapeMismatch, rectArea * 2L)
+  )
+  val primary = features[mode / 10]
+  val secondary = features[mode % 10]
+  return primary * 1_000_001L + secondary
  }
 
  private const val MAX_DIMENSION_MM = 100_000
