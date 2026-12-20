@@ -1,4 +1,12 @@
 # Changelog
+## 0.14.5 — True full-screen sheet preview
+- Expand the sheet preview to the full phone viewport instead of the embedded result-card dimensions; the full-screen dialog uses the entire window width and height while keeping the toolbar outside the drawing canvas.
+- Pin the enter/exit full-screen button so it remains visible even when the remaining diagram tools need horizontal scrolling.
+- Apply safe drawing insets so the toolbar and diagram do not sit beneath Android system bars.
+- Automatically choose the sheet orientation that produces the larger fit on the phone screen; the user can still rotate it manually.
+- Add an Android emulator regression test that measures full-screen preview width and height against the device display.
+- Increase Android versionCode to 40 and versionName to 0.14.5.
+
 ## 0.14.4 — Sheet typography and CutList-style controls
 - Fix the A+/A− control so it scales the actual diagram text: panel dimensions, part labels, reusable-offcut measurements, cut-order numbers and outer sheet dimensions. Text now has a wider 0.60×–2.50× range while still shrinking when a label cannot fit inside a small panel.
 - Reorder the diagram toolbar to the reference workflow: pan/zoom lock, reset, zoom in/out, text size, palette, dimensions, cut order and rotation.
