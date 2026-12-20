@@ -2,7 +2,7 @@
 ## 0.14.9 — High-volume optimization foundation
 - Raise the physical-panel input ceiling from 5,000 to 1,000,000 and allow a part-row quantity up to that ceiling.
 - Keep the existing multi-start guillotine search for jobs up to 5,000 panels; add a quantity-compressed shelf-guillotine path for larger jobs to avoid expanding duplicate Part objects or repeatedly scanning a growing free-rectangle list.
-- Evaluate legal 0°/90° orientations per high-volume placement, honor fixed-grain rotation restrictions, kerf, edge trim, minimum remnant dimensions and horizontal/vertical cut preference.
+- Evaluate legal 0°/90° orientations per high-volume placement and compare horizontal-first with vertical-first layouts when direction is Optimal; use up to eight deterministic part orderings for 5,001–100,000 panels and four for larger jobs. Honor fixed-grain rotation restrictions, kerf, edge trim and minimum remnant dimensions.
 - Optimize large inventory jobs in stock batches instead of re-running a full search once per consumed sheet.
 - Add million-quantity accounting and bulk-inventory regression tests.
 - Increase Android versionCode to 44 and versionName to 0.14.9.

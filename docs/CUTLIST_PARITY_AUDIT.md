@@ -13,7 +13,7 @@ The official Android listing describes panel-cut optimization from available sto
 | Part entry | Length, width, quantity | Editable RTL parts grid, voice transcript parsing, per-part labels, rotation, material, thickness, grain and banding |
 | Stock entry | Stock dimensions and quantities | Editable input rows plus saved offcuts; equivalent stock records group into a row with a tappable quantity editor |
 | Optimization priority | Least wasted area, fewer cuts, smaller stock first | Same three priorities plus a fit-all-parts mode |
-| Placement search | Internal implementation is proprietary | Multi-start guillotine search up to 5,000 panels; quantity-compressed shelf-guillotine fallback above that threshold, checking both permitted orientations per placement |
+| Placement search | Internal implementation is proprietary | Multi-start guillotine search up to 5,000 panels; quantity-compressed shelf-guillotine fallback above that threshold, comparing both cut axes in optimal mode and checking both permitted panel orientations per placement |
 | Cut orientation | Optimal or fixed direction | Automatic, horizontal or vertical; automatic compares all split directions |
 | Minimum trim | Avoids cuts that leave narrow strips | Enforced during fit validation, including kerf deduction |
 | Materials / thickness / grain | Material types, edge banding and grain direction | Per-row matching for material, thickness and grain; fixed-grain panels cannot rotate when grain matching is enabled |
