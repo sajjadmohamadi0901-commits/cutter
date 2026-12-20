@@ -2718,6 +2718,337 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
 }
 
+
+@Composable
+private fun FullScreenCuttingResultsPage(
+    output: CuttingResult,
+    projectName: String,
+    selectedSheetIndex: Int,
+    stackEqualLayouts: Int,
+    showLabels: Boolean,
+    unitSystem: String,
+    decimalPlaces: Int,
+    fractionDenominator: Int,
+    showDimensions: Boolean,
+    filledPanels: Boolean,
+    showCutOrder: Boolean,
+    showBandingMarkers: Boolean,
+    bandingEnabled: Boolean,
+    bandingDirection: String,
+    offcutsSaved: Boolean,
+    errorText: String,
+    modifier: Modifier = Modifier,
+    onSheetIndexChange: (Int) -> Unit,
+    onExportImage: (SheetResult) -> Unit,
+    onPrint: (SheetResult) -> Unit,
+    onExportSvg: (SheetResult) -> Unit,
+    onExportDxf: (SheetResult) -> Unit,
+    onSaveOffcuts: () -> Unit,
+    onExportExcel: () -> Unit,
+    onStartWorkshop: (SheetResult) -> Unit
+) {
+    val sheetGroups = remember(output, stackEqualLayouts) {
+        displaySheetGroups(output.sheets, stackEqualLayouts)
+    }
+    val safeIndex = selectedSheetIndex.coerceIn(0, (sheetGroups.size - 1).coerceAtLeast(0))
+    val selectedGroup = sheetGroups.getOrNull(safeIndex)
+    val sheet = selectedGroup?.sheet
+    var activeDialog by remember(output) { mutableStateOf("") }
+    val placedParts = output.sheets.sumOf { it.placements.size }
+    val totalCuts = output.sheets.sumOf { it.cutSteps.size }
+    val usedPercent = if (output.totalArea > 0L) (output.usedArea * 100.0 / output.totalArea).toInt() else 0
+    val currentSheetUsedPercent = sheet?.let {
+        if (it.sheetArea > 0L) (it.usedArea * 100.0 / it.sheetArea).toInt() else 0
+    } ?: 0
+    val currentSheetCutLength = sheet?.cutSteps?.sumOf { cut ->
+        val dx = cut.x2Mm - cut.x1Mm
+        val dy = cut.y2Mm - cut.y1Mm
+        sqrt(dx * dx + dy * dy)
+    } ?: 0.0
+    val currentBandingStats = if (bandingEnabled && sheet != null) {
+        bandingLengthsByType(
+            sheet.placements.map { it.part.copy(quantity = 1) },
+            bandingDirection
+        )
+    } else emptyMap()
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Color(0xFFF2F2F2))
+            .testTag("mdfcut-dedicated-results"),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        if (sheet != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .background(Color.White)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "ورق ${sheet.index}" +
+                        (if (selectedGroup.count > 1) " × ${selectedGroup.count}" else ""),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = Color(0xFF263238)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${sheet.placements.size} قطعه  |  ${sheet.offcuts.size} پرت",
+                    fontSize = 11.sp,
+                    color = Color(0xFF52616A)
+                )
+            }
+
+            SheetPreview(
+                sheet = sheet,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                showLabels = showLabels,
+                unitSystem = unitSystem,
+                decimalPlaces = decimalPlaces,
+                fractionDenominator = fractionDenominator,
+                showDimensions = showDimensions,
+                filledPanels = filledPanels,
+                showCutOrder = showCutOrder,
+                showBandingMarkers = showBandingMarkers,
+                allowFullScreen = false,
+                fullScreenMode = true
+            )
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 26.dp)
+                    .background(Color.White)
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "ورق ${safeIndex + 1} از ${sheetGroups.size}  ·  بهره‌وری ${currentSheetUsedPercent}٪",
+                    fontSize = 10.sp,
+                    color = Color(0xFF455A64),
+                    modifier = Modifier.weight(1f)
+                )
+                if (output.unplaced.isNotEmpty()) {
+                    Text(
+                        "${output.unplaced.sumOf { it.quantity }} قطعه جا نشده",
+                        fontSize = 10.sp,
+                        color = Red
+                    )
+                }
+            }
+        } else {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Red, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("برای این ورودی هیچ قطعه‌ای روی ورق موجود جاگذاری نشد.", fontWeight = FontWeight.SemiBold)
+                    Text("از بخش قطعات جا نشده، علت هر مورد را ببینید.", fontSize = 12.sp, color = Color.Gray)
+                }
+            }
+        }
+
+        if (errorText.isNotBlank()) {
+            Text(
+                errorText,
+                Modifier.fillMaxWidth().background(Color(0xFFFFF3E0)).padding(horizontal = 10.dp, vertical = 5.dp),
+                color = Color(0xFF8A5A16),
+                fontSize = 11.sp
+            )
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .background(Color.White)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            TextButton(onClick = { activeDialog = "stats" }) {
+                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("آمار", fontSize = 11.sp)
+            }
+            TextButton(onClick = { activeDialog = "cuts" }, enabled = sheet?.cutSteps?.isNotEmpty() == true) {
+                Icon(Icons.Default.FormatListNumbered, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ترتیب برش", fontSize = 11.sp)
+            }
+            TextButton(onClick = { activeDialog = "unplaced" }, enabled = output.unplaced.isNotEmpty()) {
+                Icon(Icons.Default.WarningAmber, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("جا نشده‌ها", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportImage) }, enabled = sheet != null) {
+                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("تصویر", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onPrint) }, enabled = sheet != null) {
+                Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("چاپ", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportSvg) }, enabled = sheet != null) {
+                Text("SVG", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportDxf) }, enabled = sheet != null) {
+                Text("DXF", fontSize = 11.sp)
+            }
+            TextButton(onClick = onSaveOffcuts, enabled = !offcutsSaved && output.sheets.any { it.offcuts.isNotEmpty() }) {
+                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ذخیره پرت‌ها", fontSize = 11.sp)
+            }
+            TextButton(onClick = onExportExcel) {
+                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Excel", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onStartWorkshop) }, enabled = sheet?.cutSteps?.isNotEmpty() == true) {
+                Text("راهنمای برش", fontSize = 11.sp)
+            }
+        }
+    }
+
+    if (activeDialog == "stats") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("آمار برش · $projectName") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatisticsTable(
+                        "آمار کلی پروژه",
+                        listOf(
+                            "تعداد ورق مصرف‌شده" to output.sheets.size.toString(),
+                            "تعداد قطعات جاگذاری‌شده" to placedParts.toString(),
+                            "قطعات جا نشده" to output.unplaced.sumOf { it.quantity }.toString(),
+                            "مساحت مصرفی" to MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces),
+                            "درصد بهره‌وری" to "$usedPercent٪",
+                            "تعداد کل برش‌ها" to totalCuts.toString(),
+                            "ضخامت تیغ" to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator)
+                        )
+                    )
+                    if (sheet != null) {
+                        StatisticsTable(
+                            "مشخصات ورق ${sheet.index}",
+                            buildList {
+                                add("طول ورق" to MeasurementUnits.fromMillimetres(maxOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator))
+                                add("عرض ورق" to MeasurementUnits.fromMillimetres(minOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator))
+                                add("تعداد قطعات" to sheet.placements.size.toString())
+                                add("مساحت مصرفی" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces))
+                                add("درصد بهره‌وری" to "$currentSheetUsedPercent٪")
+                                add("پرت غیرقابل استفاده" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces))
+                                add("پرت قابل استفاده" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.offcutArea, unitSystem, decimalPlaces))
+                                add("تعداد برش‌ها" to sheet.cutSteps.size.toString())
+                                add("طول کل برش" to MeasurementUnits.fromMillimetres(currentSheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
+                                currentBandingStats.forEach { (type, length) -> add(type to String.format("%.2f m", length)) }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+
+    if (activeDialog == "cuts") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("ترتیب برش · ورق ${sheet?.index ?: 0}") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    sheet?.cutSteps?.forEach { cut ->
+                        val axis = if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"
+                        val coordinate = if (cut.axis == CutAxis.VERTICAL) cut.x1Mm else cut.y1Mm
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(cut.number.toString(), Modifier.width(28.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(cut.partName, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
+                            Text("$axis · " + MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator), fontSize = 11.sp)
+                        }
+                        HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+                    }
+                    sheet?.let {
+                        OutlinedButton(
+                            onClick = { activeDialog = ""; onStartWorkshop(it) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        ) { Text("شروع راهنمای برش مرحله‌به‌مرحله") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+
+    if (activeDialog == "unplaced") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("قطعات جا نشده") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (output.unplaced.isEmpty()) {
+                        Text("تمام قطعات جاگذاری شده‌اند.")
+                    } else {
+                        output.unplaced.forEach { part ->
+                            Text(
+                                part.name + " · " +
+                                    MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator) +
+                                    " × " +
+                                    MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator) +
+                                    " · تعداد " + part.quantity,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(vertical = 5.dp)
+                            )
+                            HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+}
+
+
 @Composable
 private fun TableCell(
     value: String,
