@@ -141,9 +141,11 @@ internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> =
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
- totalPieces <= 100L -> listOf(0, 1, 2, 3, 4, 5)
- totalPieces <= 1_000L -> listOf(0, 1, 2, 4)
- else -> listOf(0, 2, 4)
+ // Mode 6 is the largest-free-rectangle-first strategy requested for MDFCut.
+ // Keep it in every workload tier while reducing secondary modes for large jobs.
+ totalPieces <= 100L -> listOf(0, 1, 2, 3, 4, 5, 6)
+ totalPieces <= 1_000L -> listOf(0, 1, 2, 4, 6)
+ else -> listOf(0, 2, 4, 6)
 }
 
 /**
@@ -428,6 +430,11 @@ object CuttingEngine {
     (rect.y + height).toLong() * 1_000L + rect.x
    5 -> kotlin.math.abs(gapW - gapH).toLong() * 1_000_000_000L +
     unusedArea * 1_000L + (rect.y + height)
+   // Largest-free-space-first: choose the biggest available rectangle before
+   // considering how tightly the current (area-descending) panel fits inside it.
+   // The secondary terms prefer less leftover area and then a shorter residual edge.
+   6 -> -(rect.w.toLong() * rect.h) * 1_000_000L +
+    unusedArea * 100L + shortSide
    else -> shortSide.toLong() * 1_000_000L + longSide
   }
  }
