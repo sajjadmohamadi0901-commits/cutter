@@ -76,22 +76,57 @@ class CuttingEngineTest {
 
  
 
- @Test fun materialEfficiencyPrioritizesAllPartsThenSheetCountThenWaste() {
-  fun sheet(index: Int, waste: Long): SheetResult = SheetResult(
-   index = index,
-   placements = emptyList(),
-   sheetWidth = 100,
-   sheetHeight = 100,
-   usedArea = 10_000L - waste,
-   cutSteps = emptyList(),
-   offcuts = emptyList()
+ @Test fun leastWastePriorityMinimizesUnusedAreaAfterAccountingForAllParts() {
+  val part = Part(7, "Panel", 90, 95, 1, false)
+  fun result(width: Int, height: Int): CuttingResult {
+   val placement = Placement(part, 0, 0, 90, 95, false)
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(placement),
+    sheetWidth = width,
+    sheetHeight = height,
+    usedArea = 8_550L,
+    cutSteps = emptyList(),
+    offcuts = emptyList()
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val lessEfficient = result(100, 100)
+  val moreEfficient = result(100, 95)
+  val resultWithUnplaced = CuttingResult(
+   listOf(moreEfficient.sheets.single()),
+   listOf(Part(8, "Missing", 10, 10, 1)),
+   3
   )
-  val oneSheetWithMoreScrap = CuttingResult(listOf(sheet(1, 500)), emptyList(), 3)
-  val twoSheetsWithNoScrap = CuttingResult(listOf(sheet(1, 0), sheet(2, 0)), emptyList(), 3)
-  val resultWithUnplaced = CuttingResult(listOf(sheet(1, 0)), listOf(Part(7, "Missing", 10, 10, 1)), 3)
   val comparator = materialEfficiencyComparator()
-  assertTrue(comparator.compare(oneSheetWithMoreScrap, twoSheetsWithNoScrap) < 0)
-  assertTrue(comparator.compare(twoSheetsWithNoScrap, resultWithUnplaced) < 0)
+  assertTrue(comparator.compare(moreEfficient, lessEfficient) < 0)
+  assertTrue(comparator.compare(moreEfficient, resultWithUnplaced) < 0)
+ }
+
+ @Test fun publicOptimizationPrioritiesUseTheExpectedTieBreakOrder() {
+  val part = Part(70, "Panel", 400, 300, 1, false)
+  fun candidate(sheetWidth: Int, sheetHeight: Int, cutCount: Int): CuttingResult {
+   val cuts = List(cutCount) { number ->
+    CutStep(number + 1, CutAxis.VERTICAL, 400.0, 0.0, 400.0, 300.0, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 400, 300, false)),
+    sheetWidth = sheetWidth,
+    sheetHeight = sheetHeight,
+    usedArea = 120_000L,
+    cutSteps = cuts,
+    offcuts = emptyList()
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val fewerCuts = candidate(1000, 800, 1)
+  val lessUnusedArea = candidate(500, 600, 2)
+  val smallerStock = candidate(600, 500, 2)
+
+  assertTrue(cuttingResultComparator(1).compare(fewerCuts, lessUnusedArea) < 0)
+  assertTrue(cuttingResultComparator(0).compare(lessUnusedArea, fewerCuts) < 0)
+  assertTrue(cuttingResultComparator(2).compare(smallerStock, fewerCuts) < 0)
  }
 
  @Test fun thirdPriorityIsAcceptedByDirectOptimizerAndPreservesAllParts() {
@@ -156,12 +191,29 @@ class CuttingEngineTest {
 
 
  @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
-  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(1))
-  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(100))
-  assertEquals(listOf(0, 1, 2), placementScoringModesFor(101))
-  assertEquals(listOf(0, 1, 2), placementScoringModesFor(1000))
-  assertEquals(listOf(0, 2), placementScoringModesFor(1001))
-  assertEquals(listOf(0, 2), placementScoringModesFor(5000))
+  assertEquals(listOf(0, 1, 2, 3, 4, 5), placementScoringModesFor(1))
+  assertEquals(listOf(0, 1, 2, 3, 4, 5), placementScoringModesFor(100))
+  assertEquals(listOf(0, 1, 2, 4), placementScoringModesFor(101))
+  assertEquals(listOf(0, 1, 2, 4), placementScoringModesFor(1000))
+  assertEquals(listOf(0, 2, 4), placementScoringModesFor(1001))
+  assertEquals(listOf(0, 2, 4), placementScoringModesFor(5000))
+ }
+
+ @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
+  val panel = listOf(Part(990, "Panel with narrow remainder", 900, 400, 1, false))
+  val rejected = CuttingEngine.optimize(
+   1000, 500, 3, panel,
+   CuttingOptions(minimumTrimDimensionMm = 100)
+  )
+  assertTrue(rejected.sheets.isEmpty())
+  assertEquals(1, rejected.unplaced.sumOf { it.quantity })
+
+  val accepted = CuttingEngine.optimize(
+   1000, 500, 3, panel,
+   CuttingOptions(minimumTrimDimensionMm = 97)
+  )
+  assertEquals(1, accepted.sheets.sumOf { it.placements.size })
+  validate(accepted)
  }
 
  @Test fun expandedPlacementSearchIsDeterministicForTheSameOrder() {
