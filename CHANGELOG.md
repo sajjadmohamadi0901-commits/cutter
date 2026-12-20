@@ -1,4 +1,13 @@
 # Changelog
+## 0.14.7 — Full-screen results, editable stock quantities and deeper optimization
+- Keep the dedicated CutList-style results workspace: after calculation, the sheet diagram uses the available screen area, with sheet navigation at the top and results/export actions at the bottom.
+- Group physically equivalent saved stock sheets into one inventory row and show the actual quantity instead of a hard-coded 1. Tapping the quantity opens an editor; increasing/decreasing it creates/removes physical sheet records without changing dimensions or metadata. Dimension/metadata edits, enable/disable, delete and CSV export operate on the complete batch.
+- Expand the placement search with six scoring heuristics for small jobs, four for medium jobs and three for large jobs, across multiple part orderings and all available guillotine split directions.
+- Align optimization priorities to CutList's public options: least wasted area, fewer cuts, smaller stock sheets first; preserve MDFCut's additional fit-all-parts priority.
+- Enforce minimum trim dimension during placement so a candidate is rejected when it would require a narrow leftover strip, not merely hide the strip from the offcut list.
+- Add regression tests for inventory batch quantity, tappable quantity cell, priority comparators, stock selection, minimum trim, multi-sheet navigation workspace and emulator viewport dimensions.
+- Increase Android versionCode to 42 and versionName to 0.14.7.
+
 ## 0.14.6 — Dedicated CutList-style results workspace
 - After a successful optimization, open a dedicated cutting-results screen instead of leaving the sheet diagram embedded below the parts, stock and options forms.
 - Let the sheet drawing use the full available app viewport beneath the top bar. Keep sheet navigation in the top bar and place statistics, cut sequence, unplaced parts, image export, print, SVG, DXF, offcut saving and Excel export in a compact scrollable action strip.
