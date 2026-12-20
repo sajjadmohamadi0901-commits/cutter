@@ -109,15 +109,15 @@ class SheetPreviewRenderingTest {
         // Save the real Compose rendering from the emulator so the preview can be reviewed.
         val screenshot = composeRule.onRoot().captureToImage().asAndroidBitmap()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val screenshotFile = File(
-            requireNotNull(context.getExternalFilesDir(null)),
-            "mdfcut-sheet-preview.png"
-        )
+        val screenshotDirectory = requireNotNull(context.getExternalFilesDir(null))
+        val screenshotFile = File(screenshotDirectory, "mdfcut-sheet-preview.png")
+        println("MDFCUT_SCREENSHOT_PATH=${screenshotFile.absolutePath}")
         FileOutputStream(screenshotFile).use { output ->
             check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                 "Could not encode sheet preview screenshot"
             }
         }
+        println("MDFCUT_SCREENSHOT_BYTES=${screenshotFile.length()}")
 
         composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
