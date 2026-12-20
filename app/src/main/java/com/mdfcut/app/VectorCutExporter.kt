@@ -11,27 +11,47 @@ import java.util.Locale
 internal object VectorCutExporter {
     private val palette = listOf("#d6eaf5", "#cde8d5", "#ffe5bf", "#e2d7f2", "#f5d5d5")
 
-    fun shareSvg(context: Context, projectName: String, sheet: SheetResult) {
+    fun shareSvg(
+        context: Context,
+        projectName: String,
+        sheet: SheetResult,
+        unit: String = MeasurementUnits.CM,
+        decimals: Int = 2,
+        denominator: Int = 16
+    ) {
         share(
             context,
-            svgDocument(sheet, projectName),
+            svgDocument(sheet, projectName, unit, decimals, denominator),
             "${safeName(projectName)}-sheet-${sheet.index}.svg",
             "image/svg+xml",
             "Share SVG cutting layout"
         )
     }
 
-    fun shareDxf(context: Context, projectName: String, sheet: SheetResult) {
+    fun shareDxf(
+        context: Context,
+        projectName: String,
+        sheet: SheetResult,
+        unit: String = MeasurementUnits.CM,
+        decimals: Int = 2,
+        denominator: Int = 16
+    ) {
         share(
             context,
-            dxfDocument(sheet, projectName),
+            dxfDocument(sheet, projectName, unit, decimals, denominator),
             "${safeName(projectName)}-sheet-${sheet.index}.dxf",
             "application/dxf",
             "Share DXF cutting layout"
         )
     }
 
-    internal fun svgDocument(sheet: SheetResult, projectName: String = "MDFCut"): String = buildString {
+    internal fun svgDocument(
+        sheet: SheetResult,
+        projectName: String = "MDFCut",
+        unit: String = MeasurementUnits.CM,
+        decimals: Int = 2,
+        denominator: Int = 16
+    ): String = buildString {
         appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
         appendLine(
             """<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.sheetWidth}mm" height="${sheet.sheetHeight}mm" viewBox="0 0 ${sheet.sheetWidth} ${sheet.sheetHeight}">"""
@@ -52,7 +72,7 @@ internal object VectorCutExporter {
         sheet.offcuts.forEach { offcut ->
             if (minOf(offcut.width, offcut.height) >= 100) {
                 val fontSize = (minOf(offcut.width, offcut.height) / 10.0).coerceIn(12.0, 48.0)
-                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height)
+                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height, unit, decimals, denominator) + unitSuffix(unit)
                 appendLine(
                     """<text x="${offcut.x + offcut.width / 2}" y="${offcut.y + offcut.height / 2}" font-size="${fmt(fontSize)}">${xmlEscape(label)}</text>"""
                 )
@@ -66,6 +86,32 @@ internal object VectorCutExporter {
             appendLine(
                 """<rect x="${placement.x}" y="${placement.y}" width="${placement.width}" height="${placement.height}" fill="$fill"/>"""
             )
+        }
+        appendLine("</g>")
+
+        appendLine("""<g id="panel-dimensions" fill="#37474F" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">""")
+        sheet.placements.forEach { placement ->
+            val font = (minOf(placement.width, placement.height) / 8).coerceIn(12, 48)
+            val widthLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)
+            val heightLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)
+            appendLine("""<text x="${placement.x + placement.width / 2}" y="${placement.y + font + 6}" font-size="$font">${xmlEscape(widthLabel)}</text>""")
+            val sideX = placement.x + font + 6
+            val sideY = placement.y + placement.height / 2
+            appendLine("""<text x="$sideX" y="$sideY" font-size="$font" transform="rotate(-90 $sideX $sideY)">${xmlEscape(heightLabel)}</text>""")
+        }
+        appendLine("</g>")
+
+        appendLine("""<g id="edge-banding" fill="none" stroke="#E08A36" stroke-width="6" stroke-linecap="square">""")
+        sheet.placements.forEach { placement ->
+            val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
+            val x = placement.x
+            val y = placement.y
+            val right = x + placement.width
+            val bottom = y + placement.height
+            if (bands.top.isNotBlank()) appendLine("""<line x1="$x" y1="$y" x2="$right" y2="$y"/>""")
+            if (bands.bottom.isNotBlank()) appendLine("""<line x1="$x" y1="$bottom" x2="$right" y2="$bottom"/>""")
+            if (bands.left.isNotBlank()) appendLine("""<line x1="$x" y1="$y" x2="$x" y2="$bottom"/>""")
+            if (bands.right.isNotBlank()) appendLine("""<line x1="$right" y1="$y" x2="$right" y2="$bottom"/>""")
         }
         appendLine("</g>")
 
@@ -94,7 +140,13 @@ internal object VectorCutExporter {
         appendLine("</svg>")
     }
 
-    internal fun dxfDocument(sheet: SheetResult, projectName: String = "MDFCut"): String = buildString {
+    internal fun dxfDocument(
+        sheet: SheetResult,
+        projectName: String = "MDFCut",
+        unit: String = MeasurementUnits.CM,
+        decimals: Int = 2,
+        denominator: Int = 16
+    ): String = buildString {
         fun group(code: Int, value: String) {
             append(code).append('\n').append(value).append('\n')
         }
@@ -118,13 +170,21 @@ internal object VectorCutExporter {
             addLine(layer, right.toDouble(), upper.toDouble(), x.toDouble(), upper.toDouble())
             addLine(layer, x.toDouble(), upper.toDouble(), x.toDouble(), bottom.toDouble())
         }
-        fun addText(layer: String, x: Double, y: Double, height: Double, value: String) {
+        fun addText(
+            layer: String,
+            x: Double,
+            y: Double,
+            height: Double,
+            value: String,
+            rotation: Double = 0.0
+        ) {
             group(0, "TEXT")
             group(8, layer)
             group(10, number(x))
             group(20, number(y))
             group(30, "0.0")
             group(40, number(height.coerceAtLeast(1.0)))
+            if (rotation != 0.0) group(50, number(rotation))
             group(1, asciiText(value))
         }
 
@@ -140,14 +200,16 @@ internal object VectorCutExporter {
         group(2, "TABLES")
         group(0, "TABLE")
         group(2, "LAYER")
-        group(70, "6")
+        group(70, "8")
         listOf(
             "SHEET" to "7",
             "PANELS" to "3",
             "OFFCUTS" to "8",
             "CUTS" to "1",
             "LABELS" to "7",
-            "OFFCUT_LABELS" to "8"
+            "OFFCUT_LABELS" to "8",
+            "BANDING" to "30",
+            "DIMENSIONS" to "4"
         ).forEach { (name, color) ->
             group(0, "LAYER")
             group(2, name)
@@ -165,8 +227,8 @@ internal object VectorCutExporter {
             rectangle("OFFCUTS", offcut.x, offcut.y, offcut.width, offcut.height)
             if (minOf(offcut.width, offcut.height) >= 100) {
                 val bottom = sheet.sheetHeight - offcut.y - offcut.height
-                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height)
-                    .replace("×", " x ") + " cm"
+                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height, unit, decimals, denominator)
+                    .replace("×", " x ") + unitSuffix(unit)
                 addText(
                     "OFFCUT_LABELS",
                     offcut.x + offcut.width / 2.0,
@@ -189,6 +251,25 @@ internal object VectorCutExporter {
                     label
                 )
             }
+
+            val font = (minOf(placement.width, placement.height) / 10.0).coerceIn(8.0, 32.0)
+            val widthText = MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)
+            val heightText = MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)
+            val centerX = placement.x + placement.width / 2.0
+            val bottom = sheet.sheetHeight - placement.y - placement.height
+            val centerY = bottom + placement.height / 2.0
+            addText("DIMENSIONS", centerX, bottom + placement.height - font * 1.6, font, widthText)
+            addText("DIMENSIONS", placement.x + font * 1.6, centerY, font, heightText, 90.0)
+
+            val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
+            val xLeft = placement.x + 1.5
+            val xRight = placement.x + placement.width - 1.5
+            val yTop = (sheet.sheetHeight - placement.y).toDouble() - 1.5
+            val yBottom = bottom.toDouble() + 1.5
+            if (bands.top.isNotBlank()) addLine("BANDING", xLeft, yTop, xRight, yTop)
+            if (bands.bottom.isNotBlank()) addLine("BANDING", xLeft, yBottom, xRight, yBottom)
+            if (bands.left.isNotBlank()) addLine("BANDING", xLeft, yBottom, xLeft, yTop)
+            if (bands.right.isNotBlank()) addLine("BANDING", xRight, yBottom, xRight, yTop)
         }
         sheet.cutSteps.forEachIndexed { index, cut ->
             addLine(
@@ -234,6 +315,14 @@ internal object VectorCutExporter {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+
+    private fun unitSuffix(unit: String): String = when (unit) {
+        MeasurementUnits.MM -> " mm"
+        MeasurementUnits.CM -> " cm"
+        MeasurementUnits.INCHES, MeasurementUnits.INCHES_FRAC -> " in"
+        MeasurementUnits.FEET_INCHES, MeasurementUnits.FEET_INCHES_FRAC -> " ft/in"
+        else -> ""
     }
 
     private fun fmt(value: Double): String = String.format(Locale.US, "%.3f", value)
