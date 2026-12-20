@@ -2777,14 +2777,16 @@ internal fun SheetPreview(
     unitSystem: String = MeasurementUnits.MM,
     decimalPlaces: Int = 2,
     fractionDenominator: Int = 16,
+    showDimensions: Boolean = true,
+    filledPanels: Boolean = true,
+    showCutOrder: Boolean = false,
+    showBandingMarkers: Boolean = true,
     highlightedCutNumber: Int? = null
 ) {
     var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
     var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
     var paletteIndex by remember(sheet.index) { mutableIntStateOf(0) }
-    var dimensionsVisible by remember(sheet.index) { mutableStateOf(true) }
-    var cutOrderVisible by remember(sheet.index) { mutableStateOf(false) }
     var rotated90 by remember(sheet.index) { mutableStateOf(false) }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
@@ -2824,6 +2826,20 @@ internal fun SheetPreview(
                 color = Color(0xFF263238)
             )
             Spacer(Modifier.weight(1f))
+            if (showBandingMarkers && sheet.placements.any { placement ->
+                    listOf(
+                        placement.part.edgeTop,
+                        placement.part.edgeLeft,
+                        placement.part.edgeBottom,
+                        placement.part.edgeRight
+                    ).any(String::isNotBlank)
+                }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.width(13.dp).height(3.dp).background(Color(0xFFE08A36)))
+                    Text("بانداژ", fontSize = 9.sp, color = Color(0xFF9A632B))
+                }
+                Spacer(Modifier.width(7.dp))
+            }
             Text(
                 sheet.placements.size.toString() + " قطعه",
                 fontSize = 11.sp,
@@ -2869,10 +2885,10 @@ internal fun SheetPreview(
 
                 // Reserve space on the bottom and right for the total sheet dimensions,
                 // as in the reference optimizer. The drawing surface itself remains clipped.
-                val leftMargin = if (dimensionsVisible) 12.dp.toPx() else 10.dp.toPx()
-                val topMargin = if (dimensionsVisible) 12.dp.toPx() else 10.dp.toPx()
-                val rightMargin = if (dimensionsVisible) 58.dp.toPx() else 12.dp.toPx()
-                val bottomMargin = if (dimensionsVisible) 42.dp.toPx() else 12.dp.toPx()
+                val leftMargin = if (showDimensions) 12.dp.toPx() else 10.dp.toPx()
+                val topMargin = if (showDimensions) 12.dp.toPx() else 10.dp.toPx()
+                val rightMargin = if (showDimensions) 58.dp.toPx() else 12.dp.toPx()
+                val bottomMargin = if (showDimensions) 42.dp.toPx() else 12.dp.toPx()
                 val availableWidth = (size.width - leftMargin - rightMargin).coerceAtLeast(1f)
                 val availableHeight = (size.height - topMargin - bottomMargin).coerceAtLeast(1f)
                 val fitScale = min(
@@ -2962,13 +2978,13 @@ internal fun SheetPreview(
                         native.restore()
                     }
 
-                    if (dimensionsVisible &&
+                    if (showDimensions &&
                         rectSize.width >= 34.dp.toPx() &&
                         rectSize.height >= 22.dp.toPx()
                     ) {
                         val offcutWidth = if (rotated90) offcut.height else offcut.width
                         val offcutHeight = if (rotated90) offcut.width else offcut.height
-                        val offcutLabel = MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight)
+                        val offcutLabel = MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight, unitSystem, decimalPlaces, fractionDenominator)
                         offcutPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f)
                             .coerceIn(7.sp.toPx(), 9.sp.toPx())
                         if (offcutPaint.measureText(offcutLabel) <= rectSize.width - 6.dp.toPx()) {
@@ -3004,7 +3020,7 @@ internal fun SheetPreview(
                         placement.part.id,
                         palettes[paletteIndex].size.toLong()
                     ).toInt()
-                    val fill = palettes[paletteIndex][partColorIndex]
+                    val fill = if (filledPanels) palettes[paletteIndex][partColorIndex] else Color.White
                     drawRect(fill, origin, rectSize)
                     drawRect(
                         Color(0xFF4D5960),
@@ -3012,6 +3028,48 @@ internal fun SheetPreview(
                         rectSize,
                         style = Stroke(width = 0.85.dp.toPx())
                     )
+
+                    // Mark selected edge-banding directly on the cut plan.
+                    if (showBandingMarkers) {
+                        val turns = (if (placement.rotated) 1 else 0) + (if (rotated90) 1 else 0)
+                        val bands = rotateEdgeBandingForSheetDisplay(placement.part, turns)
+                        val bandStroke = (min(rectSize.width, rectSize.height) * 0.025f)
+                            .coerceIn(2.dp.toPx(), 3.dp.toPx())
+                        val inset = bandStroke * 0.7f
+                        val bandColor = Color(0xFFE08A36)
+                        if (bands.top.isNotBlank()) {
+                            drawLine(
+                                bandColor,
+                                Offset(origin.x + inset, origin.y + inset),
+                                Offset(origin.x + rectSize.width - inset, origin.y + inset),
+                                strokeWidth = bandStroke
+                            )
+                        }
+                        if (bands.bottom.isNotBlank()) {
+                            drawLine(
+                                bandColor,
+                                Offset(origin.x + inset, origin.y + rectSize.height - inset),
+                                Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
+                                strokeWidth = bandStroke
+                            )
+                        }
+                        if (bands.left.isNotBlank()) {
+                            drawLine(
+                                bandColor,
+                                Offset(origin.x + inset, origin.y + inset),
+                                Offset(origin.x + inset, origin.y + rectSize.height - inset),
+                                strokeWidth = bandStroke
+                            )
+                        }
+                        if (bands.right.isNotBlank()) {
+                            drawLine(
+                                bandColor,
+                                Offset(origin.x + rectSize.width - inset, origin.y + inset),
+                                Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
+                                strokeWidth = bandStroke
+                            )
+                        }
+                    }
 
                     val panelWidthMm = if (rotated90) placement.height else placement.width
                     val panelHeightMm = if (rotated90) placement.width else placement.height
@@ -3034,7 +3092,7 @@ internal fun SheetPreview(
                     var widthTextDrawn = false
                     var heightTextDrawn = false
 
-                    if (dimensionsVisible) {
+                    if (showDimensions) {
                         // Width is printed horizontally just inside the top edge.
                         panelDimensionPaint.textSize = preferredTextSize
                         while (
@@ -3083,7 +3141,10 @@ internal fun SheetPreview(
                         if (!widthTextDrawn && !heightTextDrawn) {
                             val compactLabel = MeasurementUnits.panelDimensionsLabel(
                                 panelWidthMm,
-                                panelHeightMm
+                                panelHeightMm,
+                                unitSystem,
+                                decimalPlaces,
+                                fractionDenominator
                             )
                             panelDimensionPaint.textSize = 7.sp.toPx()
                             while (
@@ -3135,7 +3196,7 @@ internal fun SheetPreview(
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
                 }
-                if (cutOrderVisible || highlightedCutNumber != null) {
+                if (showCutOrder || highlightedCutNumber != null) {
                     sheet.cutSteps.forEachIndexed { index, cut ->
                         val start = mappedPoint(cut.x1Mm, cut.y1Mm)
                         val end = mappedPoint(cut.x2Mm, cut.y2Mm)
@@ -3170,7 +3231,7 @@ internal fun SheetPreview(
                     style = Stroke(width = 1.25.dp.toPx())
                 )
 
-                if (dimensionsVisible) {
+                if (showDimensions) {
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(192, 91, 91)
                         strokeWidth = 1.dp.toPx()
@@ -3276,14 +3337,17 @@ internal fun SheetPreview(
             IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = Blue, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            IconButton(
+                onClick = { paletteIndex = (paletteIndex + 1) % palettes.size },
+                enabled = filledPanels,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Palette,
+                    contentDescription = "تغییر رنگ قطعات",
+                    tint = if (filledPanels) Blue else Color(0xFFBFC7CB),
+                    modifier = Modifier.size(18.dp)
+                )
             }
             IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
