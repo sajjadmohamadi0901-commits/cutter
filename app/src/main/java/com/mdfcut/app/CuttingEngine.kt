@@ -640,10 +640,12 @@ object CuttingEngine {
    val used = finalPlacements.sumOf { it.width.toLong() * it.height }
    val trimmedArea = stockW.toLong() * stockH -
     (stockW - trim.left - trim.right).toLong() * (stockH - trim.top - trim.bottom)
-   SheetResult(sheetIndex + 1, finalPlacements, stockW, stockH, used, finalCuts, finalOffcuts, trimmedArea)
-  }.also {
+   val outputSheet = SheetResult(
+    sheetIndex + 1, finalPlacements, stockW, stockH, used, finalCuts, finalOffcuts, trimmedArea
+   )
    // Drop temporary shelf-placement objects as soon as the immutable output for this sheet is built.
    sheet.rows.forEach { row -> row.placements.clear() }
+   outputSheet
   }
   val unplaced = ordered.mapNotNull { part ->
    val quantity = unplacedCounts[part.id] ?: 0
