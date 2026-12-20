@@ -77,7 +77,7 @@ object MeasurementUnits {
     fun panelDimensionsLabel(
         widthMm: Int,
         heightMm: Int,
-        unit: String = MM,
+        unit: String = CM,
         decimalPlaces: Int = 2,
         fractionDenominator: Int = 16
     ): String =
