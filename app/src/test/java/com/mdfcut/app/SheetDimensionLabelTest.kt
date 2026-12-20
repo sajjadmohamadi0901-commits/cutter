@@ -7,7 +7,7 @@ class SheetDimensionLabelTest {
     @Test fun panelDimensionsUseMillimetresWhenProjectUnitIsMillimetres() {
         assertEquals("2790×2070", MeasurementUnits.panelDimensionsLabel(2790, 2070, MeasurementUnits.MM))
         assertEquals("402×205", MeasurementUnits.panelDimensionsLabel(402, 205, MeasurementUnits.MM))
-        assertEquals("100×55", MeasurementUnits.panelDimensionsLabel(1000, 550, MeasurementUnits.MM))
+        assertEquals("1000×550", MeasurementUnits.panelDimensionsLabel(1000, 550, MeasurementUnits.MM))
     }
 
     @Test fun panelDimensionsUseCentimetresWhenProjectUnitIsCentimetres() {
