@@ -146,7 +146,8 @@ internal object VectorCutExporter {
             "PANELS" to "3",
             "OFFCUTS" to "8",
             "CUTS" to "1",
-            "LABELS" to "7",\n            "OFFCUT_LABELS" to "8"
+            "LABELS" to "7",
+            "OFFCUT_LABELS" to "8"
         ).forEach { (name, color) ->
             group(0, "LAYER")
             group(2, name)
