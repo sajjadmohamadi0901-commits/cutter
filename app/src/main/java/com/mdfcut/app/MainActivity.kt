@@ -2417,11 +2417,25 @@ private fun unitLabel(unit: String, languageCode: String = "fa"): String = when 
 @Composable
 private fun SettingsToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        Modifier.fillMaxWidth().heightIn(min = 30.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, Modifier.weight(1f), fontSize = 12.sp)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            label,
+            Modifier.weight(1f).clickable { onCheckedChange(!checked) },
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.size(28.dp),
+            colors = CheckboxDefaults.colors(
+                checkedColor = Blue,
+                uncheckedColor = Color(0xFF9AA5AA),
+                checkmarkColor = Color.White
+            )
+        )
     }
 }
 
@@ -2825,6 +2839,28 @@ private fun SheetPreview(
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
+
+                // Reusable offcuts are deliberately labelled more softly than the parts.
+                if (dimensionsVisible) {
+                    sheet.offcuts.forEach { offcut ->
+                        val (origin, rectSize) = mappedRect(offcut.x, offcut.y, offcut.width, offcut.height)
+                        if (rectSize.width >= 30f && rectSize.height >= 22f) {
+                            textPaint.color = android.graphics.Color.rgb(148, 157, 162)
+                            textPaint.textSize = (min(rectSize.width, rectSize.height) * 0.11f * labelScale)
+                                .coerceIn(7f, 11f)
+                            textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                            val offcutWidth = if (rotated90) offcut.height else offcut.width
+                            val offcutHeight = if (rotated90) offcut.width else offcut.height
+                            drawContext.canvas.nativeCanvas.drawText(
+                                MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight),
+                                origin.x + rectSize.width / 2f,
+                                origin.y + rectSize.height / 2f + textPaint.textSize * 0.35f,
+                                textPaint
+                            )
+                        }
+                    }
+                }
+                textPaint.color = android.graphics.Color.DKGRAY
 
                 sheet.placements.forEachIndexed { index, part ->
                     val (origin, rectSize) = mappedRect(part.x, part.y, part.width, part.height)
