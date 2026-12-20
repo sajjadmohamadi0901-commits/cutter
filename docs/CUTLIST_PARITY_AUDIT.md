@@ -21,12 +21,13 @@ The official Android listing describes panel-cut optimization from available sto
 | Repeated layouts | Group repeated identical layouts for display | Auto / Always / Never display grouping, without changing physical sheet count |
 | Outputs | PDF/image, CSV | Image, print, PDF report, SVG, DXF, Excel, inventory CSV and JSON backup |
 
-## MDFCut 0.14.9 experimental packing strategy
+## MDFCut 0.15.0 experimental 100-strategy packing search
 
-- Adds a largest-free-rectangle-first candidate score: for each area-descending part, it prefers the largest currently available free rectangle that can accept it, then minimizes residual area and short-side gap.
-- The strategy is evaluated alongside the existing placement scores, part orderings and guillotine split directions; the normal optimization comparator still chooses the final plan.
-- It does not claim global optimality and does not reproduce CutList Optimizer's proprietary implementation. It is a measurable independent heuristic.
-- Kerf, rotation eligibility, grain/edge settings, trim rules and geometry validation remain enforced by the existing engine.
+- Evaluates 100 distinct placement score combinations per optimization: 10 primary fit objectives crossed with 10 secondary tie-breakers.
+- Each candidate also rotates through the existing part orderings and allowed guillotine split directions; the total search is capped at 100 full candidate layouts rather than multiplying 100 by every ordering and split.
+- The comparator first minimizes the number of unplaced physical panels. Once all feasible panels are placed, it minimizes consumed sheet count, then prefers the largest reusable offcut and a squarer short-side dimension, followed by lower scrap and fewer cuts.
+- All 100 candidates use the same kerf, rotation, grain, edge-trim, minimum-trim and geometry constraints.
+- This remains an independent deterministic heuristic search, not a proof of global optimality and not a reproduction of proprietary CutList Optimizer internals.
 
 ## Automated regression coverage
 
