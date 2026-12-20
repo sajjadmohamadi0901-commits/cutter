@@ -281,7 +281,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..5) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..6) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
