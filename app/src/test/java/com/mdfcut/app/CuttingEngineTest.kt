@@ -68,6 +68,31 @@ class CuttingEngineTest {
   assertTrue(placementScoringModesFor(2500).contains(6))
  }
 
+ @Test fun reusableOffcutQualityBreaksTiesOnlyAfterEveryPanelIsPlaced() {
+  fun candidate(offcut: Offcut, unplaced: List<Part> = emptyList()): CuttingResult {
+   val part = Part(590, "Panel", 700, 700, 1, false)
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = emptyList(),
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), unplaced, 3)
+  }
+  val square = candidate(Offcut(700, 0, 300, 300))
+  val narrow = candidate(Offcut(700, 0, 100, 900))
+  val incomplete = candidate(
+   Offcut(700, 0, 300, 300),
+   listOf(Part(591, "Missing", 50, 50, 1, false))
+  )
+  val comparator = materialEfficiencyComparator()
+  assertTrue("A square remnant is more reusable than an equal-area strip.", comparator.compare(square, narrow) < 0)
+  assertTrue("A plan leaving a panel unplaced must always lose.", comparator.compare(square, incomplete) < 0)
+ }
+
  @Test fun largestFreeSpaceFirstSearchKeepsEveryPanelAndValidGeometry() {
   val parts = listOf(
    Part(601, "Main side", 1450, 720, 2, true),
@@ -213,13 +238,15 @@ class CuttingEngineTest {
  }
 
 
- @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
-  assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), placementScoringModesFor(1))
-  assertEquals(listOf(0, 1, 2, 3, 4, 5, 6), placementScoringModesFor(100))
-  assertEquals(listOf(0, 1, 2, 4, 6), placementScoringModesFor(101))
-  assertEquals(listOf(0, 1, 2, 4, 6), placementScoringModesFor(1000))
-  assertEquals(listOf(0, 2, 4, 6), placementScoringModesFor(1001))
-  assertEquals(listOf(0, 2, 4, 6), placementScoringModesFor(5000))
+ @Test fun placementSearchEvaluatesOneHundredDistinctStrategiesForEveryJobSize() {
+  val expected = (0 until 100).toList()
+  assertEquals(expected, placementScoringModesFor(1))
+  assertEquals(expected, placementScoringModesFor(100))
+  assertEquals(expected, placementScoringModesFor(101))
+  assertEquals(expected, placementScoringModesFor(1000))
+  assertEquals(expected, placementScoringModesFor(1001))
+  assertEquals(expected, placementScoringModesFor(5000))
+  assertEquals(100, placementScoringModesFor(5000).toSet().size)
  }
 
  @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
