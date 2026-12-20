@@ -1,4 +1,12 @@
 # Changelog
+## 0.14.9 — Largest-free-space-first packing
+- Add a seventh placement scoring strategy that prioritizes the largest currently available free rectangle, then prefers tighter fit within that space.
+- Run the new strategy for small, medium and large part sets while retaining the existing multi-order, split-direction and comparator search.
+- Keep area-descending part ordering so the largest remaining panels are considered first; repeatedly fill all compatible free rectangles until no remaining panel fits.
+- Preserve existing kerf, edge-trim, minimum-trim, rotation and geometry validation rules.
+- Add regression coverage for strategy inclusion at all workload sizes, complete panel accounting and non-overlapping layouts.
+- Increase Android versionCode to 44 and versionName to 0.14.9.
+
 ## 0.14.8 — Live optimization progress
 - Replace the calculation spinner-only feedback with a determinate percentage indicator that advances while each layout candidate and physical panel is evaluated.
 - Track progress across the full inventory-selection search, including comparisons between compatible stock batches and repeated sheet selections.
