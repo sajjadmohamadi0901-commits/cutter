@@ -61,6 +61,29 @@ class CuttingEngineTest {
   assertTrue(r.sheets.isNotEmpty()); assertTrue(r.unplaced.isEmpty())
   assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }); validate(r)
  }
+
+ @Test fun largestFreeSpaceFirstHeuristicIsSearchedForEveryJobSize() {
+  assertTrue(placementScoringModesFor(25).contains(6))
+  assertTrue(placementScoringModesFor(500).contains(6))
+  assertTrue(placementScoringModesFor(2500).contains(6))
+ }
+
+ @Test fun largestFreeSpaceFirstSearchKeepsEveryPanelAndValidGeometry() {
+  val parts = listOf(
+   Part(601, "Main side", 1450, 720, 2, true),
+   Part(602, "Wide shelf", 1100, 360, 3, true),
+   Part(603, "Divider", 680, 320, 4, true),
+   Part(604, "Narrow rail", 1000, 80, 6, true),
+   Part(605, "Small filler", 240, 180, 12, true)
+  )
+  val result = CuttingEngine.optimize(2800, 2070, 3, parts)
+  val expected = parts.sumOf { it.quantity }
+  val accounted = result.sheets.sumOf { it.placements.size } +
+   result.unplaced.sumOf { it.quantity }
+  assertEquals("Every physical panel must be placed or reported unplaced.", expected, accounted)
+  assertTrue("All panels in this fixture should fit.", result.unplaced.isEmpty())
+  validate(result)
+ }
  @Test fun rejectsOversizeAndKerfGap() {
   assertEquals(1,CuttingEngine.optimize(100,100,3,listOf(Part(1,"Big",120,90,1,false))).unplaced.size)
   assertEquals(1,CuttingEngine.optimize(1000,500,3,listOf(Part(2,"Tight",998,500,1,false))).unplaced.size)
