@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -140,4 +141,73 @@ class SheetPreviewRenderingTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("نمایش تمام‌صفحه").assertIsDisplayed()
     }
+
+    @Test
+    fun increasingTextSizeChangesTheRenderedPanelLabelsAndDimensions() {
+        val sheet = SheetResult(
+            index = 1,
+            placements = listOf(
+                Placement(
+                    Part(21L, "Door", 900, 600, 1, label = "درب"),
+                    0, 0, 900, 600, false
+                ),
+                Placement(
+                    Part(22L, "Side", 700, 600, 1, label = "پهلو"),
+                    900, 0, 700, 600, false
+                )
+            ),
+            sheetWidth = 2440,
+            sheetHeight = 1220,
+            usedArea = 960000L,
+            cutSteps = listOf(
+                CutStep(1, CutAxis.VERTICAL, 900.0, 0.0, 900.0, 1220.0, "Door")
+            ),
+            offcuts = listOf(Offcut(1600, 0, 840, 1220))
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .padding(8.dp)
+                ) {
+                    SheetPreview(
+                        sheet = sheet,
+                        modifier = Modifier.fillMaxWidth().height(520.dp),
+                        showLabels = true,
+                        unitSystem = MeasurementUnits.CM,
+                        showDimensions = true,
+                        filledPanels = true,
+                        showCutOrder = true,
+                        showBandingMarkers = true
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        val before = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        composeRule.onNodeWithContentDescription("افزایش اندازه نوشته‌ها").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        val after = composeRule.onRoot().captureToImage().asAndroidBitmap()
+
+        assertTrue(
+            "A+ must visibly change the drawing, not only the toolbar control.",
+            countDifferentPixels(before, after) > 20
+        )
+    }
+
+    private fun countDifferentPixels(before: Bitmap, after: Bitmap): Int {
+        if (before.width != after.width || before.height != after.height) return Int.MAX_VALUE
+        var changed = 0
+        for (y in 0 until before.height) {
+            for (x in 0 until before.width) {
+                if (before.getPixel(x, y) != after.getPixel(x, y)) changed++
+            }
+        }
+        return changed
+    }
+
 }
