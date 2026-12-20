@@ -158,7 +158,8 @@ object CuttingEngine {
   kerf: Int,
   input: List<Part>,
   options: CuttingOptions = CuttingOptions(),
-  maxSheets: Int? = null
+  maxSheets: Int? = null,
+  onProgress: ((Int) -> Unit)? = null
  ): CuttingResult {
   require(stockW in 1..MAX_DIMENSION_MM && stockH in 1..MAX_DIMENSION_MM) {
    "ابعاد ورق باید بین ۱ تا ۱۰۰٬۰۰۰ میلی‌متر باشد."
@@ -225,6 +226,18 @@ object CuttingEngine {
   // Expand quantities once per part ordering, then reuse that immutable list for each
   // split and scoring mode. This removes repeated thousands-of-object allocations.
   var bestResult: CuttingResult? = null
+  val totalCandidates = (orderings.size * splitStrategies.size * scoringModes.size).coerceAtLeast(1)
+  var completedCandidates = 0
+  var lastReportedProgress = 0
+  fun reportProgress(candidateFraction: Double) {
+   val percent = (((completedCandidates + candidateFraction.coerceIn(0.0, 1.0)) / totalCandidates) * 100.0)
+    .toInt().coerceIn(lastReportedProgress, 100)
+   if (percent > lastReportedProgress) {
+    lastReportedProgress = percent
+    onProgress?.invoke(percent)
+   }
+  }
+  onProgress?.invoke(0)
   for (ordered in orderings) {
    val expandedOrder = ordered.flatMap { part ->
     List(part.quantity) { part.copy(quantity = 1) }
@@ -240,7 +253,9 @@ object CuttingEngine {
       strategyOptions,
       scoringMode,
       maxSheets
-     )
+     ) { partFraction -> reportProgress(partFraction) }
+     completedCandidates++
+     reportProgress(1.0)
      val currentBest = bestResult
      if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
       bestResult = candidate
@@ -250,6 +265,7 @@ object CuttingEngine {
   }
   val best = checkNotNull(bestResult)
   validateCuttingResultGeometry(best, options.edgeTrim)
+  onProgress?.invoke(100)
   return best
  }
 
@@ -260,7 +276,8 @@ object CuttingEngine {
   input: List<Part>,
   options: CuttingOptions,
   placementScoringMode: Int,
-  maxSheets: Int?
+  maxSheets: Int?,
+  onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
   require(placementScoringMode in 0..5) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
@@ -281,7 +298,10 @@ object CuttingEngine {
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
   val unplaced = mutableListOf<Part>()
-  for (part in expanded) {
+  for ((partIndex, part) in expanded.withIndex()) {
+   fun reportPartCompleted() {
+    onPartProgress?.invoke((partIndex + 1).toDouble() / expanded.size)
+   }
    data class Candidate(val s: Int, val r: Int, val rot: Boolean, val score: Long)
    var best: Candidate? = null
    for (si in free.indices) for (ri in free[si].indices) {
@@ -311,11 +331,19 @@ object CuttingEngine {
     val rotated = part.canRotate && part.height <= usableW && part.width <= usableH &&
         (rotatedGw == 0 || (rotatedGw >= kerf && rotatedGw - kerf >= options.minimumTrimDimensionMm)) &&
         (rotatedGh == 0 || (rotatedGh >= kerf && rotatedGh - kerf >= options.minimumTrimDimensionMm))
-    if (!normal && !rotated) { unplaced += part; continue }
+    if (!normal && !rotated) {
+     unplaced += part
+     reportPartCompleted()
+     continue
+    }
     // Inventory selection only needs a candidate's first sheet. Once that sheet
     // exists, panels that do not fit its remaining free rectangles stay unplaced
     // instead of triggering expensive simulations of later sheets.
-    if (maxSheets != null && placements.size >= maxSheets) { unplaced += part; continue }
+    if (maxSheets != null && placements.size >= maxSheets) {
+     unplaced += part
+     reportPartCompleted()
+     continue
+    }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
      val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
@@ -360,6 +388,7 @@ object CuttingEngine {
     add(CutAxis.HORIZONTAL,r.x.toDouble(),r.y+h+kerf/2.0,(r.x+r.w).toDouble(),r.y+h+kerf/2.0)
     if (rh>0) free[c.s] += FreeRect(r.x,r.y+h+kerf,r.w,rh)
    }
+   reportPartCompleted()
   }
   val sheets = placements.mapIndexed { i, ps ->
    val offcuts = free[i].filter {
