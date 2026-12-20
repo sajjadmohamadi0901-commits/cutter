@@ -289,4 +289,86 @@ class SheetPreviewRenderingTest {
             .performClick()
         composeRule.waitForIdle()
     }
+
+    @Test
+    fun dedicatedResultsPageUsesAlmostTheWholeAvailablePhoneViewport() {
+        val sheet = SheetResult(
+            index = 1,
+            placements = listOf(
+                Placement(
+                    Part(41L, "Tall side", 700, 1200, 1, label = "پهلو بلند"),
+                    0, 0, 700, 1200, false
+                ),
+                Placement(
+                    Part(42L, "Shelf", 900, 400, 1, label = "طبقه"),
+                    700, 0, 900, 400, false
+                )
+            ),
+            sheetWidth = 2800,
+            sheetHeight = 2070,
+            usedArea = 1200000L,
+            cutSteps = listOf(
+                CutStep(1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 2070.0, "Tall side")
+            ),
+            offcuts = listOf(Offcut(1200, 400, 900, 1670))
+        )
+        val output = CuttingResult(listOf(sheet), emptyList(), 3)
+
+        composeRule.setContent {
+            MaterialTheme {
+                FullScreenCuttingResultsPage(
+                    output = output,
+                    projectName = "Fullscreen test",
+                    selectedSheetIndex = 0,
+                    stackEqualLayouts = 2,
+                    showLabels = true,
+                    unitSystem = MeasurementUnits.CM,
+                    decimalPlaces = 1,
+                    fractionDenominator = 16,
+                    showDimensions = true,
+                    filledPanels = true,
+                    showCutOrder = true,
+                    showBandingMarkers = true,
+                    bandingEnabled = false,
+                    bandingDirection = "ALL",
+                    offcutsSaved = false,
+                    errorText = "",
+                    modifier = Modifier.fillMaxSize(),
+                    onExportImage = {},
+                    onPrint = {},
+                    onExportSvg = {},
+                    onExportDxf = {},
+                    onSaveOffcuts = {},
+                    onExportExcel = {},
+                    onStartWorkshop = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val bounds = composeRule
+            .onNodeWithTag("mdfcut-dedicated-results")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val metrics = InstrumentationRegistry
+            .getInstrumentation()
+            .targetContext
+            .resources
+            .displayMetrics
+
+        assertTrue(
+            "Dedicated result screen should use almost all phone width. actual=" +
+                bounds.width + ", display=" + metrics.widthPixels,
+            bounds.width >= metrics.widthPixels * 0.95f
+        )
+        assertTrue(
+            "Dedicated result screen should use almost all available phone height. actual=" +
+                bounds.height + ", display=" + metrics.heightPixels,
+            bounds.height >= metrics.heightPixels * 0.85f
+        )
+        composeRule.onNodeWithText("آمار").assertIsDisplayed()
+        composeRule.onNodeWithText("ترتیب برش").assertIsDisplayed()
+    }
+
 }
