@@ -439,6 +439,49 @@ class CuttingEngineTest {
   validate(result)
  }
 
+ @Test fun highVolumePathChecksRotationAndEdgeTrimGeometry() {
+  val rotatable = listOf(Part(19003, "Tall panel", 1000, 600, 5001, canRotate = true))
+  val trim = SheetEdgeTrim(top = 10, right = 10, bottom = 10, left = 10)
+  val result = CuttingEngine.optimize(
+   720, 1020, 3, rotatable,
+   CuttingOptions(edgeTrim = trim),
+   maxSheets = 1
+  )
+
+  val placement = result.sheets.single().placements.single()
+  assertTrue(placement.rotated)
+  assertEquals(600, placement.width)
+  assertEquals(1000, placement.height)
+  assertEquals(10, placement.x)
+  assertEquals(10, placement.y)
+  assertEquals(5000, result.unplaced.single().quantity)
+  validateCuttingResultGeometry(result, trim)
+
+  val fixedGrain = CuttingEngine.optimize(
+   720, 1020, 3,
+   listOf(Part(19004, "Fixed orientation", 1000, 600, 5001, canRotate = false)),
+   CuttingOptions(edgeTrim = trim),
+   maxSheets = 1
+  )
+  assertTrue(fixedGrain.sheets.isEmpty())
+  assertEquals(5001, fixedGrain.unplaced.single().quantity)
+ }
+
+ @Test fun highVolumePathSupportsVerticalFirstSheetOrientation() {
+  val result = CuttingEngine.optimize(
+   1000, 720, 3,
+   listOf(Part(19005, "Rotated for vertical-first layout", 600, 1000, 5001, canRotate = true)),
+   CuttingOptions(cutOrientationPreference = 2),
+   maxSheets = 1
+  )
+
+  val placement = result.sheets.single().placements.single()
+  assertTrue(placement.rotated)
+  assertEquals(1000, placement.width)
+  assertEquals(600, placement.height)
+  validateCuttingResultGeometry(result)
+ }
+
  @Test fun acceptsOneMillionRequestedPanelsAndAccountsForTheSheetLimit() {
   val progress = mutableListOf<Int>()
   val source = Part(19001, "Million-count source", 100, 100, 1_000_000, canRotate = true)
