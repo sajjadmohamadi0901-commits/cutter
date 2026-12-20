@@ -1,101 +1,74 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
+
+// Public black-box reference check only. This probe observes the rendered page,
+// visible controls and user-facing text; it does not inspect framework internals,
+// private services, bundled source code or hidden application state.
 const dir = "artifacts/cutlistoptimizer-probe";
 fs.mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+    acceptDownloads: true
+  });
   page.setDefaultTimeout(20000);
-  page.on("console", m => { if (m.type() === "error") console.log("[console]", m.text()); });
-  page.on("pageerror", e => console.log("[pageerror]", e.message));
-  const response = await page.goto("https://www.cutlistoptimizer.com/", { waitUntil: "domcontentloaded", timeout: 90000 });
-  await page.waitForTimeout(12000);
+  page.on("console", message => {
+    if (message.type() === "error") console.log("[console]", message.text());
+  });
+  page.on("pageerror", error => console.log("[pageerror]", error.message));
+  const response = await page.goto("https://www.cutlistoptimizer.com/", {
+    waitUntil: "domcontentloaded",
+    timeout: 90000
+  });
+  await page.waitForTimeout(8000);
+
   const cookie = page.locator('[aria-label="dismiss cookie message"]');
   if (await cookie.count()) await cookie.first().click().catch(() => {});
-  await page.waitForTimeout(2500);
-  const snapshot = await page.evaluate(async () => {
-    const nodes = [...document.querySelectorAll("input,select,textarea,button,[role='button'],[role='menuitem']")];
-    const scripts = [...document.scripts].map(s => s.src).filter(Boolean);
-    const appElement = document.querySelector("[ng-app]") || document.body;
-    const moduleName = appElement.getAttribute("ng-app") || "";
-    let angularInfo = { moduleName, injectorFound:false, modules:[], scopes:[], services:{} };
-    try {
-      const injector = window.angular?.element(appElement).injector() || window.angular?.element(document.body).injector();
-      if (injector) {
-        angularInfo.injectorFound = true;
-        const moduleNames = [];
-        const pending = [moduleName];
-        while (pending.length) {
-          const name = pending.pop();
-          if (!name || moduleNames.includes(name)) continue;
-          moduleNames.push(name);
-          try { pending.push(...(window.angular.module(name).requires || [])); } catch {}
-        }
-        angularInfo.modules = moduleNames.map(name => {
-          try {
-            const mod = window.angular.module(name);
-            return {name,requires:mod.requires,registrations:(mod._invokeQueue || []).map(q => ({provider:q[0],method:q[1],name:q[2]?.[0]})).slice(0,250)};
-          } catch { return {name}; }
-        });
-        const root = injector.get("$rootScope");
-        const queue = [root];
-        const seen = new Set();
-        while (queue.length && angularInfo.scopes.length < 100) {
-          const scope = queue.shift();
-          if (!scope || seen.has(scope.$id)) continue;
-          seen.add(scope.$id);
-          const keys = Object.keys(scope).filter(k => !k.startsWith("$"));
-          const summary = {};
-          for (const key of keys) {
-            const value = scope[key];
-            const type = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
-            summary[key] = {type, length:Array.isArray(value)?value.length:undefined, keys:value && typeof value==="object"&&!Array.isArray(value)?Object.keys(value).slice(0,30):undefined, sample:Array.isArray(value)?value.slice(0,2):undefined};
-          }
-          angularInfo.scopes.push({id:scope.$id,keys:summary});
-          if (scope.$childHead) {
-            let child = scope.$childHead;
-            while (child) { queue.push(child); child = child.$nextSibling; }
-          }
-        }
-        for (const name of ["cutListService","panelListService","projectService","configurationService","appConfig","dimensionProcessor","diagramService"]) {
-          try {
-            const service = injector.get(name);
-            angularInfo.services[name] = {keys:Object.keys(service||{}),prototypeKeys:Object.getOwnPropertyNames(Object.getPrototypeOf(service||{})).slice(0,100),summary:Object.fromEntries(Object.entries(service||{}).filter(([k,v])=>!k.startsWith("$")&&(typeof v!=="function")).map(([k,v])=>[k,Array.isArray(v)?{type:"array",length:v.length,sample:v.slice(0,2)}:typeof v==="object"&&v?{type:"object",keys:Object.keys(v).slice(0,40)}:v]).slice(0,50))};
-          } catch {}
-        }
-      }
-    } catch (e) { angularInfo.error = String(e); }
-    const grids = [...document.querySelectorAll(".ui-grid")].map((grid,index)=> {
-      const scope = window.angular?.element(grid).scope();
-      const api = scope?.grid;
-      return {
-        index, id:grid.id, className:grid.className,
-        html:grid.querySelector(".ui-grid-canvas")?.innerHTML.slice(0,12000) || grid.innerHTML.slice(0,12000),
-        scopeId:scope?.$id,
-        scopeKeys:scope?Object.keys(scope).filter(k=>!k.startsWith("$")):[],
-        gridKeys:api?Object.keys(api):[],
-        dataLength:api?.options?.data?.length,
-        columnDefs:api?.options?.columnDefs?.map(c=>({name:c.name,field:c.field,displayName:c.displayName,enableCellEdit:c.enableCellEdit}))
-      };
-    });
+  await page.waitForTimeout(1000);
+
+  const snapshot = await page.evaluate(() => {
+    const visible = element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 &&
+        style.visibility !== "hidden" && style.display !== "none";
+    };
+    const controls = [...document.querySelectorAll(
+      "input,select,textarea,button,[role='button'],[role='checkbox'],[role='radio']"
+    )].filter(visible).map(element => ({
+      tag: element.tagName,
+      type: element.getAttribute("type") || "",
+      label: element.getAttribute("aria-label") ||
+        element.getAttribute("title") ||
+        element.labels?.[0]?.innerText?.trim() || "",
+      placeholder: element.getAttribute("placeholder") || "",
+      text: (element.innerText || element.textContent || "")
+        .trim().replace(/\\s+/g, " ").slice(0, 120)
+    }));
     return {
-      title:document.title,url:location.href,bodyText:(document.body?.innerText||"").slice(0,12000),
-      controls:nodes.slice(0,300).map((e,index)=>{const r=e.getBoundingClientRect();return {index,tag:e.tagName,type:e.getAttribute("type"),name:e.getAttribute("name"),id:e.id||"",placeholder:e.getAttribute("placeholder")||"",ariaLabel:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",role:e.getAttribute("role")||"",value:"value" in e?e.value:"",text:(e.innerText||e.textContent||"").trim().replace(/\\s+/g," ").slice(0,160),visible:r.width>0&&r.height>0,outerHTML:e.outerHTML.slice(0,500)}}),
-      fileInputs:nodes.filter(e=>e.tagName==="INPUT"&&e.getAttribute("type")==="file").length,
-      scripts,angular:typeof window.angular,angularInfo,grids
+      title: document.title,
+      url: location.href,
+      visibleText: (document.body?.innerText || "").slice(0, 10000),
+      visibleControls: controls
     };
   });
-  const sourceFiles = {};
-  for (const key of ["app-controller.min.js","panel-list-service.min.js","panel-list-controller.min.js","cut-list-service.min.js","app-config.min.js","dimension-processor.min.js","project-service.min.js"]) {
-    const url = snapshot.scripts.find(x => x.endsWith("/"+key));
-    if (url) {
-      const response = await page.request.get(url);
-      if (response.ok()) sourceFiles[key] = await response.text();
-    }
-  }
-  fs.writeFileSync(path.join(dir,"page-probe.json"),JSON.stringify({status:response?.status()??null,snapshot},null,2));
-  fs.writeFileSync(path.join(dir,"angular-source-files.json"),JSON.stringify(sourceFiles,null,2));
-  await page.screenshot({path:path.join(dir,"cutlistoptimizer-home.png"),fullPage:true});
-  console.log("CUTLISTOPTIMIZER_PROBE",JSON.stringify({status:response?.status()??null,title:snapshot.title,controls:snapshot.controls.length,fileInputs:snapshot.fileInputs,angularScopes:snapshot.angularInfo.scopes.length,serviceNames:Object.keys(snapshot.angularInfo.services),gridCount:snapshot.grids.length,gridDetails:snapshot.grids.map(g=>({id:g.id,scopeKeys:g.scopeKeys,dataLength:g.dataLength,columns:g.columnDefs?.map(c=>c.field)})),textHead:snapshot.bodyText.slice(0,1200)}));
-} finally { await browser.close(); }
+
+  fs.writeFileSync(
+    path.join(dir, "public-ui-snapshot.json"),
+    JSON.stringify({ status: response?.status() ?? null, snapshot }, null, 2)
+  );
+  await page.screenshot({
+    path: path.join(dir, "public-ui.png"),
+    fullPage: true
+  });
+  console.log("CUTLISTOPTIMIZER_PUBLIC_UI_PROBE", JSON.stringify({
+    status: response?.status() ?? null,
+    title: snapshot.title,
+    visibleControls: snapshot.visibleControls.length,
+    visibleTextHead: snapshot.visibleText.slice(0, 1000)
+  }));
+} finally {
+  await browser.close();
+}
