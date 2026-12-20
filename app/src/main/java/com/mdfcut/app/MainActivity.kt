@@ -197,6 +197,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
     var stockRows by remember { mutableStateOf(initialStockEntryRows()) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
+    var showDedicatedResultsPage by remember { mutableStateOf(false) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
     var overallStatsExpanded by remember { mutableStateOf(true) }
     var sheetStatsExpanded by remember { mutableStateOf(true) }
@@ -217,6 +218,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
 
     fun invalidateCuttingResult() {
         result = null
+        showDedicatedResultsPage = false
         offcutsSavedForResult = false
     }
 
@@ -556,7 +558,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         bandingDirection = p.bandingDirection
         considerGrainDirection = p.considerGrainDirection
         grainOrientation = p.grainOrientation
-        result = null; error = ""
+        result = null; showDedicatedResultsPage = false; error = ""
     }
 
     fun save(
@@ -629,6 +631,46 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     CompositionLocalProvider(LocalLayoutDirection provides if (isRightToLeftLanguage(languageCode)) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Scaffold(
             topBar = {
+                if (showDedicatedResultsPage && result != null) {
+                    val resultGroups = displaySheetGroups(result!!.sheets, stackEqualLayouts)
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { showDedicatedResultsPage = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت به ورود اطلاعات")
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = HeaderDark,
+                            titleContentColor = Color.White,
+                            actionIconContentColor = Color.White
+                        ),
+                        title = {
+                            Text(
+                                appText(languageCode, "نقشه برش · @@{active.name}", "Cut plan · @@{active.name}"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                maxLines = 1
+                            )
+                        },
+                        actions = {
+                            if (resultGroups.size > 1) {
+                                IconButton(
+                                    enabled = visibleSheetIndex < resultGroups.lastIndex,
+                                    onClick = { visibleSheetIndex = (visibleSheetIndex + 1).coerceAtMost(resultGroups.lastIndex) }
+                                ) { Icon(Icons.Default.ChevronLeft, contentDescription = "ورق بعدی") }
+                                Text(
+                                    "@@{visibleSheetIndex.coerceIn(0, resultGroups.lastIndex) + 1} / @@{resultGroups.size}",
+                                    fontSize = 12.sp,
+                                    color = Color.White
+                                )
+                                IconButton(
+                                    enabled = visibleSheetIndex > 0,
+                                    onClick = { visibleSheetIndex = (visibleSheetIndex - 1).coerceAtLeast(0) }
+                                ) { Icon(Icons.Default.ChevronRight, contentDescription = "ورق قبلی") }
+                            }
+                        }
+                    )
+                } else {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = HeaderDark, titleContentColor = Color.White, actionIconContentColor = Color.White),
                     title = { Text("MDFCut", fontWeight = FontWeight.Bold, fontSize = 21.sp) },
@@ -704,11 +746,18 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 )
                             }
                         }
+                        if (result != null) {
+                            IconButton(onClick = { showDedicatedResultsPage = true }) {
+                                Icon(Icons.Default.Assessment, contentDescription = "نمایش نتایج برش")
+                            }
+                        }
                         IconButton(onClick = { showSettingsDialog = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
                     }
                 )
+                }
             },
             floatingActionButton = {
+                if (!showDedicatedResultsPage) {
                 FloatingActionButton(
                     onClick = {
                         if (isCalculating) return@FloatingActionButton
@@ -877,6 +926,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             onSuccess = { output ->
                                                 result = output
                                                 visibleSheetIndex = 0
+                                                showDedicatedResultsPage = true
                                                 error = ""
                                             },
                                             onFailure = { failure ->
@@ -904,8 +954,79 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         Icon(Icons.Default.PlayArrow, "محاسبه", modifier = Modifier.size(38.dp))
                     }
                 }
+                }
             }
         ) { padding ->
+            if (showDedicatedResultsPage && result != null) {
+                FullScreenCuttingResultsPage(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    output = result!!,
+                    projectName = active.name,
+                    selectedSheetIndex = visibleSheetIndex,
+                    stackEqualLayouts = stackEqualLayouts,
+                    showLabels = showPanelLabels,
+                    unitSystem = unitSystem,
+                    decimalPlaces = decimalPlaces,
+                    fractionDenominator = fractionDenominator,
+                    showDimensions = showPanelDimensions,
+                    filledPanels = colorFilledPanels,
+                    showCutOrder = showCutOrder,
+                    showBandingMarkers = showBandingMarkers,
+                    bandingEnabled = bandingEnabled,
+                    bandingDirection = bandingDirection,
+                    offcutsSaved = offcutsSavedForResult,
+                    onSheetIndexChange = { visibleSheetIndex = it },
+                    onExportImage = { sheet ->
+                        runCatching {
+                            MdfCutPdfExporter.shareSheetImage(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
+                    },
+                    onPrint = { sheet ->
+                        runCatching {
+                            MdfCutPdfExporter.printSheet(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در ارسال نقشه به چاپگر" }
+                    },
+                    onExportSvg = { sheet ->
+                        runCatching {
+                            VectorCutExporter.shareSvg(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در خروجی SVG" }
+                    },
+                    onExportDxf = { sheet ->
+                        runCatching {
+                            VectorCutExporter.shareDxf(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در خروجی DXF" }
+                    },
+                    onSaveOffcuts = {
+                        val output = result!!
+                        val newOffcuts = output.sheets.flatMap { sourceSheet ->
+                            sourceSheet.offcuts.map { offcut ->
+                                offcut.toStoredOffcut(
+                                    material = sourceSheet.material,
+                                    thicknessMm = sourceSheet.thicknessMm,
+                                    grainDirection = sourceSheet.grainDirection,
+                                    sourceProjectId = activeId,
+                                    label = appText(languageCode, "پرت ورق @@{sourceSheet.index}", "Offcut sheet @@{sourceSheet.index}")
+                                )
+                            }
+                        }
+                        store.replaceConsumedOffcuts(output.sheets.mapNotNull { it.sourceStockId }.toSet(), newOffcuts)
+                        offcuts = store.loadOffcuts()
+                        offcutsSavedForResult = true
+                    },
+                    onExportExcel = {
+                        runCatching {
+                            excelWorkbookToExport = MdfCutExcelExporter.createWorkbook(
+                                active.name,
+                                result!!,
+                                parts,
+                                bandingLengthsByType(parts, bandingDirection)
+                            )
+                            excelExportLauncher.launch("MDFCut-report.xlsx")
+                        }.onFailure { error = it.message ?: "خطا در ساخت گزارش Excel" }
+                    },
+                    onShowError = { message -> error = message }
+                )
+            } else {
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).background(Color(0xFFF2F2F2)),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -2161,6 +2282,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     Text("این نقشه قبل از برش واقعی باید با شرایط دستگاه و اپراتور بررسی شود.", color = Color(0xFF8A5A16), fontSize = 11.sp, modifier = Modifier.padding(12.dp))
                 }
                 Spacer(Modifier.height(85.dp))
+            }
             }
         }
     }
