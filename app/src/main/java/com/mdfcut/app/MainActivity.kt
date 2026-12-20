@@ -975,7 +975,6 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     bandingEnabled = bandingEnabled,
                     bandingDirection = bandingDirection,
                     offcutsSaved = offcutsSavedForResult,
-                    onSheetIndexChange = { visibleSheetIndex = it },
                     onExportImage = { sheet ->
                         runCatching {
                             MdfCutPdfExporter.shareSheetImage(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
@@ -1024,7 +1023,19 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             excelExportLauncher.launch("MDFCut-report.xlsx")
                         }.onFailure { error = it.message ?: "خطا در ساخت گزارش Excel" }
                     },
-                    onShowError = { message -> error = message }
+                    errorText = error,
+                    onStartWorkshop = { selectedSheet ->
+                        val physicalCutSheets = displaySheetGroups(result!!.sheets, 2)
+                            .filter { it.sheet.cutSteps.isNotEmpty() }
+                        workshopSheetPosition = physicalCutSheets.indexOfFirst {
+                            it.sheet.index == selectedSheet.index
+                        }.coerceAtLeast(0)
+                        workshopCutIndex = selectedSheet.cutSteps.indexOfFirst { cut ->
+                            "${selectedSheet.index}:${cut.number}" !in completedWorkshopCuts
+                        }.coerceAtLeast(0)
+                        showDedicatedResultsPage = false
+                        showWorkshopMode = true
+                    }
                 )
             } else {
             Column(
@@ -2738,7 +2749,6 @@ private fun FullScreenCuttingResultsPage(
     offcutsSaved: Boolean,
     errorText: String,
     modifier: Modifier = Modifier,
-    onSheetIndexChange: (Int) -> Unit,
     onExportImage: (SheetResult) -> Unit,
     onPrint: (SheetResult) -> Unit,
     onExportSvg: (SheetResult) -> Unit,
