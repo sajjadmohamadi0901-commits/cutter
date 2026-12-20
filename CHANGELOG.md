@@ -1,4 +1,12 @@
 # Changelog
+## 0.15.0 — One hundred packing strategies and reusable offcut priority
+- Replace the seven-mode search with 100 distinct placement score combinations (10 primary fit objectives × 10 secondary tie-breakers).
+- Run exactly 100 candidate layouts per optimization, rotating through the available part orderings and guillotine split directions to keep the workload bounded.
+- Enforce the ranking order: place every feasible panel first, then minimize consumed sheet count, then prefer the largest and most reusable offcut (area and short-side quality), followed by lower scrap and fewer cuts.
+- Keep kerf, edge trim, minimum-trim, rotation eligibility and geometry validation constraints active in every candidate.
+- Add tests confirming 100 distinct strategies at all workload sizes and that an incomplete layout never beats a complete layout for offcut quality.
+- Increase Android versionCode to 45 and versionName to 0.15.0.
+
 ## 0.14.9 — Largest-free-space-first packing
 - Add a seventh placement scoring strategy that prioritizes the largest currently available free rectangle, then prefers tighter fit within that space.
 - Run the new strategy for small, medium and large part sets while retaining the existing multi-order, split-direction and comparator search.
