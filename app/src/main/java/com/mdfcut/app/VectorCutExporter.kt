@@ -48,6 +48,18 @@ internal object VectorCutExporter {
         }
         appendLine("</g>")
 
+        appendLine("""<g id="offcut-labels" fill="#949da2" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">""")
+        sheet.offcuts.forEach { offcut ->
+            if (minOf(offcut.width, offcut.height) >= 100) {
+                val fontSize = (minOf(offcut.width, offcut.height) / 10.0).coerceIn(12.0, 48.0)
+                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height)
+                appendLine(
+                    """<text x="${offcut.x + offcut.width / 2}" y="${offcut.y + offcut.height / 2}" font-size="${fmt(fontSize)}">${xmlEscape(label)}</text>"""
+                )
+            }
+        }
+        appendLine("</g>")
+
         appendLine("""<g id="panels" stroke="#455a64" stroke-width="1.5">""")
         sheet.placements.forEachIndexed { index, placement ->
             val fill = palette[index % palette.size]
@@ -128,13 +140,13 @@ internal object VectorCutExporter {
         group(2, "TABLES")
         group(0, "TABLE")
         group(2, "LAYER")
-        group(70, "5")
+        group(70, "6")
         listOf(
             "SHEET" to "7",
             "PANELS" to "3",
             "OFFCUTS" to "8",
             "CUTS" to "1",
-            "LABELS" to "7"
+            "LABELS" to "7",\n            "OFFCUT_LABELS" to "8"
         ).forEach { (name, color) ->
             group(0, "LAYER")
             group(2, name)
@@ -148,7 +160,21 @@ internal object VectorCutExporter {
         group(0, "SECTION")
         group(2, "ENTITIES")
         rectangle("SHEET", 0, 0, sheet.sheetWidth, sheet.sheetHeight)
-        sheet.offcuts.forEach { rectangle("OFFCUTS", it.x, it.y, it.width, it.height) }
+        sheet.offcuts.forEach { offcut ->
+            rectangle("OFFCUTS", offcut.x, offcut.y, offcut.width, offcut.height)
+            if (minOf(offcut.width, offcut.height) >= 100) {
+                val bottom = sheet.sheetHeight - offcut.y - offcut.height
+                val label = MeasurementUnits.panelDimensionsLabel(offcut.width, offcut.height)
+                    .replace("×", " x ") + " cm"
+                addText(
+                    "OFFCUT_LABELS",
+                    offcut.x + offcut.width / 2.0,
+                    bottom + offcut.height / 2.0,
+                    (minOf(offcut.width, offcut.height) / 10.0).coerceIn(12.0, 48.0),
+                    label
+                )
+            }
+        }
         sheet.placements.forEach { placement ->
             rectangle("PANELS", placement.x, placement.y, placement.width, placement.height)
             val label = panelLabelForOutput(placement.part.label)
