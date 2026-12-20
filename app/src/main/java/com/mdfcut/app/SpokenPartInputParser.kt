@@ -78,18 +78,21 @@ internal object SpokenPartInputParser {
         var total = 0L
         var current = 0L
         var consumed = false
+        var joinedByAnd = false
         while (index < end) {
             val token = tokens[index]
             if (token == "و") {
                 if (index + 1 < end && isNumberToken(tokens[index + 1])) {
                     index++
+                    joinedByAnd = true
                     continue
                 }
                 break
             }
             val value = numberWords[token] ?: break
-            if (consumed && value !in setOf(100, 1000)) break
+            if (consumed && !joinedByAnd && value !in setOf(100, 1000)) break
             consumed = true
+            joinedByAnd = false
             when (value) {
                 100 -> current = (if (current == 0L) 1L else current) * 100L
                 1000 -> {
