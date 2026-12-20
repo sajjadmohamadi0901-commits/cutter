@@ -52,7 +52,7 @@ fun MdfSettingsDialog(
                 HorizontalDivider()
                 Text(appText(language, "بهینه‌سازی", "Optimization"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    appText(language, "در حالت «جا دادن همه قطعات»، اولویت با بیشترین تعداد قطعه، تنوع ردیف‌ها و سپس سطح قطعات جاگرفته است.", "Fit all parts mode prioritizes placed-panel count, distinct part rows, then placed panel area."),
+                    appText(language, "موتور چندین ترتیب قطعه، جهت برش و روش چیدمان را مقایسه می‌کند؛ کمترین پرت، کمترین برش، ورق کوچک‌تر یا جا دادن همه قطعات را انتخاب کنید.", "The engine compares multiple part orders, cut directions and placement heuristics. Choose least waste, fewer cuts, smaller stock first, or fit all parts."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -60,9 +60,9 @@ fun MdfSettingsDialog(
                     appText(language, "اولویت بهینه‌سازی", "Optimization priority"),
                     optimizationPriority.toString(),
                     listOf(
-                        "0" to appText(language, "تعادل و کاهش پرت", "Balanced / less waste"),
+                        "0" to appText(language, "کمترین پرت ورق (مانند CutList)", "Least wasted area (CutList)"),
                         "1" to appText(language, "کاهش تعداد برش‌ها", "Fewer cuts"),
-                        "2" to appText(language, "کاهش سطح ورق مصرفی", "Less sheet area"),
+                        "2" to appText(language, "استفاده از ورق کوچک‌تر اول", "Smaller stock sheets first"),
                         "3" to appText(language, "جا دادن همه قطعات", "Fit all parts")
                     )
                 ) { optimizationPriority = it.toIntOrNull()?.coerceIn(0, 3) ?: 0 }
