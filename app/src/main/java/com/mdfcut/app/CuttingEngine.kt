@@ -290,8 +290,8 @@ object CuttingEngine {
      val w = if (rot) part.height else part.width
      val h = if (rot) part.width else part.height
      val gw = r.w - w; val gh = r.h - h
-     val validW = gw == 0 || gw >= kerf
-     val validH = gh == 0 || gh >= kerf
+     val validW = gw == 0 || (gw >= kerf && gw - kerf >= options.minimumTrimDimensionMm)
+     val validH = gh == 0 || (gh >= kerf && gh - kerf >= options.minimumTrimDimensionMm)
      if (w <= r.w && h <= r.h && validW && validH) {
       val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
       val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
@@ -304,13 +304,13 @@ object CuttingEngine {
     val normalGw = usableW - part.width
     val normalGh = usableH - part.height
     val normal = part.width <= usableW && part.height <= usableH &&
-        (normalGw == 0 || normalGw >= kerf) &&
-        (normalGh == 0 || normalGh >= kerf)
+        (normalGw == 0 || (normalGw >= kerf && normalGw - kerf >= options.minimumTrimDimensionMm)) &&
+        (normalGh == 0 || (normalGh >= kerf && normalGh - kerf >= options.minimumTrimDimensionMm))
     val rotatedGw = usableW - part.height
     val rotatedGh = usableH - part.width
     val rotated = part.canRotate && part.height <= usableW && part.width <= usableH &&
-        (rotatedGw == 0 || rotatedGw >= kerf) &&
-        (rotatedGh == 0 || rotatedGh >= kerf)
+        (rotatedGw == 0 || (rotatedGw >= kerf && rotatedGw - kerf >= options.minimumTrimDimensionMm)) &&
+        (rotatedGh == 0 || (rotatedGh >= kerf && rotatedGh - kerf >= options.minimumTrimDimensionMm))
     if (!normal && !rotated) { unplaced += part; continue }
     // Inventory selection only needs a candidate's first sheet. Once that sheet
     // exists, panels that do not fit its remaining free rectangles stay unplaced
