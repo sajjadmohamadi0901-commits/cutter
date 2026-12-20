@@ -103,7 +103,20 @@ try {
       title:document.title,url:location.href,angularVersion:window.angular?.version?.full || null,bodyText:(document.body?.innerText||"").slice(0,12000),
       controls:nodes.slice(0,300).map((e,index)=>{const r=e.getBoundingClientRect();return {index,tag:e.tagName,type:e.getAttribute("type"),name:e.getAttribute("name"),id:e.id||"",placeholder:e.getAttribute("placeholder")||"",ariaLabel:e.getAttribute("aria-label")||"",title:e.getAttribute("title")||"",role:e.getAttribute("role")||"",value:"value" in e?e.value:"",text:(e.innerText||e.textContent||"").trim().replace(/\\s+/g," ").slice(0,160),visible:r.width>0&&r.height>0,outerHTML:e.outerHTML.slice(0,500)}}),
       fileInputs:nodes.filter(e=>e.tagName==="INPUT"&&e.getAttribute("type")==="file").length,
-      scripts,angular:typeof window.angular,angularInfo,grids
+      scripts,angular:typeof window.angular,angularInfo,grids,
+      materialIconControls:[...document.querySelectorAll(".material-icons")].map(icon=>({
+        text:(icon.textContent||"").trim(),
+        parent:icon.parentElement?.outerHTML?.slice(0,1400),
+        grandparent:icon.parentElement?.parentElement?.outerHTML?.slice(0,2200)
+      })).filter(item=>["menu","more_vert","add","add_circle","playlist_add"].includes(item.text)).slice(0,100),
+      menuLikeElements:[...document.querySelectorAll('[aria-label],[title],[data-tip],button,a')].filter(el=>{
+        const text=((el.innerText||el.textContent||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.getAttribute("title")||"")+" "+(el.getAttribute("data-tip")||"")).toLowerCase();
+        return /menu|add|import|stock|sheet|row/.test(text);
+      }).slice(0,150).map(el=>({
+        tag:el.tagName,text:(el.innerText||el.textContent||"").trim().replace(/\\s+/g," ").slice(0,150),
+        aria:el.getAttribute("aria-label"),title:el.getAttribute("title"),dataTip:el.getAttribute("data-tip"),
+        classes:el.className,html:el.outerHTML.slice(0,1000)
+      }))
     };
   });
   const sourceFiles = {};
