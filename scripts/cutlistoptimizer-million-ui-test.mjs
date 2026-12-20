@@ -29,7 +29,7 @@ try {
     timeout: 90000
   });
   await page.waitForTimeout(10000);
-  const cookie = page.locator('[aria-label="dismiss cookie message"]');
+  const cookie = page.getByRole("button", { name: /Got it!/i });
   if (await cookie.count()) await cookie.first().click().catch(() => {});
 
   async function setGridValue(gridSelector, column, field, value) {
@@ -43,8 +43,20 @@ try {
     }
     const cell = cells.nth(cellIndex);
     await cell.dblclick();
-    const editor = grid.locator("input:visible").last();
-    await editor.waitFor({ state: "visible", timeout: 5000 });
+    await page.waitForTimeout(350);
+    let editor = page.locator(".ui-grid input:visible").last();
+    if (await page.locator(".ui-grid input:visible").count() === 0) {
+      await cell.click();
+      await page.keyboard.press("Enter").catch(() => {});
+      await page.waitForTimeout(350);
+      editor = page.locator(".ui-grid input:visible").last();
+    }
+    if (await page.locator(".ui-grid input:visible").count() === 0) {
+      const diagnostics = await page.locator("input:visible").evaluateAll(inputs => inputs.map(input => ({
+        value: input.value, type: input.type, name: input.name, outerHTML: input.outerHTML.slice(0, 220)
+      })));
+      throw new Error("No editable input for " + field + " in " + gridSelector + "; visible inputs: " + JSON.stringify(diagnostics));
+    }
     await editor.fill(String(value));
     await editor.press("Enter");
     await page.waitForTimeout(250);
