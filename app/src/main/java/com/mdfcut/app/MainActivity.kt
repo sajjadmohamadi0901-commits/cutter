@@ -1457,11 +1457,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 })
                                 DropdownMenuItem(text = { Text(appText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
                                     val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "enabled")
-                                    val data = offcuts.map { item ->
+                                    val data = offcutGroups.map { batch ->
+                                        val item = batch.representative
                                         listOf(
                                             MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator),
                                             MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator),
-                                            "1", item.label, item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
+                                            batch.quantity.toString(), item.label, item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
                                         )
                                     }
                                     csvContentToExport = CsvExchange.encode(listOf(header) + data)
@@ -1558,6 +1559,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             Modifier
                                                 .weight(.45f)
                                                 .padding(horizontal = 2.dp)
+                                                .testTag("stock-batch-quantity-${item.id}")
                                                 .clickable {
                                                     editingOffcutBatch = batch.items
                                                     offcutBatchQuantityDraft = batch.quantity.toString()
