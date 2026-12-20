@@ -131,14 +131,14 @@ class CutListSettingsBehaviorTest {
         assertEquals(39400L, result.sheets.single().trimmedAreaMm2)
     }
 
-    @Test fun minimumTrimOnlyFiltersSmallReusableOffcuts() {
+    @Test fun minimumTrimPreventsCutsThatWouldLeaveNarrowStrips() {
         val result = CuttingEngine.optimize(
             1000, 500, 3,
-            listOf(Part(1, "Fits", 800, 400, 1, false)),
+            listOf(Part(1, "Leaves narrow strips", 800, 400, 1, false)),
             CuttingOptions(minimumTrimDimensionMm = 250)
         )
-        assertEquals(1, result.sheets.single().placements.size)
-        assertTrue(result.sheets.single().offcuts.isEmpty())
+        assertTrue(result.sheets.isEmpty())
+        assertEquals(1, result.unplaced.sumOf { it.quantity })
     }
 
     @Test fun bandingIsCalculatedForEachSelectedEdgeAndType() {
