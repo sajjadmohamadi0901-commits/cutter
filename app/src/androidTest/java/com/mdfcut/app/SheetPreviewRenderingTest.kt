@@ -1,24 +1,38 @@
 package com.mdfcut.app
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class SheetPreviewRenderingTest {
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createComposeRule()
 
     @Test
     fun sheetPreviewShowsSummaryAndToolbarActionsWork() {
@@ -64,18 +78,46 @@ class SheetPreviewRenderingTest {
 
         composeRule.setContent {
             MaterialTheme {
-                SheetPreview(
-                    sheet = sheet,
-                    modifier = Modifier.fillMaxWidth().height(320.dp),
-                    showLabels = true,
-                    unitSystem = MeasurementUnits.CM
-                )
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "پیش‌نمایش نقشه برش",
+                        color = Color(0xFF263238),
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    SheetPreview(
+                        sheet = sheet,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        showLabels = true,
+                        unitSystem = MeasurementUnits.CM
+                    )
+                }
             }
         }
 
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("ورق 1").assertIsDisplayed()
         composeRule.onNodeWithText("3 قطعه").assertIsDisplayed()
         composeRule.onNodeWithText("1 پرت").assertIsDisplayed()
+
+        // Save the real Compose rendering from the emulator so the preview can be reviewed.
+        val screenshot = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val screenshotFile = File(
+            requireNotNull(context.getExternalFilesDir(null)),
+            "mdfcut-sheet-preview.png"
+        )
+        FileOutputStream(screenshotFile).use { output ->
+            check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "Could not encode sheet preview screenshot"
+            }
+        }
 
         composeRule.onNodeWithContentDescription("بزرگ‌نمایی").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("کوچک‌نمایی").performClick()
