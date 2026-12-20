@@ -71,6 +71,35 @@ class PartTableBehaviorTest {
     }
 
     @Test
+    fun bandingEdgesFollowPartRotationInTheSheetDiagram() {
+        val part = Part(
+            30, "Door", 600, 400, 1,
+            edgeTop = "TOP",
+            edgeLeft = "LEFT",
+            edgeBottom = "BOTTOM",
+            edgeRight = "RIGHT"
+        )
+
+        val oneTurn = rotateEdgeBandingForSheetDisplay(part, 1)
+        assertEquals("RIGHT", oneTurn.top)
+        assertEquals("TOP", oneTurn.left)
+        assertEquals("LEFT", oneTurn.bottom)
+        assertEquals("BOTTOM", oneTurn.right)
+
+        val twoTurns = rotateEdgeBandingForSheetDisplay(part, 2)
+        assertEquals("BOTTOM", twoTurns.top)
+        assertEquals("RIGHT", twoTurns.left)
+        assertEquals("TOP", twoTurns.bottom)
+        assertEquals("LEFT", twoTurns.right)
+
+        val fourTurns = rotateEdgeBandingForSheetDisplay(part, 4)
+        assertEquals(part.edgeTop, fourTurns.top)
+        assertEquals(part.edgeLeft, fourTurns.left)
+        assertEquals(part.edgeBottom, fourTurns.bottom)
+        assertEquals(part.edgeRight, fourTurns.right)
+    }
+
+    @Test
     fun inlineBandingChoiceAppliesToAllFourEdges() {
         val original = Part(3, "Shelf", 500, 300, 2)
         val changed = applyUniformEdgeBanding(original, "ABS 2 mm")
