@@ -59,6 +59,8 @@ jobs:
           script: |
             gradle connectedDebugAndroidTest
             mkdir -p app/build/outputs
+            adb start-server
+            adb -s emulator-5554 wait-for-device
             adb -s emulator-5554 shell pm path com.mdfcut.app
             adb -s emulator-5554 shell run-as com.mdfcut.app ls -l files/mdfcut-sheet-preview.png
             adb -s emulator-5554 exec-out run-as com.mdfcut.app cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png

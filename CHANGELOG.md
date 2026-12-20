@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1 — Cut List Optimizer-style diagram details
+- Display panel and offcut dimensions in the project's selected unit across the on-screen preview, PDF, SVG and DXF; fix centimetre labels being scaled down (for example, 100 showing as 10).
+- Draw selected edge-banding sides directly on panels with orientation-aware orange markers in the preview and exported diagrams.
+- Add saved diagram options for panel dimensions, colour fills, labels, cut order and banding marks.
+- Align the sheet toolbar with the reference order, use muted colour-filled panels and hatched offcuts, and place total sheet dimensions outside the board in screen and PDF output.
+- Add regression tests for unit conversions, rotated banding, vector exports and the rendered Compose preview.
+- Increase Android versionCode to 36 and versionName to 0.14.1.
+
 ## 0.14.0 — Optimizer-style cutting sheet preview
 - Redesign the cutting-sheet view with a dedicated sheet header, a larger clipped drawing area and a fixed bottom toolbar separated from the diagram.
 - Move the sheet's length/width dimension lines outside the board, add clearer part labels and measurements, and keep reusable offcut dimensions subtle inside the remnant areas.
