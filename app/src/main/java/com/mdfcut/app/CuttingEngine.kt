@@ -293,6 +293,39 @@ object CuttingEngine {
   stockW: Int, stockH: Int, kerf: Int, input: List<Part>, options: CuttingOptions,
   maxSheets: Int?, onProgress: ((Int) -> Unit)?
  ): CuttingResult {
+  val active = input.filter { it.enabled && it.quantity > 0 }
+  val area = compareByDescending<Part> { it.width.toLong() * it.height }
+   .thenByDescending { maxOf(it.width, it.height) }
+   .thenByDescending { minOf(it.width, it.height) }
+   .thenBy { it.id }
+  val orderings = listOf(
+   active.sortedWith(area),
+   active.sortedWith(compareByDescending<Part> { maxOf(it.width, it.height) }
+    .thenByDescending { it.width.toLong() * it.height }.thenBy { it.id }),
+   active.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
+   active.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id })
+  ).distinctBy { order -> order.joinToString("|") { it.id.toString() } }
+  val comparator = cuttingResultComparator(options.optimizationPriority)
+  var best: CuttingResult? = null
+  orderings.forEachIndexed { index, ordering ->
+   val candidate = optimizeHighVolumeOrder(
+    stockW, stockH, kerf, ordering, options, maxSheets
+   ) { progress ->
+    val scaled = ((index * 100L + progress.coerceIn(0, 100)) / orderings.size.coerceAtLeast(1))
+     .toInt().coerceIn(0, 99)
+    onProgress?.invoke(scaled)
+   }
+   val current = best
+   if (current == null || comparator.compare(candidate, current) < 0) best = candidate
+  }
+  onProgress?.invoke(100)
+  return checkNotNull(best)
+ }
+
+ private fun optimizeHighVolumeOrder(
+  stockW: Int, stockH: Int, kerf: Int, ordered: List<Part>, options: CuttingOptions,
+  maxSheets: Int?, onProgress: ((Int) -> Unit)?
+ ): CuttingResult {
   val trim = options.edgeTrim
   val transpose = options.cutOrientationPreference == 2
   val layoutW = if (transpose) stockH - trim.top - trim.bottom else stockW - trim.left - trim.right
@@ -314,7 +347,7 @@ object CuttingEngine {
    for ((w, h, rotated) in orientations(part)) {
     if (w > layoutW - row.cursorX || h > row.height) continue
     val gap = layoutW - row.cursorX - w
-    if (!validRemainder(gap)) continue
+    if (!validRemainder(gap) || !validRemainder(row.height - h)) continue
     val base = gap.toLong() * row.height + (row.height - h).toLong() * w
     val score = base + if (options.minimizeRotations && rotated) 1_000_000_000_000L else 0L
     if (best == null || score < best.score) best = Orientation(w, h, rotated, score)
@@ -334,11 +367,6 @@ object CuttingEngine {
    return best
   }
 
-  val ordered = input.filter { it.enabled && it.quantity > 0 }
-   .sortedWith(compareByDescending<Part> { it.width.toLong() * it.height }
-    .thenByDescending { maxOf(it.width, it.height) }
-    .thenByDescending { minOf(it.width, it.height) }
-    .thenBy { it.id })
   val builtSheets = mutableListOf<ShelfSheet>()
   var currentSheet: ShelfSheet? = null
   var currentRow: ShelfRow? = null
@@ -466,15 +494,15 @@ object CuttingEngine {
      }
 
      val topGap = shelf.height - item.height
-     if (topGap > kerf && validRemainder(topGap)) {
+     if (topGap > 0 && validRemainder(topGap)) {
       val remHeight = topGap - kerf
       if (!transpose) {
-       finalOffcuts += Offcut(item.x + trim.left, item.y + item.height + kerf + trim.top, item.width, remHeight)
+       if (remHeight > 0) finalOffcuts += Offcut(item.x + trim.left, item.y + item.height + kerf + trim.top, item.width, remHeight)
        val cutY = item.y + item.height + kerf / 2.0 + trim.top
        addCut(CutAxis.HORIZONTAL, item.x + trim.left.toDouble(), cutY,
         item.x + item.width + trim.left.toDouble(), cutY, item.part.name)
       } else {
-       finalOffcuts += Offcut(item.y + item.height + kerf + trim.left, item.x + trim.top, remHeight, item.width)
+       if (remHeight > 0) finalOffcuts += Offcut(item.y + item.height + kerf + trim.left, item.x + trim.top, remHeight, item.width)
        val cutX = item.y + item.height + kerf / 2.0 + trim.left
        addCut(CutAxis.VERTICAL, cutX, item.x + trim.top.toDouble(),
         cutX, item.x + item.width + trim.top.toDouble(), item.part.name)
