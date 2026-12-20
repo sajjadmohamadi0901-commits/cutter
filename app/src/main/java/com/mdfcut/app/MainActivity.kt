@@ -2728,7 +2728,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             ),
             languageCode = languageCode,
             showDimensions = true,
-            onDismiss = { editingOffcutId = null },
+            onDismiss = { editingOffcutId = null; editingOffcutBatch = null },
             onSave = { updated ->
                 val batchItems = editingOffcutBatch ?: listOf(editingOffcut)
                 val updatedBatch = batchItems.map { stock ->
