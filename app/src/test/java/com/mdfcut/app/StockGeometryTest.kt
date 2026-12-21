@@ -18,6 +18,11 @@ class StockGeometryTest {
         assertEquals(18, stored.thicknessMm)
     }
 
+    @Test fun inventoryWidthLengthConvertToCuttingLengthWidthAxes() {
+        val stock = StoredOffcut(widthMm = 2070, heightMm = 2800)
+        assertEquals(CuttingSheetDimensions(widthMm = 2800, heightMm = 2070), stock.toCuttingSheetDimensions())
+    }
+
     @Test fun storedOffcutDimensionsRoundTripToTheSameCuttingAxes() {
         val offcut = Offcut(x = 100, y = 200, width = 1234, height = 567)
         val stock = offcut.toStoredOffcut()
