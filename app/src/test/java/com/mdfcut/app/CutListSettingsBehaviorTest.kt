@@ -26,10 +26,10 @@ class CutListSettingsBehaviorTest {
     }
 
     @Test fun inventoryOptimizerUsesOneSheetPerCandidateAndContinuesAcrossSheets() {
-        // Inventory dimensions map directly to the cutting engine's sheet axes.
+        // Inventory stores displayed Width × Length; the adapter converts to cutting Length × Width axes.
         val inventory = listOf(
-            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF"),
-            StoredOffcut(widthMm = 1000, heightMm = 500, material = "MDF")
+            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF"),
+            StoredOffcut(widthMm = 500, heightMm = 1000, material = "MDF")
         )
         val result = optimizeFromInventory(
             inventory,
@@ -42,6 +42,25 @@ class CutListSettingsBehaviorTest {
         assertTrue(result.unplaced.isEmpty())
     }
 
+
+    @Test fun 279By8CentimetrePanelFitsA280By207CentimetreSheetWithoutRotation() {
+        val panelLengthMm = requireNotNull(MeasurementUnits.toMillimetres("279", MeasurementUnits.CM))
+        val panelWidthMm = requireNotNull(MeasurementUnits.toMillimetres("8", MeasurementUnits.CM))
+        val stockWidthMm = requireNotNull(MeasurementUnits.toMillimetres("207", MeasurementUnits.CM))
+        val stockLengthMm = requireNotNull(MeasurementUnits.toMillimetres("280", MeasurementUnits.CM))
+        val result = optimizeFromInventory(
+            inventory = listOf(StoredOffcut(widthMm = stockWidthMm, heightMm = stockLengthMm)),
+            parts = listOf(Part(27908, "279x8 panel", panelLengthMm, panelWidthMm, 1, canRotate = false)),
+            kerfMm = 3,
+            onlyOneSheet = true
+        )
+
+        assertEquals(1, result.sheets.size)
+        assertEquals(1, result.sheets.single().placements.size)
+        assertEquals(panelLengthMm, result.sheets.single().placements.single().width)
+        assertEquals(panelWidthMm, result.sheets.single().placements.single().height)
+        assertTrue(result.unplaced.isEmpty())
+    }
 
     @Test fun minimizeRotationsOnlyUsesRotationWhenItImprovesFitEnough() {
         val part = listOf(Part(1, "Panel", 700, 400, 1, true))
@@ -62,7 +81,7 @@ class CutListSettingsBehaviorTest {
         // A 700 × 1000 stock sheet only fits this 1000 × 500 panel after rotation.
         // Grain-aware optimization must preserve the panel orientation and leave it unplaced.
         val inventory = listOf(
-            StoredOffcut(widthMm = 700, heightMm = 1000, grainDirection = "HORIZONTAL")
+            StoredOffcut(widthMm = 1000, heightMm = 700, grainDirection = "HORIZONTAL")
         )
         val grainPart = listOf(
             Part(99, "Long grain panel", 1000, 500, 1, true, grainDirection = "HORIZONTAL")
@@ -169,7 +188,7 @@ class CutListSettingsBehaviorTest {
     @Test fun fitAllPartsPriorityPrefersMoreDistinctPanelRowsWhenPlacedCountsTie() {
         val inventory = listOf(
             StoredOffcut(widthMm = 100, heightMm = 100, material = "MDF"),
-            StoredOffcut(widthMm = 150, heightMm = 100, material = "MDF")
+            StoredOffcut(widthMm = 100, heightMm = 150, material = "MDF")
         )
         val parts = listOf(
             Part(101, "Repeated", 50, 100, 2, false),
