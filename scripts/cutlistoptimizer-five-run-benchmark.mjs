@@ -41,13 +41,15 @@ for (const variant of variants) {
 }
 
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+// Reuse one browser context so static assets and consent state are cached between runs.
+const context = await browser.newContext({
+  viewport: { width: 1600, height: 1400 },
+  acceptDownloads: true
+});
 const results = [];
 try {
   for (const [runIndex, variant] of variants.entries()) {
-    const page = await browser.newPage({
-      viewport: { width: 1440, height: 1000 },
-      acceptDownloads: true
-    });
+    const page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on("console", message => {
       if (message.type() === "error") console.log("[console]", variant.name, message.text());
@@ -84,7 +86,9 @@ try {
           hasText: "Import from CSV or Excel"
         }).first();
         await importButton.waitFor({ state: "visible", timeout: 10000 });
-        await importButton.click({ force: true });
+        // The public app positions the grid menu beyond the viewport on some reloads.
+    // Dispatching the normal DOM click on this visible menu item avoids flaky pointer targeting.
+    await importButton.evaluate(element => element.click());
         await page.waitForTimeout(350);
         const fileInputs = page.locator('input[type="file"]');
         if (await fileInputs.count() === 0) throw new Error("CSV import file input was not shown.");
@@ -173,6 +177,7 @@ try {
       }).catch(() => {});
     } finally {
       await page.close().catch(() => {});
+      await new Promise(resolve => setTimeout(resolve, 2500));
     }
 
     results.push(result);
@@ -192,6 +197,7 @@ try {
     }));
   }
 } finally {
+  await context.close().catch(() => {});
   await browser.close();
 }
 
