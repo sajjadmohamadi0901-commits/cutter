@@ -1113,5 +1113,5 @@ class CuttingEngineTest {
   assertTrue(crosswiseResult.unplaced.isEmpty())
   validate(crosswiseResult)
  }
-\
+
 }
