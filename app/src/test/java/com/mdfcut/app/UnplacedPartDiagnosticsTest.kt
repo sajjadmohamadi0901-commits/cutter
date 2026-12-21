@@ -136,4 +136,25 @@ class UnplacedPartDiagnosticsTest {
             diagnoseUnplacedPart(part(), inventory, kerfMm = 4, usedSheetCount = 1)
         )
     }
+
+    @Test
+    fun longNarrow279By8PanelMatchesTheOptimizerStockAxisAdapter() {
+        val panel = part(width = 2790, height = 80, canRotate = false)
+        val lengthwiseInventory = listOf(stock(width = 2070, height = 2800))
+        assertEquals(
+            UnplacedPartReason.INSUFFICIENT_STOCK,
+            diagnoseUnplacedPart(panel, lengthwiseInventory, kerfMm = 3)
+        )
+
+        val crosswiseInventory = listOf(stock(width = 2800, height = 2070))
+        assertEquals(
+            UnplacedPartReason.INSUFFICIENT_STOCK,
+            diagnoseUnplacedPart(panel.copy(canRotate = true), crosswiseInventory, kerfMm = 3)
+        )
+        assertEquals(
+            UnplacedPartReason.DOES_NOT_FIT,
+            diagnoseUnplacedPart(panel, crosswiseInventory, kerfMm = 3)
+        )
+    }
+
 }
