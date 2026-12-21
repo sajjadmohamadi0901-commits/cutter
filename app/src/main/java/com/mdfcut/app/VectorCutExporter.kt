@@ -9,7 +9,7 @@ import java.util.Locale
 
 /** Real-size vector exports. Coordinates and DXF units are millimetres. */
 internal object VectorCutExporter {
-    private val palette = listOf("#d6eaf5", "#cde8d5", "#ffe5bf", "#e2d7f2", "#f5d5d5")
+    private val palette = CutListVisualStyle.PANEL_PALETTE_HEX
 
     fun shareSvg(
         context: Context,
@@ -62,7 +62,7 @@ internal object VectorCutExporter {
         appendLine("""<rect x="0" y="0" width="${sheet.sheetWidth}" height="${sheet.sheetHeight}"/>""")
         appendLine("</g>")
 
-        appendLine("""<g id="offcuts" fill="#dce5e8" stroke="#71838c" stroke-width="1.2">""")
+        appendLine("""<g id="offcuts" fill="#ffffff" stroke="#cbd3d7" stroke-width="1.2">""")
         sheet.offcuts.forEach { offcut ->
             appendLine("""<rect x="${offcut.x}" y="${offcut.y}" width="${offcut.width}" height="${offcut.height}"/>""")
         }
@@ -81,8 +81,9 @@ internal object VectorCutExporter {
         appendLine("</g>")
 
         appendLine("""<g id="panels" stroke="#455a64" stroke-width="1.5">""")
-        sheet.placements.forEachIndexed { index, placement ->
-            val fill = palette[index % palette.size]
+        sheet.placements.forEach { placement ->
+            val colorIndex = Math.floorMod(placement.part.id, palette.size.toLong()).toInt()
+            val fill = palette[colorIndex]
             appendLine(
                 """<rect x="${placement.x}" y="${placement.y}" width="${placement.width}" height="${placement.height}" fill="$fill"/>"""
             )
@@ -91,7 +92,7 @@ internal object VectorCutExporter {
 
         appendLine("""<g id="panel-dimensions" fill="#37474F" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">""")
         sheet.placements.forEach { placement ->
-            val font = (minOf(placement.width, placement.height) / 8).coerceIn(12, 48)
+            val font = (minOf(placement.width, placement.height) / 8).coerceIn(4, 28)
             val widthLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)
             val heightLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)
             appendLine("""<text x="${placement.x + placement.width / 2}" y="${placement.y + font + 6}" font-size="$font">${xmlEscape(widthLabel)}</text>""")
@@ -101,7 +102,7 @@ internal object VectorCutExporter {
         }
         appendLine("</g>")
 
-        appendLine("""<g id="edge-banding" fill="none" stroke="#E08A36" stroke-width="6" stroke-linecap="square">""")
+        appendLine("""<g id="edge-banding" fill="none" stroke="#35458A" stroke-width="3" stroke-linecap="square" stroke-dasharray="6 4">""")
         sheet.placements.forEach { placement ->
             val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
             val x = placement.x
@@ -125,7 +126,7 @@ internal object VectorCutExporter {
         sheet.placements.forEach { placement ->
             val label = panelLabelForOutput(placement.part.label)
             if (label.isNotBlank()) {
-                val fontSize = minOf(placement.width, placement.height).div(8).coerceIn(12, 80)
+                val fontSize = minOf(placement.width, placement.height).div(8).coerceIn(3, 32)
                 appendLine(
                     """<text x="${placement.x + placement.width / 2}" y="${placement.y + placement.height / 2}" font-size="$fontSize">${xmlEscape(label)}</text>"""
                 )
@@ -208,7 +209,7 @@ internal object VectorCutExporter {
             "CUTS" to "1",
             "LABELS" to "7",
             "OFFCUT_LABELS" to "8",
-            "BANDING" to "30",
+            "BANDING" to "5",
             "DIMENSIONS" to "4"
         ).forEach { (name, color) ->
             group(0, "LAYER")

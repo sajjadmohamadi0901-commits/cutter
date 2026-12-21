@@ -1,5 +1,9 @@
 package com.mdfcut.app
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
@@ -43,7 +47,11 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
@@ -80,6 +88,59 @@ internal data class TableRowDraft(
     val enabled: Boolean = true,
     val label: String = ""
 )
+
+
+internal data class StockInventoryBatchKey(
+    val widthMm: Int,
+    val heightMm: Int,
+    val material: String,
+    val thicknessMm: Int,
+    val grainDirection: String,
+    val sourceProjectId: String?,
+    val enabled: Boolean,
+    val label: String
+)
+
+internal data class StockInventoryBatch(val items: List<StoredOffcut>) {
+    val representative: StoredOffcut get() = items.first()
+    val quantity: Int get() = items.size
+}
+
+internal fun groupStockInventoryBatches(items: List<StoredOffcut>): List<StockInventoryBatch> {
+    val grouped = linkedMapOf<StockInventoryBatchKey, MutableList<StoredOffcut>>()
+    items.forEach { item ->
+        val key = StockInventoryBatchKey(
+            widthMm = item.widthMm,
+            heightMm = item.heightMm,
+            material = item.material,
+            thicknessMm = item.thicknessMm,
+            grainDirection = item.grainDirection,
+            sourceProjectId = item.sourceProjectId,
+            enabled = item.enabled,
+            label = item.label
+        )
+        grouped.getOrPut(key) { mutableListOf() }.add(item)
+    }
+    return grouped.values.map { StockInventoryBatch(it.toList()) }
+}
+
+internal fun resizeStockInventoryBatch(
+    batch: List<StoredOffcut>,
+    requestedQuantity: Int,
+    idFactory: () -> String = { java.util.UUID.randomUUID().toString() }
+): List<StoredOffcut> {
+    require(batch.isNotEmpty()) { "ردیف موجودی برای ویرایش پیدا نشد." }
+    require(requestedQuantity in 1..10_000) { "تعداد باید بین ۱ تا ۱۰٬۰۰۰ باشد." }
+    if (requestedQuantity <= batch.size) return batch.take(requestedQuantity)
+    val template = batch.first()
+    val additions = List(requestedQuantity - batch.size) { index ->
+        template.copy(
+            id = idFactory(),
+            createdAtEpochMs = System.currentTimeMillis() + index + 1
+        )
+    }
+    return batch + additions
+}
 
 class MainActivity : ComponentActivity() {
     private val approvedInstallers = setOf(
@@ -189,6 +250,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var partRows by remember { mutableStateOf((0 until 5).map { TableRowDraft(-it.toLong()-1, grainDirection = "NONE") }) }
     var stockRows by remember { mutableStateOf(initialStockEntryRows()) }
     var result by remember { mutableStateOf<CuttingResult?>(null) }
+    var showDedicatedResultsPage by remember { mutableStateOf(false) }
     var visibleSheetIndex by remember { mutableIntStateOf(0) }
     var overallStatsExpanded by remember { mutableStateOf(true) }
     var sheetStatsExpanded by remember { mutableStateOf(true) }
@@ -206,10 +268,87 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var offcutsSavedForResult by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var isCalculating by remember { mutableStateOf(false) }
+    var optimizationProgress by remember { mutableIntStateOf(0) }
 
     fun invalidateCuttingResult() {
         result = null
+        showDedicatedResultsPage = false
         offcutsSavedForResult = false
+    }
+
+    var showVoicePartConfirmation by remember { mutableStateOf(false) }
+    var recognizedPartSpeech by remember { mutableStateOf("") }
+    var voicePartDraft by remember { mutableStateOf<List<SpokenPartDimension>>(emptyList()) }
+
+    val voicePartInputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { speechResult ->
+        if (speechResult.resultCode == Activity.RESULT_OK) {
+            val spokenText = speechResult.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            val parsed = SpokenPartInputParser.parse(spokenText)
+            if (parsed.isEmpty()) {
+                error = "اندازه‌ای تشخیص داده نشد. مثلاً بگویید: ۱۰۰ در ۵۷ یک عدد."
+            } else {
+                recognizedPartSpeech = spokenText
+                voicePartDraft = parsed
+                showVoicePartConfirmation = true
+                error = ""
+            }
+        }
+    }
+
+    fun startVoicePartInput() {
+        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (languageCode.startsWith("en")) "en-US" else "fa-IR")
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                if (languageCode.startsWith("en")) "Say a part size, for example: 100 by 57, one piece"
+                else "اندازه قطعه را بگویید؛ مثلاً ۱۰۰ در ۵۷ یک عدد"
+            )
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+        }
+        try {
+            voicePartInputLauncher.launch(speechIntent)
+        } catch (_: ActivityNotFoundException) {
+            error = "سرویس تشخیص گفتار روی این گوشی در دسترس نیست."
+        } catch (failure: Exception) {
+            error = failure.message ?: "بازکردن تشخیص گفتار ممکن نشد."
+        }
+    }
+
+    fun insertRecognizedPartRows() {
+        if (voicePartDraft.isEmpty()) return
+        val updatedRows = partRows.toMutableList()
+        voicePartDraft.forEachIndexed { index, spokenPart ->
+            var targetIndex = updatedRows.indexOfFirst {
+                it.length.isBlank() && it.width.isBlank() && it.quantity.isBlank()
+            }
+            if (targetIndex < 0) {
+                updatedRows.add(
+                    TableRowDraft(
+                        id = -(System.currentTimeMillis() * 1000L + index + 1L),
+                        grainDirection = "NONE"
+                    )
+                )
+                targetIndex = updatedRows.lastIndex
+            }
+            val target = updatedRows[targetIndex]
+            updatedRows[targetIndex] = target.copy(
+                length = spokenPart.length,
+                width = spokenPart.width,
+                quantity = spokenPart.quantity.toString()
+            )
+        }
+        partRows = updatedRows
+        invalidateCuttingResult()
+        showVoicePartConfirmation = false
+        error = "${voicePartDraft.size} ردیف اندازه به جدول صفحه‌ها وارد شد."
+        voicePartDraft = emptyList()
+        recognizedPartSpeech = ""
     }
 
     var pagesExpanded by remember { mutableStateOf(true) }
@@ -230,6 +369,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var editingBandingRowIndex by remember { mutableIntStateOf(-1) }
     var editingStockRowIndex by remember { mutableStateOf<Int?>(null) }
     var editingOffcutId by remember { mutableStateOf<String?>(null) }
+    var editingOffcutBatch by remember { mutableStateOf<List<StoredOffcut>?>(null) }
+    var showOffcutQuantityDialog by remember { mutableStateOf(false) }
+    var offcutBatchQuantityDraft by remember { mutableStateOf("1") }
     var showNewProject by remember { mutableStateOf(false) }
     var showRenameProject by remember { mutableStateOf(false) }
     var showDeleteProjectConfirm by remember { mutableStateOf(false) }
@@ -237,6 +379,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     var newName by remember { mutableStateOf("") }
     var showInventory by remember { mutableStateOf(false) }
     var offcuts by remember { mutableStateOf(store.loadOffcuts()) }
+    val offcutGroups = remember(offcuts) { groupStockInventoryBatches(offcuts) }
     var csvContentToExport by remember { mutableStateOf("") }
     var excelWorkbookToExport by remember { mutableStateOf(byteArrayOf()) }
     val excelExportLauncher = rememberLauncherForActivityResult(
@@ -473,7 +616,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         bandingDirection = p.bandingDirection
         considerGrainDirection = p.considerGrainDirection
         grainOrientation = p.grainOrientation
-        result = null; error = ""
+        result = null; showDedicatedResultsPage = false; error = ""
     }
 
     fun save(
@@ -546,6 +689,46 @@ private fun MdfCutScreen(store: LocalProjectStore) {
     CompositionLocalProvider(LocalLayoutDirection provides if (isRightToLeftLanguage(languageCode)) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Scaffold(
             topBar = {
+                if (showDedicatedResultsPage && result != null) {
+                    val resultGroups = displaySheetGroups(result!!.sheets, stackEqualLayouts)
+                    TopAppBar(
+                        navigationIcon = {
+                            IconButton(onClick = { showDedicatedResultsPage = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت به ورود اطلاعات")
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = HeaderDark,
+                            titleContentColor = Color.White,
+                            actionIconContentColor = Color.White
+                        ),
+                        title = {
+                            Text(
+                                appText(languageCode, "نقشه برش · ${active.name}", "Cut plan · ${active.name}"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                maxLines = 1
+                            )
+                        },
+                        actions = {
+                            if (resultGroups.size > 1) {
+                                IconButton(
+                                    enabled = visibleSheetIndex < resultGroups.lastIndex,
+                                    onClick = { visibleSheetIndex = (visibleSheetIndex + 1).coerceAtMost(resultGroups.lastIndex) }
+                                ) { Icon(Icons.Default.ChevronLeft, contentDescription = "ورق بعدی") }
+                                Text(
+                                    "${visibleSheetIndex.coerceIn(0, resultGroups.lastIndex) + 1} / ${resultGroups.size}",
+                                    fontSize = 12.sp,
+                                    color = Color.White
+                                )
+                                IconButton(
+                                    enabled = visibleSheetIndex > 0,
+                                    onClick = { visibleSheetIndex = (visibleSheetIndex - 1).coerceAtLeast(0) }
+                                ) { Icon(Icons.Default.ChevronRight, contentDescription = "ورق قبلی") }
+                            }
+                        }
+                    )
+                } else {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = HeaderDark, titleContentColor = Color.White, actionIconContentColor = Color.White),
                     title = { Text("MDFCut", fontWeight = FontWeight.Bold, fontSize = 21.sp) },
@@ -621,11 +804,18 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 )
                             }
                         }
+                        if (result != null) {
+                            IconButton(onClick = { showDedicatedResultsPage = true }) {
+                                Icon(Icons.Default.Assessment, contentDescription = "نمایش نتایج برش")
+                            }
+                        }
                         IconButton(onClick = { showSettingsDialog = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
                     }
                 )
+                }
             },
             floatingActionButton = {
+                if (!showDedicatedResultsPage) {
                 FloatingActionButton(
                     onClick = {
                         if (isCalculating) return@FloatingActionButton
@@ -773,6 +963,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 val calculationMatchGrain = considerGrainDirection
                                 val calculationMatchThickness = considerThickness
                                 isCalculating = true
+                                optimizationProgress = 0
                                 calculationScope.launch {
                                     try {
                                         val calculation = withContext(Dispatchers.Default) {
@@ -786,17 +977,25 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                     calculationOptions,
                                                     considerMaterials = calculationMatchMaterials,
                                                     considerGrainDirection = calculationMatchGrain,
-                                                    considerThickness = calculationMatchThickness
+                                                    considerThickness = calculationMatchThickness,
+                                                    onProgress = { progress ->
+                                                        calculationScope.launch {
+                                                            if (isCalculating) optimizationProgress = progress
+                                                        }
+                                                    }
                                                 )
                                             }
                                         }
                                         calculation.fold(
                                             onSuccess = { output ->
+                                                optimizationProgress = 100
                                                 result = output
                                                 visibleSheetIndex = 0
+                                                showDedicatedResultsPage = true
                                                 error = ""
                                             },
                                             onFailure = { failure ->
+                                                optimizationProgress = 0
                                                 result = null
                                                 error = failure.message ?: "خطا در محاسبه"
                                             }
@@ -812,17 +1011,114 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     contentColor = Color.White
                 ) {
                     if (isCalculating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = Color.White,
-                            strokeWidth = 3.dp
-                        )
+                        Column(
+                            modifier = Modifier.size(40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                progress = optimizationProgress / 100f,
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.25f),
+                                strokeWidth = 2.5.dp
+                            )
+                            Text(
+                                "$optimizationProgress٪",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 10.sp
+                            )
+                        }
                     } else {
                         Icon(Icons.Default.PlayArrow, "محاسبه", modifier = Modifier.size(38.dp))
                     }
                 }
+                }
             }
         ) { padding ->
+            if (showDedicatedResultsPage && result != null) {
+                FullScreenCuttingResultsPage(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    output = result!!,
+                    projectName = active.name,
+                    selectedSheetIndex = visibleSheetIndex,
+                    stackEqualLayouts = stackEqualLayouts,
+                    showLabels = showPanelLabels,
+                    unitSystem = unitSystem,
+                    decimalPlaces = decimalPlaces,
+                    fractionDenominator = fractionDenominator,
+                    showDimensions = showPanelDimensions,
+                    filledPanels = colorFilledPanels,
+                    showCutOrder = showCutOrder,
+                    showBandingMarkers = showBandingMarkers,
+                    bandingEnabled = bandingEnabled,
+                    bandingDirection = bandingDirection,
+                    offcutsSaved = offcutsSavedForResult,
+                    onExportImage = { sheet ->
+                        runCatching {
+                            MdfCutPdfExporter.shareSheetImage(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در ساخت تصویر ورق" }
+                    },
+                    onPrint = { sheet ->
+                        runCatching {
+                            MdfCutPdfExporter.printSheet(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در ارسال نقشه به چاپگر" }
+                    },
+                    onExportSvg = { sheet ->
+                        runCatching {
+                            VectorCutExporter.shareSvg(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در خروجی SVG" }
+                    },
+                    onExportDxf = { sheet ->
+                        runCatching {
+                            VectorCutExporter.shareDxf(context, active.name, sheet, unitSystem, decimalPlaces, fractionDenominator)
+                        }.onFailure { error = it.message ?: "خطا در خروجی DXF" }
+                    },
+                    onSaveOffcuts = {
+                        val output = result!!
+                        val newOffcuts = output.sheets.flatMap { sourceSheet ->
+                            sourceSheet.offcuts.map { offcut ->
+                                offcut.toStoredOffcut(
+                                    material = sourceSheet.material,
+                                    thicknessMm = sourceSheet.thicknessMm,
+                                    grainDirection = sourceSheet.grainDirection,
+                                    sourceProjectId = activeId,
+                                    label = appText(languageCode, "پرت ورق ${sourceSheet.index}", "Offcut sheet ${sourceSheet.index}")
+                                )
+                            }
+                        }
+                        store.replaceConsumedOffcuts(output.sheets.mapNotNull { it.sourceStockId }.toSet(), newOffcuts)
+                        offcuts = store.loadOffcuts()
+                        offcutsSavedForResult = true
+                    },
+                    onExportExcel = {
+                        runCatching {
+                            excelWorkbookToExport = MdfCutExcelExporter.createWorkbook(
+                                active.name,
+                                result!!,
+                                parts,
+                                bandingLengthsByType(parts, bandingDirection)
+                            )
+                            excelExportLauncher.launch("MDFCut-report.xlsx")
+                        }.onFailure { error = it.message ?: "خطا در ساخت گزارش Excel" }
+                    },
+                    errorText = error,
+                    onStartWorkshop = { selectedSheet ->
+                        val physicalCutSheets = displaySheetGroups(result!!.sheets, 2)
+                            .filter { it.sheet.cutSteps.isNotEmpty() }
+                        workshopSheetPosition = physicalCutSheets.indexOfFirst {
+                            it.sheet.index == selectedSheet.index
+                        }.coerceAtLeast(0)
+                        workshopCutIndex = selectedSheet.cutSteps.indexOfFirst { cut ->
+                            "${selectedSheet.index}:${cut.number}" !in completedWorkshopCuts
+                        }.coerceAtLeast(0)
+                        showDedicatedResultsPage = false
+                        showWorkshopMode = true
+                    }
+                )
+            } else {
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).background(Color(0xFFF2F2F2)),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -832,6 +1128,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${appText(languageCode, "صفحه‌ها", "Parts")}  ·  ${active.name}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), color = Color(0xFF444444))
+                    IconButton(
+                        onClick = { startVoicePartInput() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Mic,
+                            contentDescription = appText(languageCode, "ورود گفتاری اندازه‌ها", "Speak part dimensions"),
+                            tint = Blue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Box {
                         TextButton(onClick = { showPartsMenu = true }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
                             Icon(Icons.Default.Menu, contentDescription = appText(languageCode, "منوی جدول", "Grid menu"), tint = Color(0xFF455A64))
@@ -1004,7 +1311,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     val hasBanding = listOf(row.edgeTop, row.edgeLeft, row.edgeBottom, row.edgeRight)
                                         .any { it.isNotBlank() }
                                     if (hasBanding) {
-                                        Text("✓", fontSize = 12.sp, color = Blue, maxLines = 1, softWrap = false)
+                                        Canvas(Modifier.size(width = 18.dp, height = 11.dp)) {
+                                            val edgeColor = Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB)
+                                            val edgeStroke = 1.2.dp.toPx()
+                                            val edgeDash = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))
+                                            val l = 1.dp.toPx()
+                                            val t = 1.dp.toPx()
+                                            val rr = size.width - l
+                                            val b = size.height - t
+                                            drawRect(Color(0xFFB0B9BE), Offset(l, t), Size(rr-l, b-t), style = Stroke(width = 0.55.dp.toPx()))
+                                            if (row.edgeTop.isNotBlank()) drawLine(edgeColor, Offset(l, t), Offset(rr, t), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeBottom.isNotBlank()) drawLine(edgeColor, Offset(l, b), Offset(rr, b), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeLeft.isNotBlank()) drawLine(edgeColor, Offset(l, t), Offset(l, b), edgeStroke, pathEffect = edgeDash)
+                                            if (row.edgeRight.isNotBlank()) drawLine(edgeColor, Offset(rr, t), Offset(rr, b), edgeStroke, pathEffect = edgeDash)
+                                        }
                                     }
                                 }
                                 if (showPanelLabels) {
@@ -1105,7 +1425,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text(appText(languageCode, "حذف ردیف", "Delete row"), color = Red) },
+                                                text = { Text(appText(languageCode, "حذف این ردیف", "Delete this row"), color = Red) },
                                                 onClick = {
                                                     rowMenuExpanded = false
                                                     if (row.id > 0) {
@@ -1161,11 +1481,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 })
                                 DropdownMenuItem(text = { Text(appText(languageCode, "خروجی CSV موجودی", "Export stock CSV")) }, onClick = {
                                     val header = listOf("length", "width", "quantity", "label", "material", "thickness", "grainDirection", "enabled")
-                                    val data = offcuts.map { item ->
+                                    val data = offcutGroups.map { batch ->
+                                        val item = batch.representative
                                         listOf(
                                             MeasurementUnits.fromMillimetres(item.heightMm, unitSystem, decimalPlaces, fractionDenominator),
                                             MeasurementUnits.fromMillimetres(item.widthMm, unitSystem, decimalPlaces, fractionDenominator),
-                                            "1", item.label, item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
+                                            batch.quantity.toString(), item.label, item.material, item.thicknessMm.toString(), item.grainDirection, item.enabled.toString()
                                         )
                                     }
                                     csvContentToExport = CsvExchange.encode(listOf(header) + data)
@@ -1201,11 +1522,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Modifier.weight(.95f).padding(horizontal = 2.dp),
                                     fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false
                                 )
-                                if (showPanelLabels) {
-                                    Box(stockDivider)
-                                    Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.68f).padding(horizontal = 2.dp),
-                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
-                                }
+                                Box(stockDivider)
+                                Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.45f).padding(horizontal = 2.dp),
+                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
                                 if (considerMaterials) {
                                     Box(stockDivider)
                                     Text(appText(languageCode, "جنس", "Material"), Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -1216,16 +1535,20 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                     Text(appText(languageCode, "ضخامت", "Thick."), Modifier.weight(.48f).padding(horizontal = 2.dp),
                                         fontWeight = FontWeight.Bold, fontSize = 8.sp, maxLines = 1, softWrap = false)
                                 }
-                                Box(stockDivider)
-                                Text(appText(languageCode, "تعداد", "Qty"), Modifier.weight(.45f).padding(horizontal = 2.dp),
-                                    fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                if (showPanelLabels) {
+                                    Box(stockDivider)
+                                    Text(appText(languageCode, "برچسب", "Label"), Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                        fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                }
                                 Box(stockDivider)
                                 Text(appText(languageCode, "رگه / عملیات", "Grain / actions"), Modifier.width(stockActionWidth),
                                     fontWeight = FontWeight.Bold, fontSize = 8.sp,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false)
                             }
 
-                            offcuts.forEach { item ->
+                            offcutGroups.forEach { batch ->
+                                val item = batch.representative
+                                val batchIds = batch.items.map { it.id }.toSet()
                                 Column {
                                     Row(
                                         Modifier.fillMaxWidth().height(32.dp).background(
@@ -1254,11 +1577,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ),
                                             maxLines = 1, softWrap = false
                                         )
-                                        if (showPanelLabels) {
-                                            Box(stockDivider)
-                                            Text(item.label, Modifier.weight(.68f).padding(horizontal = 2.dp),
-                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
-                                        }
+                                        Box(stockDivider)
+                                        StockInventoryBatchQuantityCell(
+                                            quantity = batch.quantity,
+                                            modifier = Modifier.weight(.45f).fillMaxHeight(),
+                                            testTag = "stock-batch-quantity-${item.id}",
+                                            onClick = {
+                                                editingOffcutBatch = batch.items
+                                                offcutBatchQuantityDraft = batch.quantity.toString()
+                                                showOffcutQuantityDialog = true
+                                            }
+                                        )
                                         if (considerMaterials) {
                                             Box(stockDivider)
                                             Text(item.material, Modifier.weight(.58f).padding(horizontal = 2.dp),
@@ -1269,20 +1598,17 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             Text(item.thicknessMm.toString(), Modifier.weight(.48f).padding(horizontal = 2.dp),
                                                 fontSize = 10.sp, maxLines = 1, softWrap = false)
                                         }
-                                        Box(stockDivider)
-                                        Text("1", Modifier.weight(.45f).padding(horizontal = 2.dp),
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 11.sp,
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
-                                            ),
-                                            maxLines = 1, softWrap = false)
+                                        if (showPanelLabels) {
+                                            Box(stockDivider)
+                                            Text(item.label, Modifier.weight(.68f).padding(horizontal = 2.dp),
+                                                fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                        }
                                         Box(stockDivider)
                                         Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                             TextButton(
                                                 onClick = {
                                                     val nextGrain = nextStockGrainDirection(item.grainDirection)
-                                                    store.saveOffcut(item.copy(grainDirection = nextGrain))
+                                                    store.replaceConsumedOffcuts(batchIds, batch.items.map { it.copy(grainDirection = nextGrain) })
                                                     offcuts = store.loadOffcuts()
                                                     if (nextGrain != "UNKNOWN" && !considerGrainDirection) {
                                                         considerGrainDirection = true
@@ -1295,7 +1621,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             ) { Text(when (item.grainDirection) { "HORIZONTAL" -> "↔"; "VERTICAL" -> "↕"; else -> "✳" }, color = Color(0xFF607D8B), fontSize = 14.sp) }
                                             TextButton(
                                                 onClick = {
-                                                    store.saveOffcut(item.copy(enabled = !item.enabled))
+                                                    store.replaceConsumedOffcuts(batchIds, batch.items.map { it.copy(enabled = !item.enabled) })
                                                     offcuts = store.loadOffcuts()
                                                     result = null
                                                 },
@@ -1303,12 +1629,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text(if (item.enabled) "✓" else "□", color = Blue, fontSize = 15.sp) }
                                             TextButton(
-                                                onClick = { store.deleteOffcut(item.id); offcuts = store.loadOffcuts(); result = null },
+                                                onClick = { store.replaceConsumedOffcuts(batchIds, emptyList()); offcuts = store.loadOffcuts(); invalidateCuttingResult() },
                                                 modifier = Modifier.width(18.dp),
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text("✖", color = Red, fontSize = 14.sp) }
                                             TextButton(
-                                                onClick = { editingOffcutId = item.id },
+                                                onClick = { editingOffcutBatch = batch.items; editingOffcutId = item.id },
                                                 modifier = Modifier.width(18.dp),
                                                 contentPadding = PaddingValues(0.dp)
                                             ) { Text("⚙", color = Color(0xFF455A64), fontSize = 14.sp) }
@@ -1363,12 +1689,10 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             invalidateCuttingResult()
                                         }, Modifier.weight(.95f))
                                     }
-                                    if (showPanelLabels) {
-                                        Box(stockDivider)
-                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v))
+                                    Box(stockDivider)
+                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
                                             invalidateCuttingResult() },
-                                            Modifier.weight(.68f), fontSizeSp = 9)
-                                    }
+                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
                                     if (considerMaterials) {
                                         Box(stockDivider)
                                         TextCell(row.material, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(material = v))
@@ -1381,10 +1705,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                             invalidateCuttingResult() },
                                             Modifier.weight(.48f), keyboardType = KeyboardType.Number)
                                     }
-                                    Box(stockDivider)
-                                    TableCell(row.quantity, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(quantity = v))
+                                    if (showPanelLabels) {
+                                        Box(stockDivider)
+                                        TextCell(row.label, { v -> stockRows = updateStockTableRow(stockRows, index, row.copy(label = v))
                                             invalidateCuttingResult() },
-                                        Modifier.weight(.45f), keyboardType = KeyboardType.Number)
+                                            Modifier.weight(.68f), fontSizeSp = 9)
+                                    }
                                     Box(stockDivider)
                                     Row(Modifier.width(stockActionWidth), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(
@@ -1454,7 +1780,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                 color = Color.Gray
                             )
                         }
-                        SettingsToggle(appText(languageCode, "بانداژ", "Edge banding"), bandingEnabled) {
+                        SettingsToggle(appText(languageCode, "نوار PVC", "PVC edge banding"), bandingEnabled) {
                             bandingEnabled = it
                             save(bandingEnabledValue = it)
                             invalidateCuttingResult()
@@ -1530,8 +1856,8 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                             Text(
                                 appText(
                                     languageCode,
-                                    "لبه‌های انتخاب‌شده با خط نارنجی روی نقشه مشخص می‌شوند.",
-                                    "Selected banded edges are marked with an orange line on the diagram."
+                                    "اضلاع نوارخورده با خط نقطه‌چین نارنجی روی نقشه مشخص می‌شوند.",
+                                    "Banded sides are marked with compact orange dotted lines."
                                 ),
                                 fontSize = 10.sp,
                                 color = Color.Gray
@@ -2055,7 +2381,75 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                 }
                 Spacer(Modifier.height(85.dp))
             }
+            }
         }
+    }
+
+    if (showVoicePartConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showVoicePartConfirmation = false },
+            title = { Text(appText(languageCode, "تأیید اندازه‌های شنیده‌شده", "Confirm spoken dimensions")) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        appText(languageCode, "متن تشخیص‌داده‌شده:", "Recognized speech:") + " " + recognizedPartSpeech,
+                        fontSize = 12.sp,
+                        color = Color(0xFF455A64)
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFFE9EEF1)).padding(7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(appText(languageCode, "طول", "Length"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(appText(languageCode, "عرض", "Width"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(appText(languageCode, "تعداد", "Qty"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    voicePartDraft.forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(item.length, fontSize = 13.sp)
+                            Text(item.width, fontSize = 13.sp)
+                            Text(item.quantity.toString(), fontSize = 13.sp)
+                        }
+                    }
+                    Text(
+                        appText(
+                            languageCode,
+                            "اعداد بر اساس واحد فعلی پروژه وارد می‌شوند. در صورت درست بودن، ثبت را بزنید.",
+                            "Values use the project's current unit. Review them, then add them to the table."
+                        ),
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { insertRecognizedPartRows() }) {
+                    Text(appText(languageCode, "ثبت در صفحه‌ها", "Add to parts"))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showVoicePartConfirmation = false
+                        voicePartDraft = emptyList()
+                    }) {
+                        Text(appText(languageCode, "لغو", "Cancel"))
+                    }
+                    TextButton(onClick = {
+                        showVoicePartConfirmation = false
+                        startVoicePartInput()
+                    }) {
+                        Text(appText(languageCode, "دوباره گفتن", "Try again"))
+                    }
+                }
+            }
+        )
     }
 
     if (showEncryptedBackupExportDialog) {
@@ -2272,6 +2666,70 @@ private fun MdfCutScreen(store: LocalProjectStore) {
         )
     }
 
+    if (showOffcutQuantityDialog && !editingOffcutBatch.isNullOrEmpty()) {
+        val batch = editingOffcutBatch!!
+        val quantityValue = offcutBatchQuantityDraft.toIntOrNull()
+        AlertDialog(
+            onDismissRequest = {
+                showOffcutQuantityDialog = false
+                editingOffcutBatch = null
+            },
+            title = { Text(appText(languageCode, "ویرایش تعداد ورق", "Edit sheet quantity")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        appText(
+                            languageCode,
+                            "ابعاد این ردیف: ${MeasurementUnits.fromMillimetres(batch.first().widthMm, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(batch.first().heightMm, unitSystem, decimalPlaces, fractionDenominator)}",
+                            "Dimensions: ${MeasurementUnits.fromMillimetres(batch.first().widthMm, unitSystem, decimalPlaces, fractionDenominator)} × ${MeasurementUnits.fromMillimetres(batch.first().heightMm, unitSystem, decimalPlaces, fractionDenominator)}"
+                        ),
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                    OutlinedTextField(
+                        value = offcutBatchQuantityDraft,
+                        onValueChange = { next -> if (next.all(Char::isDigit)) offcutBatchQuantityDraft = next },
+                        label = { Text(appText(languageCode, "تعداد ورق", "Sheet quantity")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = quantityValue == null || quantityValue !in 1..10_000,
+                        modifier = Modifier.testTag("stock-batch-quantity-input")
+                    )
+                    Text(
+                        appText(
+                            languageCode,
+                            "مقدار جدید جایگزین تعداد فعلی ${batch.size} می‌شود.",
+                            "This replaces the current quantity of ${batch.size}."
+                        ),
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    modifier = Modifier.testTag("stock-batch-quantity-save"),
+                    enabled = quantityValue != null && quantityValue in 1..10_000,
+                    onClick = {
+                        val currentBatch = editingOffcutBatch ?: return@TextButton
+                        val updatedBatch = resizeStockInventoryBatch(currentBatch, quantityValue!!)
+                        store.replaceConsumedOffcuts(currentBatch.map { it.id }.toSet(), updatedBatch)
+                        offcuts = store.loadOffcuts()
+                        showOffcutQuantityDialog = false
+                        editingOffcutBatch = null
+                        invalidateCuttingResult()
+                    }
+                ) { Text(appText(languageCode, "ذخیره", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showOffcutQuantityDialog = false
+                    editingOffcutBatch = null
+                }) { Text(appText(languageCode, "انصراف", "Cancel")) }
+            }
+        )
+    }
+
     val editingOffcut = editingOffcutId?.let { id -> offcuts.firstOrNull { it.id == id } }
     if (editingOffcut != null) {
         StockDetailsDialog(
@@ -2286,10 +2744,11 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             ),
             languageCode = languageCode,
             showDimensions = true,
-            onDismiss = { editingOffcutId = null },
+            onDismiss = { editingOffcutId = null; editingOffcutBatch = null },
             onSave = { updated ->
-                store.saveOffcut(
-                    editingOffcut.copy(
+                val batchItems = editingOffcutBatch ?: listOf(editingOffcut)
+                val updatedBatch = batchItems.map { stock ->
+                    stock.copy(
                         widthMm = updated.width.toInt(),
                         heightMm = updated.length.toInt(),
                         material = updated.material,
@@ -2297,10 +2756,12 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                         grainDirection = updated.grainDirection,
                         label = updated.label
                     )
-                )
+                }
+                store.replaceConsumedOffcuts(batchItems.map { it.id }.toSet(), updatedBatch)
                 offcuts = store.loadOffcuts()
                 editingOffcutId = null
-                result = null
+                editingOffcutBatch = null
+                invalidateCuttingResult()
             }
         )
     }
@@ -2420,6 +2881,366 @@ private fun MdfCutScreen(store: LocalProjectStore) {
             dismissButton = { TextButton(onClick = { showNewProject = false }) { Text("انصراف") } })
     }
 
+}
+
+
+@Composable
+internal fun FullScreenCuttingResultsPage(
+    output: CuttingResult,
+    projectName: String,
+    selectedSheetIndex: Int,
+    stackEqualLayouts: Int,
+    showLabels: Boolean,
+    unitSystem: String,
+    decimalPlaces: Int,
+    fractionDenominator: Int,
+    showDimensions: Boolean,
+    filledPanels: Boolean,
+    showCutOrder: Boolean,
+    showBandingMarkers: Boolean,
+    bandingEnabled: Boolean,
+    bandingDirection: String,
+    offcutsSaved: Boolean,
+    errorText: String,
+    modifier: Modifier = Modifier,
+    onExportImage: (SheetResult) -> Unit,
+    onPrint: (SheetResult) -> Unit,
+    onExportSvg: (SheetResult) -> Unit,
+    onExportDxf: (SheetResult) -> Unit,
+    onSaveOffcuts: () -> Unit,
+    onExportExcel: () -> Unit,
+    onStartWorkshop: (SheetResult) -> Unit
+) {
+    val sheetGroups = remember(output, stackEqualLayouts) {
+        displaySheetGroups(output.sheets, stackEqualLayouts)
+    }
+    val safeIndex = selectedSheetIndex.coerceIn(0, (sheetGroups.size - 1).coerceAtLeast(0))
+    val selectedGroup = sheetGroups.getOrNull(safeIndex)
+    val sheet = selectedGroup?.sheet
+    var activeDialog by remember(output) { mutableStateOf("") }
+    val placedParts = output.sheets.sumOf { it.placements.size }
+    val totalCuts = output.sheets.sumOf { it.cutSteps.size }
+    val usedPercent = if (output.totalArea > 0L) (output.usedArea * 100.0 / output.totalArea).toInt() else 0
+    val currentSheetUsedPercent = sheet?.let {
+        if (it.sheetArea > 0L) (it.usedArea * 100.0 / it.sheetArea).toInt() else 0
+    } ?: 0
+    val currentSheetCutLength = sheet?.cutSteps?.sumOf { cut ->
+        val dx = cut.x2Mm - cut.x1Mm
+        val dy = cut.y2Mm - cut.y1Mm
+        sqrt(dx * dx + dy * dy)
+    } ?: 0.0
+    val currentBandingStats = if (bandingEnabled && sheet != null) {
+        bandingLengthsByType(
+            sheet.placements.map { it.part.copy(quantity = 1) },
+            bandingDirection
+        )
+    } else emptyMap()
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(Color(0xFFF2F2F2))
+            .testTag("mdfcut-dedicated-results"),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        if (sheet != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .background(Color.White)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "ورق ${sheet.index}" +
+                        (if (selectedGroup.count > 1) " × ${selectedGroup.count}" else ""),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = Color(0xFF263238)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${sheet.placements.size} قطعه  |  ${sheet.offcuts.size} پرت",
+                    fontSize = 11.sp,
+                    color = Color(0xFF52616A)
+                )
+            }
+
+            SheetPreview(
+                sheet = sheet,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                showLabels = showLabels,
+                unitSystem = unitSystem,
+                decimalPlaces = decimalPlaces,
+                fractionDenominator = fractionDenominator,
+                showDimensions = showDimensions,
+                filledPanels = filledPanels,
+                showCutOrder = showCutOrder,
+                showBandingMarkers = showBandingMarkers,
+                allowFullScreen = false,
+                fullScreenMode = true
+            )
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 26.dp)
+                    .background(Color.White)
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "ورق ${safeIndex + 1} از ${sheetGroups.size}  ·  بهره‌وری ${currentSheetUsedPercent}٪",
+                    fontSize = 10.sp,
+                    color = Color(0xFF455A64),
+                    modifier = Modifier.weight(1f)
+                )
+                if (output.unplaced.isNotEmpty()) {
+                    Text(
+                        "${output.unplaced.sumOf { it.quantity }} قطعه جا نشده",
+                        fontSize = 10.sp,
+                        color = Red
+                    )
+                }
+            }
+        } else {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Red, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("برای این ورودی هیچ قطعه‌ای روی ورق موجود جاگذاری نشد.", fontWeight = FontWeight.SemiBold)
+                    Text("از بخش قطعات جا نشده، علت هر مورد را ببینید.", fontSize = 12.sp, color = Color.Gray)
+                }
+            }
+        }
+
+        if (errorText.isNotBlank()) {
+            Text(
+                errorText,
+                Modifier.fillMaxWidth().background(Color(0xFFFFF3E0)).padding(horizontal = 10.dp, vertical = 5.dp),
+                color = Color(0xFF8A5A16),
+                fontSize = 11.sp
+            )
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .background(Color.White)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            TextButton(onClick = { activeDialog = "stats" }) {
+                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("آمار", fontSize = 11.sp)
+            }
+            TextButton(onClick = { activeDialog = "cuts" }, enabled = sheet?.cutSteps?.isNotEmpty() == true) {
+                Icon(Icons.Default.FormatListNumbered, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ترتیب برش", fontSize = 11.sp)
+            }
+            TextButton(onClick = { activeDialog = "unplaced" }, enabled = output.unplaced.isNotEmpty()) {
+                Icon(Icons.Default.WarningAmber, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("جا نشده‌ها", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportImage) }, enabled = sheet != null) {
+                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("تصویر", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onPrint) }, enabled = sheet != null) {
+                Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("چاپ", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportSvg) }, enabled = sheet != null) {
+                Text("SVG", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onExportDxf) }, enabled = sheet != null) {
+                Text("DXF", fontSize = 11.sp)
+            }
+            TextButton(onClick = onSaveOffcuts, enabled = !offcutsSaved && output.sheets.any { it.offcuts.isNotEmpty() }) {
+                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ذخیره پرت‌ها", fontSize = 11.sp)
+            }
+            TextButton(onClick = onExportExcel) {
+                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Excel", fontSize = 11.sp)
+            }
+            TextButton(onClick = { sheet?.let(onStartWorkshop) }, enabled = sheet?.cutSteps?.isNotEmpty() == true) {
+                Text("راهنمای برش", fontSize = 11.sp)
+            }
+        }
+    }
+
+    if (activeDialog == "stats") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("آمار برش · $projectName") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatisticsTable(
+                        "آمار کلی پروژه",
+                        listOf(
+                            "تعداد ورق مصرف‌شده" to output.sheets.size.toString(),
+                            "تعداد قطعات جاگذاری‌شده" to placedParts.toString(),
+                            "قطعات جا نشده" to output.unplaced.sumOf { it.quantity }.toString(),
+                            "مساحت مصرفی" to MeasurementUnits.formatAreaFromSquareMillimetres(output.usedArea, unitSystem, decimalPlaces),
+                            "درصد بهره‌وری" to "$usedPercent٪",
+                            "تعداد کل برش‌ها" to totalCuts.toString(),
+                            "ضخامت تیغ" to MeasurementUnits.fromMillimetres(output.kerf, unitSystem, decimalPlaces, fractionDenominator)
+                        )
+                    )
+                    if (sheet != null) {
+                        StatisticsTable(
+                            "مشخصات ورق ${sheet.index}",
+                            buildList {
+                                add("طول ورق" to MeasurementUnits.fromMillimetres(maxOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator))
+                                add("عرض ورق" to MeasurementUnits.fromMillimetres(minOf(sheet.sheetWidth, sheet.sheetHeight), unitSystem, decimalPlaces, fractionDenominator))
+                                add("تعداد قطعات" to sheet.placements.size.toString())
+                                add("مساحت مصرفی" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.usedArea, unitSystem, decimalPlaces))
+                                add("درصد بهره‌وری" to "$currentSheetUsedPercent٪")
+                                add("پرت غیرقابل استفاده" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.wasteArea, unitSystem, decimalPlaces))
+                                add("پرت قابل استفاده" to MeasurementUnits.formatAreaFromSquareMillimetres(sheet.offcutArea, unitSystem, decimalPlaces))
+                                add("تعداد برش‌ها" to sheet.cutSteps.size.toString())
+                                add("طول کل برش" to MeasurementUnits.fromMillimetres(currentSheetCutLength, unitSystem, decimalPlaces, fractionDenominator))
+                                currentBandingStats.forEach { (type, length) -> add(type to String.format("%.2f m", length)) }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+
+    if (activeDialog == "cuts") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("ترتیب برش · ورق ${sheet?.index ?: 0}") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    sheet?.cutSteps?.forEach { cut ->
+                        val axis = if (cut.axis == CutAxis.VERTICAL) "عمودی" else "افقی"
+                        val coordinate = if (cut.axis == CutAxis.VERTICAL) cut.x1Mm else cut.y1Mm
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(cut.number.toString(), Modifier.width(28.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(cut.partName, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
+                            Text("$axis · " + MeasurementUnits.fromMillimetres(coordinate, unitSystem, decimalPlaces, fractionDenominator), fontSize = 11.sp)
+                        }
+                        HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+                    }
+                    sheet?.let {
+                        OutlinedButton(
+                            onClick = { activeDialog = ""; onStartWorkshop(it) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        ) { Text("شروع راهنمای برش مرحله‌به‌مرحله") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+
+    if (activeDialog == "unplaced") {
+        AlertDialog(
+            onDismissRequest = { activeDialog = "" },
+            title = { Text("قطعات جا نشده") },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (output.unplaced.isEmpty()) {
+                        Text("تمام قطعات جاگذاری شده‌اند.")
+                    } else {
+                        output.unplaced.forEach { part ->
+                            Text(
+                                part.name + " · " +
+                                    MeasurementUnits.fromMillimetres(part.width, unitSystem, decimalPlaces, fractionDenominator) +
+                                    " × " +
+                                    MeasurementUnits.fromMillimetres(part.height, unitSystem, decimalPlaces, fractionDenominator) +
+                                    " · تعداد " + part.quantity,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(vertical = 5.dp)
+                            )
+                            HorizontalDivider(color = Color(0xFFE6E6E6), thickness = 0.5.dp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { activeDialog = "" }) { Text("بستن") }
+            }
+        )
+    }
+}
+
+
+
+@Composable
+internal fun StockInventoryBatchQuantityCell(
+    quantity: Int,
+    modifier: Modifier = Modifier,
+    testTag: String = "stock-batch-quantity",
+    onClick: () -> Unit
+) {
+    Box(
+        modifier
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Text(
+            quantity.toString(),
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Blue,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+            ),
+            maxLines = 1,
+            softWrap = false
+        )
+    }
 }
 
 @Composable
@@ -2602,10 +3423,11 @@ internal fun optimizeFromInventory(
     cuttingOptions: CuttingOptions = CuttingOptions(),
     considerMaterials: Boolean = false,
     considerGrainDirection: Boolean = false,
-    considerThickness: Boolean = false
+    considerThickness: Boolean = false,
+    onProgress: ((Int) -> Unit)? = null
 ): CuttingResult {
     require(inventory.any { it.enabled }) { "هیچ ورق فعالی در موجودی وجود ندارد." }
-    data class StockKey(val width: Int, val height: Int, val material: String, val grain: String, val thickness: Int)
+    data class StockKey(val cuttingWidth: Int, val cuttingHeight: Int, val material: String, val grain: String, val thickness: Int)
     data class StockBatch(
         val width: Int,
         val height: Int,
@@ -2617,11 +3439,13 @@ internal fun optimizeFromInventory(
     )
     data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>, val placedCount: Int)
 
-    val batches = inventory.filter { it.enabled }.groupBy { StockKey(it.widthMm, it.heightMm, it.material, it.grainDirection, it.thicknessMm) }
-        .map { entry ->
+    val batches = inventory.filter { it.enabled }.groupBy { stock ->
+        val dimensions = stock.toCuttingSheetDimensions()
+        StockKey(dimensions.widthMm, dimensions.heightMm, stock.material, stock.grainDirection, stock.thicknessMm)
+    }.map { entry ->
             StockBatch(
-                entry.key.width,
-                entry.key.height,
+                entry.key.cuttingWidth,
+                entry.key.cuttingHeight,
                 entry.key.material,
                 entry.key.grain,
                 entry.key.thickness,
@@ -2634,9 +3458,32 @@ internal fun optimizeFromInventory(
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
     val priority = optimizationPriority.coerceIn(0, 3)
+    val maximumRounds = batches.sumOf { it.quantity }.coerceAtLeast(1)
+    var completedRounds = 0
+    var lastReportedProgress = 0
+    fun reportProgress(fraction: Double) {
+        val percent = (fraction.coerceIn(0.0, 1.0) * 100.0)
+            .toInt()
+            .coerceIn(lastReportedProgress, 100)
+        if (percent > lastReportedProgress) {
+            lastReportedProgress = percent
+            onProgress?.invoke(percent)
+        }
+    }
+    onProgress?.invoke(0)
 
     while (remaining.isNotEmpty()) {
-        val candidates = batches.mapIndexedNotNull { index, batch ->
+        val activeBatches = batches.withIndex().filter { it.value.quantity > 0 }
+        if (activeBatches.isEmpty()) break
+        val candidates = activeBatches.mapIndexedNotNull { candidatePosition, indexedBatch ->
+            val index = indexedBatch.index
+            val batch = indexedBatch.value
+            fun reportCandidateProgress(candidatePercent: Int) {
+                val withinRound = (candidatePosition + candidatePercent.coerceIn(0, 100) / 100.0) /
+                    activeBatches.size.toDouble()
+                reportProgress((completedRounds + withinRound) / maximumRounds.toDouble())
+            }
+            try {
             if (batch.quantity <= 0) return@mapIndexedNotNull null
             val eligibleParts = remaining.filter { part ->
                 val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
@@ -2658,7 +3505,8 @@ internal fun optimizeFromInventory(
                     kerfMm,
                     eligibleParts,
                     cuttingOptions.copy(optimizationPriority = priority),
-                    maxSheets = 1
+                    maxSheets = 1,
+                    onProgress = ::reportCandidateProgress
                 )
             }.getOrNull() ?: return@mapIndexedNotNull null
             val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
@@ -2667,18 +3515,23 @@ internal fun optimizeFromInventory(
             val afterCount = after.sumOf { it.quantity }
             if (afterCount >= beforeCount) return@mapIndexedNotNull null
             Candidate(index, firstSheet, after, beforeCount - afterCount)
+            } finally {
+                reportCandidateProgress(100)
+            }
         }
 
         val best = when (priority) {
             1 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
             )
             2 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.sheetArea }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
             )
@@ -2688,11 +3541,13 @@ internal fun optimizeFromInventory(
                         candidate.sheet.placements.map { it.part.id }.distinct().size
                     }
                     .thenByDescending { it.sheet.usedArea }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
             )
             else -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
+                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.sheetArea }
@@ -2709,10 +3564,12 @@ internal fun optimizeFromInventory(
             sourceStockId = consumedStockId
         )
         selectedBatch.quantity--
+        completedRounds++
         remaining = best.remaining
         if (onlyOneSheet) break
     }
 
+    reportProgress(1.0)
     return CuttingResult(chosenSheets, remaining, kerfMm)
 }
 
@@ -2789,17 +3646,68 @@ internal fun SheetPreview(
     filledPanels: Boolean = true,
     showCutOrder: Boolean = false,
     showBandingMarkers: Boolean = true,
-    highlightedCutNumber: Int? = null
+    highlightedCutNumber: Int? = null,
+    allowFullScreen: Boolean = true,
+    onExitFullScreen: (() -> Unit)? = null,
+    fullScreenMode: Boolean = false
 ) {
-    var zoom by remember(sheet.index) { mutableFloatStateOf(1f) }
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.toFloat().coerceAtLeast(1f)
+    val screenHeightDp = configuration.screenHeightDp.toFloat().coerceAtLeast(1f)
+    val normalFitScale = min(
+        screenWidthDp / sheet.sheetWidth.coerceAtLeast(1),
+        screenHeightDp / sheet.sheetHeight.coerceAtLeast(1)
+    )
+    val rotatedFitScale = min(
+        screenWidthDp / sheet.sheetHeight.coerceAtLeast(1),
+        screenHeightDp / sheet.sheetWidth.coerceAtLeast(1)
+    )
+    val bestFullscreenRotation = fullScreenMode && rotatedFitScale > normalFitScale
+    var zoom by remember(sheet.index, fullScreenMode) { mutableFloatStateOf(1f) }
     var labelScale by remember(sheet.index) { mutableFloatStateOf(1f) }
     var panZoomEnabled by remember(sheet.index) { mutableStateOf(false) }
     var paletteIndex by remember(sheet.index) { mutableIntStateOf(0) }
     var dimensionsVisible by remember(sheet.index, showDimensions) { mutableStateOf(showDimensions) }
     var cutOrderVisible by remember(sheet.index, showCutOrder) { mutableStateOf(showCutOrder) }
-    var rotated90 by remember(sheet.index) { mutableStateOf(false) }
+    var rotated90 by remember(sheet.index, fullScreenMode, configuration.screenWidthDp, configuration.screenHeightDp) {
+        mutableStateOf(bestFullscreenRotation)
+    }
     var panX by remember(sheet.index) { mutableFloatStateOf(0f) }
     var panY by remember(sheet.index) { mutableFloatStateOf(0f) }
+    var fullScreenPreview by remember(sheet.index) { mutableStateOf(false) }
+    if (allowFullScreen && fullScreenPreview) {
+        Dialog(
+            onDismissRequest = { fullScreenPreview = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                Modifier.fillMaxSize().testTag("mdfcut-fullscreen-sheet"),
+                color = Color(0xFFF1F2F3)
+            ) {
+                SheetPreview(
+                    sheet = sheet,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                    showLabels = showLabels,
+                    unitSystem = unitSystem,
+                    decimalPlaces = decimalPlaces,
+                    fractionDenominator = fractionDenominator,
+                    showDimensions = showDimensions,
+                    filledPanels = filledPanels,
+                    showCutOrder = showCutOrder,
+                    showBandingMarkers = showBandingMarkers,
+                    highlightedCutNumber = highlightedCutNumber,
+                    allowFullScreen = false,
+                    onExitFullScreen = { fullScreenPreview = false },
+                    fullScreenMode = true
+                )
+            }
+        }
+    }
 
     // Muted, colour-filled panels inspired by Cut List Optimizer.
     // A panel keeps the same colour for every copy of the same part ID.
@@ -2845,8 +3753,8 @@ internal fun SheetPreview(
                     ).any(String::isNotBlank)
                 }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(Modifier.width(13.dp).height(3.dp).background(Color(0xFFE08A36)))
-                    Text("بانداژ", fontSize = 9.sp, color = Color(0xFF9A632B))
+                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))) }
+                    Text("نوار PVC", fontSize = 9.sp, color = Color(0xFF9A632B))
                 }
                 Spacer(Modifier.width(7.dp))
             }
@@ -2867,6 +3775,85 @@ internal fun SheetPreview(
                 fontSize = 11.sp,
                 color = Color(0xFF8B8374)
             )
+        }
+
+        HorizontalDivider(color = Color(0xFFDCE1E4), thickness = 0.7.dp)
+        // Keep all diagram controls in a fixed strip outside the drawing area.
+        // This is the CutList Optimizer interaction order: lock, reset, zoom,
+        // text size, palette, dimensions, cut order and orientation.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(Color.White)
+                .padding(horizontal = 3.dp, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Scrollable diagram actions stay separate from the pinned full-screen action.
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
+                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f }, enabled = resetEnabled, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(2.50f) }, enabled = labelScale < 2.50f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 2.50f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.60f) }, enabled = labelScale > 0.60f, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.60f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
+            }
+            }
+            if (allowFullScreen) {
+                IconButton(
+                    onClick = { fullScreenPreview = true },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Fullscreen,
+                        contentDescription = "نمایش تمام‌صفحه",
+                        tint = toolbarTint,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            } else if (onExitFullScreen != null) {
+                IconButton(
+                    onClick = onExitFullScreen,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "بستن تمام‌صفحه",
+                        tint = toolbarTint,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
         }
 
         Box(
@@ -2953,14 +3940,14 @@ internal fun SheetPreview(
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val hatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(24, 174, 144, 83)
+                    color = android.graphics.Color.argb(24, 118, 132, 140)
                     strokeWidth = 0.8.dp.toPx()
                 }
                 sheet.offcuts.forEach { offcut ->
                     val (origin, rectSize) = mappedRect(offcut.x, offcut.y, offcut.width, offcut.height)
-                    drawRect(Color(0xFFFFFAED), origin, rectSize)
+                    drawRect(Color.White, origin, rectSize)
                     drawRect(
-                        Color(0xFFE7DDBF),
+                        Color(0xFFD4DADD),
                         origin,
                         rectSize,
                         style = Stroke(width = 0.75.dp.toPx())
@@ -2997,6 +3984,8 @@ internal fun SheetPreview(
                         val offcutLabel = MeasurementUnits.panelDimensionsLabel(offcutWidth, offcutHeight, unitSystem, decimalPlaces, fractionDenominator)
                         offcutPaint.textSize = (min(rectSize.width, rectSize.height) * 0.13f)
                             .coerceIn(7.sp.toPx(), 9.sp.toPx())
+                            .times(labelScale)
+                            .coerceAtMost(22.sp.toPx())
                         if (offcutPaint.measureText(offcutLabel) <= rectSize.width - 6.dp.toPx()) {
                             native.drawText(
                                 offcutLabel,
@@ -3043,16 +4032,18 @@ internal fun SheetPreview(
                     if (showBandingMarkers) {
                         val turns = (if (placement.rotated) 1 else 0) + (if (rotated90) 1 else 0)
                         val bands = rotateEdgeBandingForSheetDisplay(placement.part, turns)
-                        val bandStroke = (min(rectSize.width, rectSize.height) * 0.025f)
-                            .coerceIn(2.dp.toPx(), 3.dp.toPx())
-                        val inset = bandStroke * 0.7f
-                        val bandColor = Color(0xFFE08A36)
+                        val bandStroke = (min(rectSize.width, rectSize.height) * 0.012f)
+                            .coerceIn(1.0.dp.toPx(), 1.4.dp.toPx())
+                        val inset = bandStroke * 1.2f
+                        val bandColor = Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB)
+                        val bandPathEffect = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))
                         if (bands.top.isNotBlank()) {
                             drawLine(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.bottom.isNotBlank()) {
@@ -3060,7 +4051,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + rectSize.height - inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.left.isNotBlank()) {
@@ -3068,7 +4060,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + inset, origin.y + inset),
                                 Offset(origin.x + inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                         if (bands.right.isNotBlank()) {
@@ -3076,7 +4069,8 @@ internal fun SheetPreview(
                                 bandColor,
                                 Offset(origin.x + rectSize.width - inset, origin.y + inset),
                                 Offset(origin.x + rectSize.width - inset, origin.y + rectSize.height - inset),
-                                strokeWidth = bandStroke
+                                strokeWidth = bandStroke,
+                                pathEffect = bandPathEffect
                             )
                         }
                     }
@@ -3097,8 +4091,10 @@ internal fun SheetPreview(
                     )
                     val centerX = origin.x + rectSize.width / 2f
                     val centerY = origin.y + rectSize.height / 2f
-                    val preferredTextSize = (min(rectSize.width, rectSize.height) * 0.13f * labelScale)
+                    val preferredTextSize = (min(rectSize.width, rectSize.height) * 0.13f)
                         .coerceIn(7.sp.toPx(), 10.sp.toPx())
+                        .times(labelScale)
+                        .coerceAtMost(24.sp.toPx())
                     var widthTextDrawn = false
                     var heightTextDrawn = false
 
@@ -3148,7 +4144,7 @@ internal fun SheetPreview(
 
                         // Very small panels fall back to a compact combined size rather than
                         // silently losing their measurements.
-                        if (!widthTextDrawn && !heightTextDrawn) {
+                        if (!widthTextDrawn || !heightTextDrawn) {
                             val compactLabel = MeasurementUnits.panelDimensionsLabel(
                                 panelWidthMm,
                                 panelHeightMm,
@@ -3156,24 +4152,25 @@ internal fun SheetPreview(
                                 decimalPlaces,
                                 fractionDenominator
                             )
-                            panelDimensionPaint.textSize = 7.sp.toPx()
+                            val shortSide = min(rectSize.width, rectSize.height)
+                            val longSide = maxOf(rectSize.width, rectSize.height)
+                            panelDimensionPaint.textSize = (shortSide * 0.72f).coerceAtMost(5.sp.toPx() * labelScale)
                             while (
-                                panelDimensionPaint.measureText(compactLabel) > rectSize.width - 4.dp.toPx() &&
-                                panelDimensionPaint.textSize > 5.5.sp.toPx()
+                                panelDimensionPaint.measureText(compactLabel) > longSide - 2.dp.toPx() &&
+                                panelDimensionPaint.textSize > 1.2.sp.toPx()
                             ) {
-                                panelDimensionPaint.textSize -= 0.5f.sp.toPx()
+                                panelDimensionPaint.textSize -= 0.25f.sp.toPx()
                             }
-                            if (
-                                rectSize.width >= 16.dp.toPx() &&
-                                rectSize.height >= 12.dp.toPx() &&
-                                panelDimensionPaint.measureText(compactLabel) <= rectSize.width - 3.dp.toPx()
-                            ) {
-                                native.drawText(
-                                    compactLabel,
-                                    centerX,
-                                    centerY + panelDimensionPaint.textSize * 0.35f,
-                                    panelDimensionPaint
-                                )
+                            if (longSide >= 8.dp.toPx() && shortSide >= 1.2.dp.toPx() &&
+                                panelDimensionPaint.measureText(compactLabel) <= longSide - 1.dp.toPx()) {
+                                if (rectSize.width >= rectSize.height) {
+                                    native.drawText(compactLabel, centerX, centerY + panelDimensionPaint.textSize * 0.35f, panelDimensionPaint)
+                                } else {
+                                    native.save()
+                                    native.rotate(-90f, centerX, centerY)
+                                    native.drawText(compactLabel, centerX, centerY + panelDimensionPaint.textSize * 0.35f, panelDimensionPaint)
+                                    native.restore()
+                                }
                             }
                         }
                     }
@@ -3181,17 +4178,17 @@ internal fun SheetPreview(
                     val labelText = if (showLabels) panelLabelForOutput(placement.part.label) else ""
                     if (
                         labelText.isNotBlank() &&
-                        rectSize.width >= 48.dp.toPx() &&
-                        rectSize.height >= 38.dp.toPx()
+                        rectSize.width >= 12.dp.toPx() &&
+                        rectSize.height >= 4.dp.toPx()
                     ) {
-                        panelLabelPaint.textSize = (preferredTextSize * 0.9f).coerceIn(7.sp.toPx(), 9.sp.toPx())
+                        panelLabelPaint.textSize = (preferredTextSize * 0.75f).coerceAtMost(18.sp.toPx())
                         while (
-                            panelLabelPaint.measureText(labelText) > rectSize.width - 12.dp.toPx() &&
-                            panelLabelPaint.textSize > 6.sp.toPx()
+                            panelLabelPaint.measureText(labelText) > rectSize.width - 2.dp.toPx() &&
+                            panelLabelPaint.textSize > 2.5.sp.toPx()
                         ) {
                             panelLabelPaint.textSize -= 0.5f.sp.toPx()
                         }
-                        if (panelLabelPaint.measureText(labelText) <= rectSize.width - 8.dp.toPx()) {
+                        if (panelLabelPaint.measureText(labelText) <= rectSize.width - 1.dp.toPx()) {
                             native.drawText(
                                 labelText,
                                 centerX,
@@ -3223,7 +4220,8 @@ internal fun SheetPreview(
                         cutPaint.color = if (isHighlighted) android.graphics.Color.rgb(230, 126, 0)
                         else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.rgb(190, 65, 65)
                         else android.graphics.Color.rgb(55, 96, 145)
-                        cutPaint.textSize = if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()
+                        cutPaint.textSize = ((if (isHighlighted) 11.sp.toPx() else 9.sp.toPx()) * labelScale)
+                            .coerceAtMost(22.sp.toPx())
                         native.drawText(
                             (index + 1).toString(),
                             (start.x + end.x) / 2f,
@@ -3245,7 +4243,7 @@ internal fun SheetPreview(
                     val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(192, 91, 91)
                         strokeWidth = 1.dp.toPx()
-                        textSize = 9.sp.toPx() * labelScale
+                        textSize = (9.sp.toPx() * labelScale).coerceAtMost(22.sp.toPx())
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
@@ -3301,48 +4299,7 @@ internal fun SheetPreview(
             }
         }
 
-        HorizontalDivider(color = Color(0xFFDCE1E4), thickness = 0.7.dp)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .background(Color.White)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 3.dp, vertical = 1.dp),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { cutOrderVisible = !cutOrderVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.FormatListNumbered, contentDescription = "نمایش ترتیب برش", tint = if (cutOrderVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { dimensionsVisible = !dimensionsVisible }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Straighten, contentDescription = "نمایش ابعاد", tint = if (dimensionsVisible) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { paletteIndex = (paletteIndex + 1) % palettes.size }, enabled = filledPanels, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Palette, contentDescription = "تغییر رنگ قطعات", tint = if (filledPanels) Blue else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale - 0.15f).coerceAtLeast(0.75f) }, enabled = labelScale > 0.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextDecrease, contentDescription = "کاهش اندازه نوشته‌ها", tint = if (labelScale > 0.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { labelScale = (labelScale + 0.15f).coerceAtMost(1.75f) }, enabled = labelScale < 1.75f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.TextIncrease, contentDescription = "افزایش اندازه نوشته‌ها", tint = if (labelScale < 1.75f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.55f) }, enabled = zoom > 0.55f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomOut, contentDescription = "کوچک‌نمایی", tint = if (zoom > 0.55f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(3.5f) }, enabled = zoom < 3.5f, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.ZoomIn, contentDescription = "بزرگ‌نمایی", tint = if (zoom < 3.5f) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(19.dp))
-            }
-            IconButton(onClick = { rotated90 = !rotated90; panX = 0f; panY = 0f }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.Rotate90DegreesCcw, contentDescription = "چرخش ۹۰ درجه", tint = if (rotated90) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { zoom = 1f; labelScale = 1f; panX = 0f; panY = 0f }, enabled = resetEnabled, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.RestartAlt, contentDescription = "بازنشانی نمایش", tint = if (resetEnabled) toolbarTint else Color(0xFFBFC7CB), modifier = Modifier.size(18.dp))
-            }
-            IconButton(onClick = { panZoomEnabled = !panZoomEnabled }, modifier = Modifier.size(34.dp)) {
-                Icon(if (panZoomEnabled) Icons.Filled.LockOpen else Icons.Filled.Lock, contentDescription = "فعال‌سازی جابه‌جایی و بزرگ‌نمایی", tint = if (panZoomEnabled) Blue else toolbarTint, modifier = Modifier.size(18.dp))
-            }
-        }
+
     }
 }
 

@@ -1,0 +1,34 @@
+name: CutList Optimizer browser probe
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "scripts/cutlistoptimizer-five-run-benchmark.mjs"
+      - "benchmark/cutlistoptimizer_100_parts.csv"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect-reference-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run five ordered 100-panel CutList Optimizer comparisons
+        run: node scripts/cutlistoptimizer-five-run-benchmark.mjs
+      - name: Upload browser probe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CutList-Optimizer-browser-probe
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7

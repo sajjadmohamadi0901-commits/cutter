@@ -2,14 +2,14 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.13.8
+## Current version — 0.16.5
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
 - Keep the parts-table column separators and grain/actions heading aligned with the editable row grid.
 - The raw-sheet entry grid starts with two blank rows, automatically adds a blank row when the last stock batch is completed, and uses compact right-to-left columns that fit the phone width without horizontal scrolling.
 - Available stock dimensions and quantity are read from the Inventory table.
-- Each stock row stores its own material, thickness and grain direction; saved inventory metadata and offcut dimensions can be edited later.
+- Each stock row stores its own material, thickness and grain direction; saved inventory metadata and offcut dimensions can be edited later. Equivalent saved sheets are grouped with an editable quantity; changing the quantity creates or removes individual physical stock records.
 - Exact stock-batch identity is retained during optimization so only the physical sheets actually selected are consumed.
 - Part details can store an individual panel thickness; optional thickness matching prevents a part from being assigned to an incompatible stock sheet.
 - Create, switch, duplicate, rename and delete locally saved projects.
@@ -17,20 +17,23 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Create and restore password-protected encrypted backups using PBKDF2-HMAC-SHA256 and AES-256-GCM authentication; the password is never stored in the backup.
 
 ### Options and settings
-- Choose one of four optimization priorities: fit all parts (maximize placed quantity, then prefer more distinct part rows and placed panel area), balanced / less waste, fewer cuts, or less stock-sheet area. Reusable-offcut quality is used as a tie-breaker.
+- Choose one of four optimization priorities: least wasted area, fewer cuts, smaller stock sheets first, or MDFCut's fit-all-parts mode (maximize placed quantity, then distinct part rows and placed panel area). These map to the public CutList priority concepts; reusable-offcut quality is a later tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
-- The optimizer automatically compares short-side fit, area fit, long-side fit and bottom-left placement heuristics in addition to multiple part orderings and guillotine split directions. Large orders use a bounded subset to keep compute time controlled.
+- The optimizer evaluates up to 224 deterministic placement-score candidates for jobs up to 500 panels and retains a strict 100-candidate budget for larger jobs. Fourteen ordering families include the established area/side/shape orderings plus two stock-aware strategies: tightest feasible stock-fit slack first and panel aspect-ratio proximity to the stock sheet. The 224 small-job candidates complete four passes across 14 orderings × four guillotine split strategies; the final pass includes saw-path-aware scoring. Large jobs use 80 evenly sampled legacy feature pairs and 20 saw-path-aware pairs, covering all ten legacy primary and secondary features. The canonical source order and generated candidate set are independent of the order in which input rows are entered. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
+- Inventory stock dimensions are converted from the visible Width × Length columns to the cutting engine's Length × Width axes at one shared boundary. This keeps stock selection, placement and unplaced-part diagnostics consistent for rectangular sheets, including long narrow panels.
+- A black-box reference probe suite contains eight small, controlled CSV cutlists. Automated tests log the physical layout signature, sheets, placed/unplaced pieces, cuts, total saw travel, waste and reusable offcuts, and verify row-order and grouped-quantity equivalence. The same CSVs can be loaded into CutList Optimizer under identical stock and cutting settings to compare behavior without guessing the hidden implementation.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
-- Inventory sheet selection evaluates only the next single-sheet layout for each stock batch, then repeats with the remaining panels. It no longer simulates all later sheets just to compare the first one.
+- The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.
+- Inventory sheet selection evaluates the next single-sheet layout for each stock batch, compares placed quantity, unused area, cut count or stock size according to the selected priority, then repeats with the remaining panels.
 - Every selected cutting plan is checked for panel/offcut overlap, trim-boundary violations, panel-rotation consistency, used-area consistency, trim-area consistency and cut-line geometry. Rectangle overlap checks use a sweep line with compressed Y intervals.
 - Unplaced panels show a reason: stock compatibility mismatch, size/trim/kerf restriction, single-sheet mode or insufficient compatible inventory.
 - The part-entry grid displays at least five vertically stacked editable rows, automatically adds a blank row when the last row is completed, and keeps dimensions, quantity, banding, label, optional material and grain controls inside the screen width in right-to-left column order, matching CutList Optimizer; empty input cells show no leftover placeholder words; numeric values are right-aligned while digit strings retain normal numeric order; quantity starts blank and keyboard Next moves between input fields.
 - Banding can be typed directly in a row and is assigned to all four edges; the part-details dialog retains independent per-edge banding control.
-- Cutting-diagram labels remain readable when zooming because text size scales with the view.
+- Cutting-diagram labels remain readable when zooming because text size scales with the view. The A+/A− controls also scale panel dimensions, part names, offcut labels, cut-order numbers and outer sheet dimensions independently of zoom.
 - The interface uses a blue accent and compact option controls; measurement choices are limited to Generic, millimetres and centimetres.
-- Automatic optimization first fits the maximum number of parts, then minimizes stock-sheet count, then unrecoverable waste; remaining offcuts are considered for reuse.
-- Per-sheet results appear before overall statistics. The selected cutting map can be sent directly to the Android system print dialog.
+- The default least-waste search accounts for every panel first, then minimizes total unused stock area and total saw-path length before using cut count as a tie-breaker; MDFCut's internal kerf/scrap classification and reusable-offcut shape are later tie-breakers. The dedicated fewest-cuts priority remains count-first. The engine returns one best plan containing all required sheet layouts, not a list of intermediate candidates.
+- After calculation, a dedicated results workspace replaces the input form. Sheet navigation stays at the top while the large cutting map fills the available area; statistics, cut sequence, unplaced panels, image, print, SVG, DXF, Excel and offcut actions remain available from a compact bottom strip.
 - Panel dimensions printed inside sheet diagrams always use centimetres with at most one decimal place; unnecessary trailing zeroes are omitted from displayed measurements (for example, 279.00 becomes 279 and 40.20 becomes 40.2). Dimensions for each panel are shown together on one line (for example, 40×20). Outer sheet dimensions and exported reports retain their existing formatting.
 - Cutting calculations run on a background dispatcher, keeping the interface responsive during longer searches and showing an in-progress indicator.
 - Each part can independently allow or forbid 90° rotation; when grain matching is enabled, defined grain direction automatically locks 90° rotation to protect the grain.
@@ -38,7 +41,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Units in the interface: generic, mm and cm. Legacy inch-formatted projects open in millimetres; stored dimensions remain in millimetres.
 - Dimension order: length × width or width × length.
 - Decimal precision for input and displayed measurements.
-- Minimum reusable offcut dimension.
+- Minimum trim dimension is applied during placement: candidate layouts that would create strips narrower than the selected threshold are rejected (unless the panel exactly fills that side).
 - Group identical sheet layouts: Auto, Always or Never.
 - Four-side raw-sheet edge trim is editable independently for top, right, bottom and left in Settings; values are preserved when measurement units change.
 - Fraction precision can be selected from 1/2 through 1/64 for fractional dimension entry.

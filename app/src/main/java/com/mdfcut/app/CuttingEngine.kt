@@ -88,46 +88,181 @@ internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality
   largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
  )
 }
+internal fun totalPlacedPanelArea(result: CuttingResult): Long =
+ result.sheets.sumOf { sheet ->
+  sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
+ }
+
+internal fun totalUnusedStockArea(result: CuttingResult): Long =
+ result.sheets.sumOf { sheet -> (sheet.sheetArea - sheet.usedArea).coerceAtLeast(0L) }
+
+internal fun totalCutCount(result: CuttingResult): Int =
+ result.sheets.sumOf { it.cutSteps.size }
+
+/** Sum the actual lengths of all generated saw paths, retaining half-millimetre kerf centres. */
+internal fun totalCutLengthMm(result: CuttingResult): Double =
+ result.sheets.sumOf { sheet ->
+  sheet.cutSteps.sumOf { step ->
+   kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
+  }
+ }
+
+/** Least-unused-stock-area objective; shorter saw travel precedes cut count when stock use ties. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
+  .thenBy { totalUnusedStockArea(it) }
+  .thenBy { totalCutLengthMm(it) }
+  .thenBy { totalCutCount(it) }
   .thenBy { it.wasteArea }
   .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
 
-/**
- * Explicit "fit all parts" objective: first maximize the number of physical panels
- * placed, then prefer layouts that place more panel area before considering sheet
- * count, waste and cut count.
- */
+/** Count distinct source rows represented in a candidate layout. */
+internal fun distinctPlacedPartRows(result: CuttingResult): Int =
+ result.sheets.asSequence()
+  .flatMap { sheet -> sheet.placements.asSequence() }
+  .map { placement -> placement.part.id }
+  .distinct()
+  .count()
+
+/** Fit all physical panels first, then prefer more distinct part rows and more placed area. */
 internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-  .thenByDescending { result ->
-   result.sheets.flatMap { sheet -> sheet.placements }
-    .map { placement -> placement.part.id }.distinct().size
-  }
-  .thenByDescending { result ->
-   result.sheets.sumOf { sheet ->
-    sheet.placements.sumOf { placement -> placement.width.toLong() * placement.height }
-   }
-  }
   .thenBy { it.sheets.size }
-  .thenBy { it.wasteArea }
+  .thenByDescending { distinctPlacedPartRows(it) }
+  .thenByDescending { totalPlacedPanelArea(it) }
   .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
+  .thenByDescending { it.reusableOffcutArea }
+  .thenBy { it.wasteArea }
+  .thenBy { totalCutCount(it) }
+  .thenBy { totalUnusedStockArea(it) }
+
+/** Priorities exposed in MDFCut mirror the public CutList concepts. */
+internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> = when (priority) {
+  1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+   .thenBy { totalCutCount(it) }
+   .thenBy { totalUnusedStockArea(it) }
+   .thenBy { it.wasteArea }
+   .thenByDescending { reusableOffcutQuality(it) }
+  2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+   .thenBy { it.sheets.sumOf { sheet -> sheet.sheetArea } }
+   .thenBy { totalUnusedStockArea(it) }
+   .thenBy { it.wasteArea }
+   .thenBy { totalCutCount(it) }
+  3 -> fitAllPartsComparator()
+  else -> materialEfficiencyComparator()
+}
+
+/** Return the shorter local guillotine split, or null when both cut orders tie. */
+internal fun shortestSawPathPrefersVerticalFirst(
+ rectWidth: Int,
+ rectHeight: Int,
+ placedWidth: Int,
+ placedHeight: Int
+): Boolean? {
+ val verticalFirstLength = rectHeight.toLong() + placedWidth
+ val horizontalFirstLength = rectWidth.toLong() + placedHeight
+ return when {
+  verticalFirstLength < horizontalFirstLength -> true
+  horizontalFirstLength < verticalFirstLength -> false
+  else -> null
+ }
+}
+
+/** Actual incremental saw travel for one guillotine placement and its selected split order. */
+internal fun localSawPathLengthMm(
+ rectWidth: Int,
+ rectHeight: Int,
+ placedWidth: Int,
+ placedHeight: Int,
+ verticalFirst: Boolean
+): Long {
+ val gapW = rectWidth - placedWidth
+ val gapH = rectHeight - placedHeight
+ return when {
+  gapW > 0 && gapH > 0 -> if (verticalFirst) {
+   rectHeight.toLong() + placedWidth
+  } else {
+   rectWidth.toLong() + placedHeight
+  }
+  gapW > 0 -> rectHeight.toLong()
+  gapH > 0 -> rectWidth.toLong()
+  else -> 0L
+ }
+}
+
+/** Retain the established 100 score pairs and append 21 pairs that include saw-path cost. */
+internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
+ require(mode in 0..120) { "Placement score mode is outside the supported range." }
+ if (mode < 100) return (mode / 10) to (mode % 10)
+ return when (mode) {
+  in 100..109 -> 10 to (mode - 100)
+  in 110..119 -> (mode - 110) to 10
+  else -> 10 to 10
+ }
+}
 
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
-internal fun placementScoringModesFor(totalPieces: Long): List<Int> = when {
- totalPieces <= 100L -> listOf(0, 1, 2, 3)
- totalPieces <= 1_000L -> listOf(0, 1, 2)
- else -> listOf(0, 2)
+/**
+ * Search 224 score candidates for up to 500 panels and 100 for larger jobs.
+ * The small-job pool covers four passes across 14 orderings and four split directions.
+ */
+internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
+ if (totalPieces > 500L) {
+  // Keep the large-job budget at 100 candidates while reserving one fifth for
+  // saw-path-aware scoring. A coprime stride samples the legacy 10×10 feature
+  // grid evenly: all primary and secondary features remain represented.
+  val legacyCandidates = List(80) { index -> (index * 13) % 100 }
+  val sawPathCandidates = List(20) { index ->
+   if (index < 10) 100 + index else 110 + (index - 10)
+  }
+  return legacyCandidates + sawPathCandidates
+ }
+ // Four full passes across 14 part-ordering families × 4 split strategies.
+ // Legacy feature pairs remain present; the final pass is saw-path-aware.
+ val legacyCandidates = List(168) { index -> index % 100 }
+ val sawPathCandidates = List(56) { index -> 100 + (index % 21) }
+ return legacyCandidates + sawPathCandidates
+}
+
+/* Start with 13, then choose the next coprime stride for the current search-space size. */
+private const val ORDERING_SPLIT_SAMPLING_STRIDE = 13
+
+private fun greatestCommonDivisor(first: Int, second: Int): Int {
+ var a = first
+ var b = second
+ while (b != 0) {
+  val remainder = a % b
+  a = b
+  b = remainder
+ }
+ return a
+}
+
+/** Map each candidate round-robin across every part-ordering / split-direction pair. */
+internal fun placementOrderingAndSplitFor(
+ strategyIndex: Int,
+ orderingCount: Int,
+ splitCount: Int
+): Pair<Int, Int> {
+ require(strategyIndex >= 0) { "Strategy index cannot be negative." }
+ require(orderingCount > 0 && splitCount > 0) { "Ordering and split counts must be positive." }
+ val pairCount = orderingCount * splitCount
+ var stride = ORDERING_SPLIT_SAMPLING_STRIDE
+ while (greatestCommonDivisor(stride, pairCount) != 1) stride++
+ val pairIndex = (strategyIndex * stride) % pairCount
+ return (pairIndex / splitCount) to (pairIndex % splitCount)
 }
 
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
- * operator has no cut-direction preference, all three split-direction strategies.
- * The selected plan is still a heuristic result, not a proof of global optimality.
+ * operator has no cut-direction preference, four split strategies including the locally
+ * shortest saw path. Fourteen ordering families are derived from a canonical source-label/name
+ * sequence, so the tested original and reverse row patterns remain available without making
+ * the result depend on incoming row order. Small and medium jobs receive broader search
+ * coverage; larger jobs retain a bounded 100-candidate search. The selected plan is heuristic,
+ * not a proof of global optimality.
  */
 object CuttingEngine {
  fun optimize(
@@ -136,7 +271,8 @@ object CuttingEngine {
   kerf: Int,
   input: List<Part>,
   options: CuttingOptions = CuttingOptions(),
-  maxSheets: Int? = null
+  maxSheets: Int? = null,
+  onProgress: ((Int) -> Unit)? = null
  ): CuttingResult {
   require(stockW in 1..MAX_DIMENSION_MM && stockH in 1..MAX_DIMENSION_MM) {
    "ابعاد ورق باید بین ۱ تا ۱۰۰٬۰۰۰ میلی‌متر باشد."
@@ -158,7 +294,7 @@ object CuttingEngine {
   require(activeInput.all {
    it.width in 1..MAX_DIMENSION_MM && it.height in 1..MAX_DIMENSION_MM &&
     it.quantity in 1..MAX_TOTAL_PARTS && it.thicknessMm in 1..100
-  }) { "ابعاد، تعداد یا ضخامت قطعات خارج از محدوده مجاز است." }
+  }) { "ابعاد یا ضخامت قطعات خارج از محدوده است؛ تعداد هر ردیف باید بین ۱ تا ۵٬۰۰۰ باشد." }
   require(activeInput.map { it.id }.toSet().size == activeInput.size) {
    "شناسه ردیف قطعات تکراری است؛ فایل ورودی را بررسی کنید."
   }
@@ -169,79 +305,131 @@ object CuttingEngine {
   val area: (Part) -> Long = { it.width.toLong() * it.height }
   val longest: (Part) -> Int = { maxOf(it.width, it.height) }
   val shortest: (Part) -> Int = { minOf(it.width, it.height) }
+
+  // Canonicalize source rows before creating heuristic orderings. This keeps the
+  // candidate set and sampling schedule independent of CSV / UI row order.
+  // The source ID is only the final tie-breaker for otherwise identical records.
+  val canonicalInput = activeInput.sortedWith(
+   compareBy<Part> { it.label.ifBlank { it.name } }
+    .thenBy { it.name }
+    .thenBy { it.width }
+    .thenBy { it.height }
+    .thenBy { it.canRotate }
+    .thenBy { it.quantity }
+    .thenBy { it.material }
+    .thenBy { it.thicknessMm }
+    .thenBy { it.grainDirection }
+    .thenBy { it.edgeBandingConfigured }
+    .thenBy { it.edgeTop }
+    .thenBy { it.edgeLeft }
+    .thenBy { it.edgeBottom }
+    .thenBy { it.edgeRight }
+    .thenBy { it.id }
+  )
+  val canonicalRankById = canonicalInput.mapIndexed { index, part -> part.id to index }.toMap()
+  val canonicalRank: (Part) -> Int = { part -> canonicalRankById.getValue(part.id) }
+  val usableStockW = stockW - trim.left - trim.right
+  val usableStockH = stockH - trim.top - trim.bottom
   val byArea = compareByDescending<Part> { area(it) }
    .thenByDescending { longest(it) }
    .thenByDescending { shortest(it) }
-   .thenBy { it.id }
+   .thenBy { canonicalRank(it) }
 
   // Different deterministic orderings matter for guillotine packing: the first split
-  // changes the free rectangles available to every later part.
+  // changes the free rectangles available to every later part. Every tie is resolved
+  // with the same canonical row rank; no candidate uses the caller's incoming order.
+  val stockFitSlackById = canonicalInput.associate { part ->
+   val fits = listOfNotNull(
+    if (part.width <= usableStockW && part.height <= usableStockH) {
+     (usableStockW - part.width).toLong() + (usableStockH - part.height)
+    } else null,
+    if (part.canRotate && part.height <= usableStockW && part.width <= usableStockH) {
+     (usableStockW - part.height).toLong() + (usableStockH - part.width)
+    } else null
+   )
+   part.id to (fits.minOrNull() ?: Long.MAX_VALUE)
+  }
+  val stockAspectRatio = usableStockW.toDouble() / usableStockH.coerceAtLeast(1)
+  val stockAspectDifferenceById = canonicalInput.associate { part ->
+   val direct = kotlin.math.abs(part.width.toDouble() / part.height.coerceAtLeast(1) - stockAspectRatio)
+   val rotated = if (part.canRotate) {
+    kotlin.math.abs(part.height.toDouble() / part.width.coerceAtLeast(1) - stockAspectRatio)
+   } else Double.POSITIVE_INFINITY
+   part.id to minOf(direct, rotated)
+  }
+
   val orderings = listOf(
-   activeInput.sortedWith(byArea),
-   activeInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.asReversed()
+   canonicalInput.sortedWith(byArea),
+   canonicalInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.asReversed(),
+   // Tightest stock-fit slack first: useful panels that nearly span the stock
+   // are placed before flexible pieces consume the critical free rectangles.
+   canonicalInput.sortedWith(compareBy<Part> { stockFitSlackById.getValue(it.id) }
+    .thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   // Match panel aspect ratio to the stock sheet aspect ratio in either
+   // permitted orientation so similar shapes can share long free rectangles.
+   canonicalInput.sortedWith(compareBy<Part> { stockAspectDifferenceById.getValue(it.id) }
+    .thenByDescending { area(it) }.thenBy { canonicalRank(it) })
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
-  // With no preference, compare horizontal-first, vertical-first and the balanced split.
-  // An explicit user preference is respected and is never overridden by the search.
-  val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2)
+  // With no preference, compare balanced, horizontal-first, vertical-first and a
+  // shortest-local-saw-path split. Explicit user preferences remain unchanged.
+  // The 224-candidate budget covers four passes over 14 orderings × 4 split strategies
+  // The final pass is saw-path-aware; larger jobs keep
+  // the 100-candidate latency cap.
+  val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
-  // Compare free-rectangle scoring heuristics as well as part order and cut direction.
-  // Large jobs use fewer modes to keep calculation time bounded.
   val scoringModes = placementScoringModesFor(totalPieces)
-  val priority = options.optimizationPriority.coerceIn(0, 3)
-  val comparator = when (priority) {
-   1 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-    .thenBy { it.sheets.size }
-    .thenBy { it.wasteArea }
-    .thenByDescending { reusableOffcutQuality(it) }
-   2 -> compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
-    .thenBy { result -> result.sheets.sumOf { it.sheetArea } }
-    .thenBy { it.wasteArea }
-    .thenBy { result -> result.sheets.sumOf { it.cutSteps.size } }
-    .thenByDescending { reusableOffcutQuality(it) }
-   3 -> fitAllPartsComparator()
-   else -> materialEfficiencyComparator()
+  val comparator = cuttingResultComparator(options.optimizationPriority)
+  val expandedOrderings = orderings.map { ordered ->
+   ordered.flatMap { part -> List(part.quantity) { part.copy(quantity = 1) } }
   }
-  // Keep only the best candidate instead of retaining every full layout in memory.
-  // Expand quantities once per part ordering, then reuse that immutable list for each
-  // split and scoring mode. This removes repeated thousands-of-object allocations.
   var bestResult: CuttingResult? = null
-  for (ordered in orderings) {
-   val expandedOrder = ordered.flatMap { part ->
-    List(part.quantity) { part.copy(quantity = 1) }
+  val totalCandidates = scoringModes.size.coerceAtLeast(1)
+  var completedCandidates = 0
+  var lastReportedProgress = 0
+  fun reportProgress(candidateFraction: Double) {
+   val percent = (((completedCandidates + candidateFraction.coerceIn(0.0, 1.0)) / totalCandidates) * 100.0)
+    .toInt().coerceIn(lastReportedProgress, 100)
+   if (percent > lastReportedProgress) {
+    lastReportedProgress = percent
+    onProgress?.invoke(percent)
    }
-   for (strategy in splitStrategies) {
-    val strategyOptions = options.copy(cutOrientationPreference = strategy)
-    for (scoringMode in scoringModes) {
-     val candidate = optimizeSingleOrder(
-      stockW,
-      stockH,
-      kerf,
-      expandedOrder,
-      strategyOptions,
-      scoringMode,
-      maxSheets
-     )
-     val currentBest = bestResult
-     if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
-      bestResult = candidate
-     }
-    }
+  }
+  onProgress?.invoke(0)
+  for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
+   val (orderIndex, splitIndex) = placementOrderingAndSplitFor(
+    strategyIndex, orderings.size, splitStrategies.size
+   )
+   val strategyOptions = options.copy(cutOrientationPreference = splitStrategies[splitIndex])
+   val candidate = optimizeSingleOrder(
+    stockW,
+    stockH,
+    kerf,
+    expandedOrderings[orderIndex],
+    strategyOptions,
+    scoringMode,
+    maxSheets
+   ) { partFraction -> reportProgress(partFraction) }
+   completedCandidates++
+   reportProgress(1.0)
+   val currentBest = bestResult
+   if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
+    bestResult = candidate
    }
   }
   val best = checkNotNull(bestResult)
   validateCuttingResultGeometry(best, options.edgeTrim)
+  onProgress?.invoke(100)
   return best
  }
 
@@ -252,9 +440,10 @@ object CuttingEngine {
   input: List<Part>,
   options: CuttingOptions,
   placementScoringMode: Int,
-  maxSheets: Int?
+  maxSheets: Int?,
+  onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..3) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..120) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -273,7 +462,10 @@ object CuttingEngine {
   val free = mutableListOf<MutableList<FreeRect>>()
   val cuts = mutableListOf<MutableList<CutStep>>()
   val unplaced = mutableListOf<Part>()
-  for (part in expanded) {
+  for ((partIndex, part) in expanded.withIndex()) {
+   fun reportPartCompleted() {
+    onPartProgress?.invoke((partIndex + 1).toDouble() / expanded.size)
+   }
    data class Candidate(val s: Int, val r: Int, val rot: Boolean, val score: Long)
    var best: Candidate? = null
    for (si in free.indices) for (ri in free[si].indices) {
@@ -282,11 +474,16 @@ object CuttingEngine {
      val w = if (rot) part.height else part.width
      val h = if (rot) part.width else part.height
      val gw = r.w - w; val gh = r.h - h
-     val validW = gw == 0 || gw >= kerf
-     val validH = gh == 0 || gh >= kerf
+     val validW = gw == 0 || (gw >= kerf && gw - kerf >= options.minimumTrimDimensionMm)
+     val validH = gh == 0 || (gh >= kerf && gh - kerf >= options.minimumTrimDimensionMm)
      if (w <= r.w && h <= r.h && validW && validH) {
-      val fitScore = placementScore(placementScoringMode, r, w, h)
-      val rotationPenalty = if (options.minimizeRotations && rot) 1_000_000_000_000L else 0L
+      val fitScore = placementScore(
+       placementScoringMode, r, w, h, usableW, usableH,
+       options.cutOrientationPreference, kerf
+      )
+      val rotationPenalty = if (options.minimizeRotations && rot) {
+       2_000_000_000_000_000_000L
+      } else 0L
       val score = fitScore + rotationPenalty
       if (best == null || score < best!!.score) best = Candidate(si, ri, rot, score)
      }
@@ -296,22 +493,36 @@ object CuttingEngine {
     val normalGw = usableW - part.width
     val normalGh = usableH - part.height
     val normal = part.width <= usableW && part.height <= usableH &&
-        (normalGw == 0 || normalGw >= kerf) &&
-        (normalGh == 0 || normalGh >= kerf)
+        (normalGw == 0 || (normalGw >= kerf && normalGw - kerf >= options.minimumTrimDimensionMm)) &&
+        (normalGh == 0 || (normalGh >= kerf && normalGh - kerf >= options.minimumTrimDimensionMm))
     val rotatedGw = usableW - part.height
     val rotatedGh = usableH - part.width
     val rotated = part.canRotate && part.height <= usableW && part.width <= usableH &&
-        (rotatedGw == 0 || rotatedGw >= kerf) &&
-        (rotatedGh == 0 || rotatedGh >= kerf)
-    if (!normal && !rotated) { unplaced += part; continue }
+        (rotatedGw == 0 || (rotatedGw >= kerf && rotatedGw - kerf >= options.minimumTrimDimensionMm)) &&
+        (rotatedGh == 0 || (rotatedGh >= kerf && rotatedGh - kerf >= options.minimumTrimDimensionMm))
+    if (!normal && !rotated) {
+     unplaced += part
+     reportPartCompleted()
+     continue
+    }
     // Inventory selection only needs a candidate's first sheet. Once that sheet
     // exists, panels that do not fit its remaining free rectangles stay unplaced
     // instead of triggering expensive simulations of later sheets.
-    if (maxSheets != null && placements.size >= maxSheets) { unplaced += part; continue }
+    if (maxSheets != null && placements.size >= maxSheets) {
+     unplaced += part
+     reportPartCompleted()
+     continue
+    }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
-     val base = placementScore(placementScoringMode, initialFreeRect, width, height)
-     return base + if (options.minimizeRotations && rotatedCandidate) 1_000_000_000_000L else 0L
+     val base = placementScore(
+      placementScoringMode, initialFreeRect, width, height, usableW, usableH,
+      options.cutOrientationPreference, kerf
+     )
+     val rotationPenalty = if (options.minimizeRotations && rotatedCandidate) {
+      2_000_000_000_000_000_000L
+     } else 0L
+     return base + rotationPenalty
     }
     val normalScore = if (normal) fitScore(part.width, part.height, false) else Long.MAX_VALUE
     val rotatedScore = if (rotated) fitScore(part.height, part.width, true) else Long.MAX_VALUE
@@ -327,7 +538,9 @@ object CuttingEngine {
    val verticalFirst = when (options.cutOrientationPreference) {
     1 -> false // Prefer a horizontal cut line that runs along the sheet width.
     2 -> true  // Prefer a vertical cut line that runs along the sheet length.
-    else -> rw > 0 && (rh <= 0 || rw.toLong()*r.h >= r.w.toLong()*rh)
+    3 -> shortestSawPathPrefersVerticalFirst(r.w, r.h, w, h)
+     ?: (rw > 0 && (rh <= 0 || rw.toLong() * r.h >= r.w.toLong() * rh))
+    else -> rw > 0 && (rh <= 0 || rw.toLong() * r.h >= r.w.toLong() * rh)
    }
    val list = cuts[c.s]
    fun add(axis: CutAxis,x1:Double,y1:Double,x2:Double,y2:Double) {
@@ -352,6 +565,7 @@ object CuttingEngine {
     add(CutAxis.HORIZONTAL,r.x.toDouble(),r.y+h+kerf/2.0,(r.x+r.w).toDouble(),r.y+h+kerf/2.0)
     if (rh>0) free[c.s] += FreeRect(r.x,r.y+h+kerf,r.w,rh)
    }
+   reportPartCompleted()
   }
   val sheets = placements.mapIndexed { i, ps ->
    val offcuts = free[i].filter {
@@ -366,17 +580,63 @@ object CuttingEngine {
   return CuttingResult(sheets,unplacedSummary,kerf)
  }
 
- private fun placementScore(mode: Int, rect: FreeRect, width: Int, height: Int): Long {
+ private fun placementScore(
+  mode: Int,
+  rect: FreeRect,
+  width: Int,
+  height: Int,
+  usableW: Int,
+  usableH: Int,
+  cutOrientationPreference: Int,
+  kerf: Int
+ ): Long {
   val gapW = rect.w - width
   val gapH = rect.h - height
   val shortSide = minOf(gapW, gapH)
   val longSide = maxOf(gapW, gapH)
-  return when (mode) {
-   1 -> rect.w.toLong() * rect.h - width.toLong() * height
-   2 -> longSide.toLong() * 1_000_000L + shortSide
-   3 -> (rect.y + height).toLong() * 1_000_000L + rect.x
-   else -> shortSide.toLong() * 1_000_000L + longSide
+  val unusedArea = rect.w.toLong() * rect.h - width.toLong() * height
+  val edgeContact = (if (rect.x == 0) height else 0) +
+   (if (rect.y == 0) width else 0) +
+   (if (rect.x + width == usableW) height else 0) +
+   (if (rect.y + height == usableH) width else 0)
+  // Modes 0..99 retain the original 10×10 pairs; modes 100..120 add saw-path pairs.
+  // Every feature is normalized to 0..1,000,000 so lexicographic priority is stable
+  // and the score remains far below the separate rotation penalty.
+  fun normalized(value: Long, maximum: Long): Long =
+   ((value.coerceAtLeast(0L) * 1_000_000L) / maximum.coerceAtLeast(1L))
+    .coerceIn(0L, 1_000_000L)
+  val rectArea = rect.w.toLong() * rect.h
+  val sheetArea = usableW.toLong() * usableH
+  val shapeMismatch = kotlin.math.abs(gapW.toLong() * height - gapH.toLong() * width)
+  val remainingW = gapW - kerf
+  val remainingH = gapH - kerf
+  val defaultVerticalFirst = remainingW > 0 &&
+   (remainingH <= 0 || remainingW.toLong() * rect.h >= rect.w.toLong() * remainingH)
+  val verticalFirst = when (cutOrientationPreference) {
+   1 -> false
+   2 -> true
+   3 -> shortestSawPathPrefersVerticalFirst(rect.w, rect.h, width, height)
+    ?: defaultVerticalFirst
+   else -> defaultVerticalFirst
   }
+  val localSawPath = localSawPathLengthMm(rect.w, rect.h, width, height, verticalFirst)
+  val features = longArrayOf(
+   normalized(shortSide.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(longSide.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(unusedArea, rectArea),
+   normalized(kotlin.math.abs(gapW - gapH).toLong(), maxOf(usableW, usableH).toLong()),
+   normalized((rect.y + height).toLong(), (usableH.toLong() + maxOf(usableW, usableH)).coerceAtLeast(1L)),
+   1_000_000L - normalized(edgeContact.toLong(), (2L * (usableW + usableH)).coerceAtLeast(1L)),
+   1_000_000L - normalized(rectArea, sheetArea),
+   normalized(gapW.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
+   normalized(shapeMismatch, rectArea * 2L),
+   normalized(localSawPath, (usableW.toLong() + usableH).coerceAtLeast(1L))
+  )
+  val (primaryFeature, secondaryFeature) = placementScoreFeaturePair(mode)
+  val primary = features[primaryFeature]
+  val secondary = features[secondaryFeature]
+  return primary * 1_000_001L + secondary
  }
 
  private const val MAX_DIMENSION_MM = 100_000

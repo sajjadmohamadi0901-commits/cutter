@@ -22,8 +22,8 @@ android {
   applicationId = "com.mdfcut.app"
   minSdk = 26
   targetSdk = 35
-  versionCode = 36
-  versionName = "0.14.1"
+  versionCode = 60
+  versionName = "0.16.5"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
  signingConfigs {
@@ -71,4 +71,12 @@ dependencies {
  androidTestImplementation("androidx.test:runner:1.6.2")
  debugImplementation("androidx.compose.ui:ui-tooling")
  debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+ testLogging {
+  showStandardStreams = true
+  events("passed", "failed", "skipped")
+ }
 }

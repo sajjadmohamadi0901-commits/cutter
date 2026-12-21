@@ -40,10 +40,10 @@ internal fun diagnoseUnplacedPart(
     if (compatibleStock.isEmpty()) return UnplacedPartReason.NO_COMPATIBLE_STOCK
 
     fun fitsStock(stock: StoredOffcut): Boolean {
-        // Inventory dimensions use widthMm as sheet height and heightMm as sheet width
-        // to preserve MDFCut's established length-first coordinate convention.
-        val usableWidth = stock.heightMm.toLong() - edgeTrim.left - edgeTrim.right
-        val usableHeight = stock.widthMm.toLong() - edgeTrim.top - edgeTrim.bottom
+        // Use the same inventory-to-engine adapter as the real optimizer.
+        val dimensions = stock.toCuttingSheetDimensions()
+        val usableWidth = dimensions.widthMm.toLong() - edgeTrim.left - edgeTrim.right
+        val usableHeight = dimensions.heightMm.toLong() - edgeTrim.top - edgeTrim.bottom
         if (usableWidth <= 0L || usableHeight <= 0L) return false
 
         fun fitsOrientation(width: Int, height: Int): Boolean {

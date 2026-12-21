@@ -1,4 +1,174 @@
-# Changelog
+## 0.16.5 — 2026-12-22\n- Add an end-to-end regression test for 2790 × 80 mm panels against inventory sheets in both visible Width × Length orientations, including the allowed 90° rotation case.\n- Preserve the 0.16.4 stock-axis conversion and optimizer behavior; this release adds verification rather than changing the user interface.\n\n# Changelog
+## 0.16.4 — Fix stock-axis conversion and long narrow panel fit
+- Correct the inventory-to-cutting coordinate mapping: the inventory table stores Width × Length, while the optimizer operates in Length × Width axes. Rectangular stock sheets are now passed to the engine in the same orientation used by the part table.
+- Reuse the same stock-axis adapter in unplaced-part fit diagnostics so the explanation and the actual optimizer agree.
+- Add a regression for a 279 × 8 cm panel on a 280 × 207 cm stock sheet with 3 mm kerf and rotation disabled; it must fit without rotation.
+- Add a kerf/rotation boundary matrix covering 2790 mm, exact sheet-edge fit, a 3 mm kerf remainder, a remainder smaller than kerf, and an allowed 90° rotation.
+- Keep the current simple interface and diagram styling unchanged; this release changes the optimizer's stock geometry mapping and tests only.
+- Increase Android versionCode to 59 and versionName to 0.16.4.
+
+## 0.16.3 — Add black-box reference fingerprint suite
+- Add eight controlled CSV datasets for row-order sensitivity, kerf-boundary fit, rotation, offcut geometry, grouped-versus-expanded quantities, and mixed aspect ratios.
+- Add a repeatable test harness that records sheets, placed/unplaced parts, cuts, total saw travel, waste, reusable offcuts, and a normalized physical-layout signature for every probe.
+- Verify that reversing source rows and grouping identical quantities do not change MDFCut's physical layout when the actual panels are equivalent.
+- Keep the production search budget, geometry rules, and user-facing options unchanged while collecting reference-comparison evidence.
+- Increase Android versionCode to 58 and versionName to 0.16.3.
+
+## 0.16.2 — Improve stock-aware layout search and CutList-style diagram output
+- Expand jobs up to 500 panels to 224 deterministic candidates: four complete passes across 14 part orderings and all four guillotine split strategies, without changing the 100-candidate cap for larger jobs.
+- Add two stock-aware part orderings: tightest feasible stock-fit slack first and aspect-ratio proximity to the stock sheet; precompute their sort keys to avoid repeated work during sorting.
+- Keep the large-job budget at 100 while retaining 80 legacy score pairs and 20 saw-path-aware pairs.
+- Match the reference diagram's muted six-colour palette and navy-blue dashed edge-banding marks across the Compose preview, PDF and SVG. Use the corresponding blue BANDING layer in DXF.
+- Add a tight-kerf adjacency regression, pixel-level emulator verification of blue banding, a 100-million-quantity early-rejection test, and a timed 5,000-panel maximum-input test.
+- Increase Android versionCode to 57 and versionName to 0.16.2.
+
+## 0.16.1 — Include saw-path scoring in the large-job search budget
+- Keep large jobs at 100 candidate evaluations while replacing 20 legacy score pairs with 20 complementary pairs that place local saw-path length in the primary and secondary scoring positions.
+- Sample 80 legacy pairs across the full 10×10 feature grid with a coprime stride, keeping all ten primary and secondary features represented.
+- Preserve the 192-candidate small-job search and all existing geometry, kerf, trim, rotation, grain and inventory rules.
+- Add regression tests for large-job feature coverage and report a reproducible 1,000-panel fractional-centimetre benchmark (placement count, sheets, cuts, saw path, waste and runtime).
+- Increase Android versionCode to 56 and versionName to 0.16.1.
+
+## 0.16.0 — Add local saw-path-aware placement scoring
+- Preserve all 100 established placement-score pairs and append 21 pairs that use the actual incremental saw travel for each candidate placement and cut direction.
+- Under the default least-waste priority, compare total saw-path length before cut count after sheet count and total unused area; the separate fewest-cuts priority remains cut-count-first.
+- Preserve all 144 established search candidates exactly, then add 48 saw-path-aware candidates (one per ordering/split pair) for a 192-candidate small-job search; retain the 100-candidate cap for larger jobs. The five input-order benchmark may improve on, but must not regress beyond, the verified 164,462 mm result.
+- Add unit tests for local two-cut path calculation, score-pair compatibility and expanded candidate coverage.
+- Increase Android versionCode to 55 and versionName to 0.16.0.
+
+## 0.15.9 — Preserve verified short path while canonicalizing source order
+- Build the canonical part sequence from stable source label/name fields, then physical dimensions and cutting metadata; this makes the original and reversed source-order candidates reproducible after any input-row permutation.
+- Restore the verified 12-ordering × 4-split, 144-candidate schedule and retain a deterministic reverse-canonical candidate rather than the raw incoming row order.
+- Strengthen the 100-panel five-permutation regression with an exact 164,462 mm path-length target from the previously verified best plan.
+- Increase Android versionCode to 54 and versionName to 0.15.9.
+
+## 0.15.8 — Add stable source-order variants and broaden canonical search
+- Add deterministic source-label/name ascending and descending orderings while retaining all physical-geometry heuristics; neither variant depends on the incoming row position.
+- Expand jobs up to 500 panels from 144 to 168 candidates, covering all 14 ordering families and four split strategies three times each; retain the 100-candidate cap for larger jobs.
+- Change the coprime sampling stride to 17 and extend coverage tests through 14 ordering families.
+- Keep the five-permutation regression: all permutations must return exactly the same sheet plan and saw-path length.
+- Increase Android versionCode to 53 and versionName to 0.15.8.
+
+## 0.15.7 — Make layout search independent of input row order
+- Canonicalize active part rows using physical dimensions and cutting-relevant metadata before generating search orderings.
+- Replace the incoming-row reverse candidate with a twelfth deterministic width/height ordering; resolve heuristic ties using canonical row rank rather than input order.
+- Make the 144-candidate ordering/split schedule operate on the same candidate set for every permutation of the same parts.
+- Strengthen the five-order 100-panel benchmark to assert that all five permutations return identical sheet plans and total saw-path lengths.
+- Increase Android versionCode to 52 and versionName to 0.15.7.
+
+## 0.15.6 — Search a direct shortest-saw-path split and expand small-job coverage
+- Add an automatic split strategy that compares the real local saw travel for vertical-first versus horizontal-first guillotine cuts; explicit horizontal/vertical preferences are unchanged.
+- Expand jobs of up to 500 panels to 144 deterministic candidates, covering every available ordering and all four automatic split strategies at least three times; keep 100 candidates for larger jobs to bound runtime.
+- Retain the coprime stride to spread scoring groups across the ordering/split search space.
+- Add regression tests for shortest-path split choice, full four-way ordering/split coverage and the large-job search cap.
+- Increase Android versionCode to 51 and versionName to 0.15.6.
+
+## 0.15.5 — Minimize total saw-path length after cut-count ties
+- Add a shared total-cut-length metric that sums generated vertical and horizontal saw-path segments in millimetres without discarding half-millimetre kerf-centre coordinates.
+- Under the least-waste priority, compare total saw-path length after equal unused stock area and equal cut count, before internal scrap classification.
+- Add a regression test proving that the shorter saw path wins when stock usage, cut count and scrap all tie.
+- Keep the 100-candidate search, geometry, kerf, trim, rotation, grain and other optimization priorities unchanged.
+- Increase Android versionCode to 50 and versionName to 0.15.5.
+
+## 0.15.4 — Prefer fewer cuts before internal scrap tie-breaks
+- Align the least-waste comparator with the visible stock-area objective: after all panels and sheet count, compare total unused stock area, then cut count, before MDFCut's internal kerf/scrap classification.
+- Add a regression case where a lower-cut layout has slightly more internally classified scrap but the same total unused stock area.
+- Keep the independent fewer-cuts and smaller-stock priorities unchanged.
+- Increase Android versionCode to 49 and versionName to 0.15.4.
+
+## 0.15.3 — Balanced sampling across the 100-layout search
+- Replace adjacent ordering/split scheduling with a coprime stride so each ten-score primary objective samples the available ordering/direction combinations across the full search space.
+- Preserve the 100-layout runtime budget and guarantee that the first full cycle visits every available ordering/split pair for supported job sizes.
+- Add regression coverage for full-cycle coverage and even distribution within each primary scoring group.
+- Keep geometry validation, kerf, rotation, grain, edge trim, minimum trim, and all optimization priorities unchanged.
+- Increase Android versionCode to 48 and versionName to 0.15.3.
+
+## 0.15.2 — Complete 100-strategy search coverage and waste-first ranking
+- Fix the candidate schedule so the 100-run search covers every distinct part-ordering and available guillotine split-direction pair instead of repeatedly coupling each ordering to only one split direction.
+- Refine the least-waste comparator to minimize total unused stock area first, then unrecoverable kerf/scrap area, then cut count, and use reusable-offcut shape as a later tie-breaker.
+- Add regression tests for complete ordering/split coverage and for cut-count ranking after equal unused and scrap areas.
+- Keep the shared 100-panel comparison fixture, 100 seeded randomized workshop datasets, 500 randomized geometry layouts and 1,000-panel fractional-centimetre stress test.
+- Increase Android versionCode to 47 and versionName to 0.15.2.
+
+## 0.15.1 — Correct fit-all panel-row priority
+- Fix fit-all inventory ranking so layouts that place the same number of panels on the same number of sheets prefer layouts covering more distinct source rows.
+- Use total placed panel area as the next tie-breaker before reusable-offcut quality.
+- Keep complete-panel placement and sheet-count priorities ahead of these quality tie-breakers.
+- Add a deterministic 100-dataset randomized regression run covering standard panels, narrow strips, fillers, long rails, multiple sheet sizes and kerf settings.
+- Increase Android versionCode to 46 and versionName to 0.15.1.
+
+## 0.15.0 — One hundred packing strategies and reusable offcut priority
+- Replace the seven-mode search with 100 distinct placement score combinations (10 primary fit objectives × 10 secondary tie-breakers).
+- Run exactly 100 candidate layouts per optimization, rotating through the available part orderings and guillotine split directions to keep the workload bounded.
+- Enforce the ranking order: place every feasible panel first, then minimize consumed sheet count, then prefer the largest and most reusable offcut (area and short-side quality), followed by lower scrap and fewer cuts.
+- Keep kerf, edge trim, minimum-trim, rotation eligibility and geometry validation constraints active in every candidate.
+- Add tests confirming 100 distinct strategies at all workload sizes and that an incomplete layout never beats a complete layout for offcut quality.
+- Increase Android versionCode to 45 and versionName to 0.15.0.
+
+## 0.14.9 — Largest-free-space-first packing
+- Add a seventh placement scoring strategy that prioritizes the largest currently available free rectangle, then prefers tighter fit within that space.
+- Run the new strategy for small, medium and large part sets while retaining the existing multi-order, split-direction and comparator search.
+- Keep area-descending part ordering so the largest remaining panels are considered first; repeatedly fill all compatible free rectangles until no remaining panel fits.
+- Preserve existing kerf, edge-trim, minimum-trim, rotation and geometry validation rules.
+- Add regression coverage for strategy inclusion at all workload sizes, complete panel accounting and non-overlapping layouts.
+- Increase Android versionCode to 44 and versionName to 0.14.9.
+
+## 0.14.8 — Live optimization progress
+- Replace the calculation spinner-only feedback with a determinate percentage indicator that advances while each layout candidate and physical panel is evaluated.
+- Track progress across the full inventory-selection search, including comparisons between compatible stock batches and repeated sheet selections.
+- Keep progress monotonic and report 100% when the search finishes, including early completion, single-sheet mode and cases where no compatible layout can be selected.
+- Add regression tests for monotonic progress and final completion in both the single-sheet optimizer and inventory optimizer.
+- Increase Android versionCode to 43 and versionName to 0.14.8.
+
+## 0.14.7 — Full-screen results, editable stock quantities and deeper optimization
+- Keep the dedicated CutList-style results workspace: after calculation, the sheet diagram uses the available screen area, with sheet navigation at the top and results/export actions at the bottom.
+- Group physically equivalent saved stock sheets into one inventory row and show the actual quantity instead of a hard-coded 1. Tapping the quantity opens an editor; increasing/decreasing it creates/removes physical sheet records without changing dimensions or metadata. Dimension/metadata edits, enable/disable, delete and CSV export operate on the complete batch.
+- Expand the placement search with six scoring heuristics for small jobs, four for medium jobs and three for large jobs, across multiple part orderings and all available guillotine split directions.
+- Align optimization priorities to CutList's public options: least wasted area, fewer cuts, smaller stock sheets first; preserve MDFCut's additional fit-all-parts priority.
+- Enforce minimum trim dimension during placement so a candidate is rejected when it would require a narrow leftover strip, not merely hide the strip from the offcut list.
+- Add regression tests for inventory batch quantity, tappable quantity cell, priority comparators, stock selection, minimum trim, multi-sheet navigation workspace and emulator viewport dimensions.
+- Increase Android versionCode to 42 and versionName to 0.14.7.
+
+## 0.14.6 — Dedicated CutList-style results workspace
+- After a successful optimization, open a dedicated cutting-results screen instead of leaving the sheet diagram embedded below the parts, stock and options forms.
+- Let the sheet drawing use the full available app viewport beneath the top bar. Keep sheet navigation in the top bar and place statistics, cut sequence, unplaced parts, image export, print, SVG, DXF, offcut saving and Excel export in a compact scrollable action strip.
+- Keep a back action to return to the editable project. If a result still exists, provide a one-tap action to reopen the dedicated results screen.
+- Add an Android emulator regression that measures the dedicated results workspace against device width and height.
+- Increase Android versionCode to 41 and versionName to 0.14.6.
+
+## 0.14.5 — True full-screen sheet preview
+- Expand the sheet preview to the full phone viewport instead of the embedded result-card dimensions; the full-screen dialog uses the entire window width and height while keeping the toolbar outside the drawing canvas.
+- Pin the enter/exit full-screen button so it remains visible even when the remaining diagram tools need horizontal scrolling.
+- Apply safe drawing insets so the toolbar and diagram do not sit beneath Android system bars.
+- Automatically choose the sheet orientation that produces the larger fit on the phone screen; the user can still rotate it manually.
+- Add an Android emulator regression test that measures full-screen preview width and height against the device display.
+- Increase Android versionCode to 40 and versionName to 0.14.5.
+
+## 0.14.4 — Sheet typography and CutList-style controls
+- Fix the A+/A− control so it scales the actual diagram text: panel dimensions, part labels, reusable-offcut measurements, cut-order numbers and outer sheet dimensions. Text now has a wider 0.60×–2.50× range while still shrinking when a label cannot fit inside a small panel.
+- Reorder the diagram toolbar to the reference workflow: pan/zoom lock, reset, zoom in/out, text size, palette, dimensions, cut order and rotation.
+- Extend voice-entry transcript parsing to accept the multiplication sign (×) and “by”, in addition to Persian dimension separators.
+- Add Persian/Arabic numeral, decimal, compound-number, multiple-row and Android-rendering regression coverage. The UI test checks that A+ changes pixels in the drawing itself.
+- Increase Android versionCode to 39 and versionName to 0.14.4.
+
+## 0.14.3 — Persian voice entry for part dimensions
+- Add a microphone action beside the Parts table to dictate dimensions instead of typing them.
+- Parse phrases such as “100 در 57 یک عدد” and “صد در پنجاه و هفت سه عدد” into Length, Width and Quantity.
+- Support Persian and Arabic digits, common Persian number words, explicit quantities, and multiple entries separated by commas or “بعدی”.
+- Show a review dialog with the recognized phrase and parsed rows before inserting them into the Parts table.
+- Fill existing blank rows first and append rows only when needed; respect the project's current measurement unit.
+- Add parser unit tests and advance Android versionCode to 38 / versionName to 0.14.3.
+
+## 0.14.2 — Compact PVC marks and full-screen sheet preview
+- Replace the input banding tick with a tiny four-edge diagram showing exactly which sides receive PVC.
+- Draw selected PVC edges as thin dotted orange lines and move the sheet toolbar above the drawing, matching the Cut List Optimizer layout.
+- Add a full-screen sheet view so zooming uses the phone display instead of the small embedded preview.
+- Keep measurements visible on narrow panels such as 100 × 8 by shrinking compact dimension text and retaining the combined size when an axis label does not fit.
+- Make manually entered panel labels visible on smaller placements; change reusable offcuts from cream to white.
+- Rename the Options control to “نوار PVC” and move stock quantity into the previous label column.
+- Keep each part row’s disable and delete actions separate.
+- Increase Android versionCode to 37 and versionName to 0.14.2.
+
 
 ## 0.14.1 — Cut List Optimizer-style diagram details
 - Display panel and offcut dimensions in the project's selected unit across the on-screen preview, PDF, SVG and DXF; fix centimetre labels being scaled down (for example, 100 showing as 10).

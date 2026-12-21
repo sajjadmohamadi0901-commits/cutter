@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -34,9 +35,9 @@ object MdfCutPdfExporter {
     private const val PAGE_H = 842
     private const val MARGIN = 34f
     private val colors = intArrayOf(
-        Color.rgb(214, 234, 245), Color.rgb(205, 232, 213),
-        Color.rgb(255, 229, 191), Color.rgb(226, 215, 242),
-        Color.rgb(245, 213, 213)
+        Color.rgb(240, 213, 212), Color.rgb(213, 231, 240),
+        Color.rgb(241, 232, 207), Color.rgb(228, 221, 240),
+        Color.rgb(220, 233, 217), Color.rgb(240, 223, 205)
     )
 
     fun shareReport(
@@ -315,10 +316,10 @@ object MdfCutPdfExporter {
                 ox + (offcut.x + offcut.width) * scale,
                 oy + (offcut.y + offcut.height) * scale
             )
-            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 250, 237) })
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
             if (rect.width() > 18f && rect.height() > 18f) {
                 val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(28, 174, 144, 83)
+                    color = Color.argb(22, 118, 132, 140)
                     strokeWidth = 0.8f
                 }
                 canvas.save()
@@ -345,16 +346,18 @@ object MdfCutPdfExporter {
                 )
             }
         }
-        sheet.placements.forEachIndexed { index, placement ->
+        sheet.placements.forEach { placement ->
             val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
-            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
+            val colorIndex = Math.floorMod(placement.part.id, colors.size.toLong()).toInt()
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[colorIndex] })
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
 
             val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
             val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(224, 138, 54)
-                strokeWidth = (min(rect.width(), rect.height()) * 0.025f).coerceIn(2f, 3f)
+                color = Color.rgb(53, 69, 138)
+                strokeWidth = (min(rect.width(), rect.height()) * 0.014f).coerceIn(1.0f, 1.5f)
                 strokeCap = Paint.Cap.SQUARE
+                pathEffect = DashPathEffect(floatArrayOf(4.0f, 2.8f), 0f)
             }
             val inset = bandPaint.strokeWidth * 0.6f
             if (bands.top.isNotBlank()) canvas.drawLine(rect.left + inset, rect.top + inset, rect.right - inset, rect.top + inset, bandPaint)
@@ -362,17 +365,17 @@ object MdfCutPdfExporter {
             if (bands.left.isNotBlank()) canvas.drawLine(rect.left + inset, rect.top + inset, rect.left + inset, rect.bottom - inset, bandPaint)
             if (bands.right.isNotBlank()) canvas.drawLine(rect.right - inset, rect.top + inset, rect.right - inset, rect.bottom - inset, bandPaint)
 
-            if (rect.width() > 25f && rect.height() > 18f) {
+            if (rect.width() > 10f && rect.height() > 4f) {
                 val label = panelLabelForOutput(placement.part.label)
                 if (label.isNotBlank()) {
-                    paragraph(canvas, label, rect.left + 2f, rect.centerY() - 3f, rect.width() - 4f, 8f, true, Color.DKGRAY)
+                    paragraph(canvas, label, rect.left + 1f, rect.centerY() - 2f, rect.width() - 2f, 5.5f, true, Color.DKGRAY)
                 }
                 val widthLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.width, unit, decimals, denominator)
                 val heightLabel = MeasurementUnits.fromMillimetresForSheetLabel(placement.height, unit, decimals, denominator)
                 val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.rgb(52, 61, 67)
                     textAlign = Paint.Align.CENTER
-                    textSize = (min(rect.width(), rect.height()) * 0.13f).coerceIn(6f, 9f)
+                    textSize = (min(rect.width(), rect.height()) * 0.11f).coerceIn(3.5f, 7f)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 }
                 if (rect.width() > dimensionPaint.measureText(widthLabel) + 8f && rect.height() > dimensionPaint.textSize * 2f) {
@@ -384,7 +387,7 @@ object MdfCutPdfExporter {
                     canvas.rotate(-90f, sideX, rect.centerY())
                     canvas.drawText(heightLabel, sideX, rect.centerY(), dimensionPaint)
                     canvas.restore()
-                } else if (rect.width() > 55f && rect.height() > 25f) {
+                } else if (rect.width() > 16f && rect.height() > 3f) {
                     val fallback = widthLabel + "×" + heightLabel
                     canvas.drawText(fallback, rect.centerX(), rect.centerY() + dimensionPaint.textSize * 2f, dimensionPaint)
                 }

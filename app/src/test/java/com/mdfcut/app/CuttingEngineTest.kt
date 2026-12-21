@@ -49,10 +49,66 @@ class CuttingEngineTest {
   }
  }
 
- @Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
+   @Test fun stockFitBoundaryCasesRespectKerfAndBothAllowedOrientations() {
+   data class FitCase(val width: Int, val height: Int, val canRotate: Boolean, val expectedToFit: Boolean)
+   val cases = listOf(
+    FitCase(2790, 80, false, true),
+    FitCase(2797, 80, false, true),
+    FitCase(2800, 80, false, true),
+    FitCase(80, 2790, true, true),
+    FitCase(2798, 80, false, false),
+    FitCase(2801, 80, true, false)
+   )
+   cases.forEachIndexed { index, case ->
+    val result = CuttingEngine.optimize(
+     2800, 2070, 3,
+     listOf(Part(9800L + index, "Boundary ${case.width}x${case.height}", case.width, case.height, 1, case.canRotate))
+    )
+    val placed = result.sheets.sumOf { it.placements.size }
+    assertEquals(
+     "Fit result for ${case.width}x${case.height}, rotation=${case.canRotate}",
+     case.expectedToFit,
+     placed == 1
+    )
+    assertEquals(1, placed + result.unplaced.sumOf { it.quantity })
+    validate(result)
+   }
+  }
+
+@Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
   assertThrows(IllegalArgumentException::class.java) {
    CuttingEngine.optimize(1000, 1000, 3, listOf(Part(1, "Large order", 10, 10, 5001)))
   }
+ }
+
+ @Test fun rejectsOneHundredMillionRequestedPanelsBeforeExpansionWithoutHanging() {
+  val startedAt = System.nanoTime()
+  val error = assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(
+    2800, 2070, 3,
+    listOf(Part(2, "Extreme quantity", 600, 400, 100_000_000, false))
+   )
+  }
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+  assertTrue(error.message.orEmpty().contains("۵٬۰۰۰"))
+  assertTrue("100-million quantity input must be rejected before expansion; took ${elapsedMillis}ms", elapsedMillis < 2_000)
+  println("MDFCUT_STRESS_REJECT quantity=100000000 elapsedMs=$elapsedMillis rejectedBeforeExpansion=true")
+ }
+
+ @Test fun maximumSupportedFiveThousandPanelQuantityCompletesWithinBudget() {
+  val startedAt = System.nanoTime()
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3,
+   listOf(Part(3, "Full sheet", 2800, 2070, 5_000, false)),
+   maxSheets = 1
+  )
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+  assertEquals(1, result.sheets.sumOf { it.placements.size })
+  assertEquals(4_999, result.unplaced.sumOf { it.quantity })
+  assertEquals(5_000, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  assertTrue("5,000-panel limit test must complete within 20 seconds; took ${elapsedMillis}ms", elapsedMillis < 20_000)
+  println("MDFCUT_STRESS_MAX panels=5000 placed=1 unplaced=4999 elapsedMs=$elapsedMillis")
+  validate(result)
  }
 
  @Test fun cabinetPartsFit() {
@@ -60,6 +116,143 @@ class CuttingEngineTest {
   val r=CuttingEngine.optimize(2800,2070,3,p)
   assertTrue(r.sheets.isNotEmpty()); assertTrue(r.unplaced.isEmpty())
   assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }); validate(r)
+ }
+
+ @Test fun adjacentPanelsHaveOnlyTheConfiguredKerfGapLikeCutList() {
+  val result = CuttingEngine.optimize(
+   1000, 500, 3,
+   listOf(
+    Part(91, "Wide panel", 600, 500, 1, false),
+    Part(92, "Narrow panel", 397, 500, 1, false)
+   )
+  )
+  assertTrue(result.unplaced.isEmpty())
+  assertEquals(1, result.sheets.size)
+  val placements = result.sheets.single().placements.sortedBy { it.x }
+  assertEquals(2, placements.size)
+  assertEquals(0, placements[0].x)
+  assertEquals(3, placements[1].x - (placements[0].x + placements[0].width))
+  assertEquals(1000, placements[1].x + placements[1].width)
+  assertEquals(997, placements.sumOf { it.width })
+  validate(result)
+ }
+
+ @Test fun largestFreeSpaceFirstHeuristicIsSearchedForEveryJobSize() {
+  assertTrue(placementScoringModesFor(25).contains(6))
+  assertTrue(placementScoringModesFor(500).contains(6))
+  assertTrue(placementScoringModesFor(2500).contains(6))
+ }
+
+ @Test fun twoHundredTwentyFourSearchRunsCoverAllFourteenOrderingsAndFourSplits() {
+  val pairs = (0 until 224).map { placementOrderingAndSplitFor(it, 14, 4) }
+  val firstRound = pairs.take(56)
+  assertEquals("The first round must visit every ordering/split pair.", 56, firstRound.toSet().size)
+  assertEquals((0 until 14).toSet(), firstRound.map { it.first }.toSet())
+  assertEquals((0 until 4).toSet(), firstRound.map { it.second }.toSet())
+  assertTrue("Every ordering/split pair must receive exactly four candidates.", pairs.groupingBy { it }.eachCount().values.all { it == 4 })
+ }
+
+ @Test fun samplingStrideCoversAvailablePairsAndDistributesEachScoringGroup() {
+  for (orderingCount in 1..14) {
+   for (splitCount in listOf(1, 3, 4)) {
+    val pairCount = orderingCount * splitCount
+    val visited = (0 until pairCount).map { strategyIndex ->
+     val (ordering, split) = placementOrderingAndSplitFor(strategyIndex, orderingCount, splitCount)
+     ordering * splitCount + split
+    }
+    assertEquals(
+     "The first pairCount strategies must visit every available ordering/split pair.",
+     pairCount,
+     visited.toSet().size
+    )
+   }
+  }
+
+  val orderingCount = 14
+  val splitCount = 3
+  val pairCount = orderingCount * splitCount
+  for (primaryObjective in 0 until 10) {
+   val pairIndices = (primaryObjective * 10 until (primaryObjective + 1) * 10).map { strategyIndex ->
+    val (ordering, split) = placementOrderingAndSplitFor(strategyIndex, orderingCount, splitCount)
+    ordering * splitCount + split
+   }
+   assertEquals("Each primary objective must sample ten distinct pairs.", 10, pairIndices.toSet().size)
+   val sorted = pairIndices.sorted()
+   val gaps = sorted.zipWithNext { left, right -> right - left } +
+    listOf(pairCount - sorted.last() + sorted.first())
+   assertTrue(
+    "Each scoring group should spread across the 42-pair search space; gaps=$gaps",
+    gaps.maxOrNull()!! <= 7
+   )
+  }
+ }
+
+ @Test fun reusableOffcutQualityBreaksTiesOnlyAfterEveryPanelIsPlaced() {
+  fun candidate(offcut: Offcut, unplaced: List<Part> = emptyList()): CuttingResult {
+   val part = Part(590, "Panel", 700, 700, 1, false)
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = emptyList(),
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), unplaced, 3)
+  }
+  val square = candidate(Offcut(700, 0, 300, 300))
+  val narrow = candidate(Offcut(700, 0, 100, 900))
+  val incomplete = candidate(
+   Offcut(700, 0, 300, 300),
+   listOf(Part(591, "Missing", 50, 50, 1, false))
+  )
+  val comparator = materialEfficiencyComparator()
+  assertTrue("A square remnant is more reusable than an equal-area strip.", comparator.compare(square, narrow) < 0)
+  assertTrue("A plan leaving a panel unplaced must always lose.", comparator.compare(square, incomplete) < 0)
+ }
+
+ @Test fun leastWasteComparatorUsesCutCountBeforeOffcutShapeAfterPathTies() {
+  val part = Part(592, "Panel", 700, 700, 1, false)
+  fun candidate(offcut: Offcut, cutLengths: List<Double>): CuttingResult {
+   val cuts = cutLengths.mapIndexed { index, length ->
+    CutStep(index + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, length, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val squareWithMoreCuts = candidate(Offcut(700, 0, 300, 300), listOf(350.0, 350.0, 350.0, 350.0))
+  val narrowWithFewerCuts = candidate(Offcut(700, 0, 100, 900), listOf(700.0, 700.0))
+  assertEquals(totalCutLengthMm(squareWithMoreCuts), totalCutLengthMm(narrowWithFewerCuts), 0.0)
+  assertTrue(
+   "Cut count breaks a saw-path tie before offcut shape.",
+   materialEfficiencyComparator().compare(narrowWithFewerCuts, squareWithMoreCuts) < 0
+  )
+ }
+
+ @Test fun largestFreeSpaceFirstSearchKeepsEveryPanelAndValidGeometry() {
+  val parts = listOf(
+   Part(601, "Main side", 1450, 720, 2, true),
+   Part(602, "Wide shelf", 1100, 360, 3, true),
+   Part(603, "Divider", 680, 320, 4, true),
+   Part(604, "Narrow rail", 1000, 80, 6, true),
+   Part(605, "Small filler", 240, 180, 12, true)
+  )
+  val result = CuttingEngine.optimize(2800, 2070, 3, parts)
+  val expected = parts.sumOf { it.quantity }
+  val accounted = result.sheets.sumOf { it.placements.size } +
+   result.unplaced.sumOf { it.quantity }
+  assertEquals("Every physical panel must be placed or reported unplaced.", expected, accounted)
+  assertTrue("All panels in this fixture should fit.", result.unplaced.isEmpty())
+  validate(result)
  }
  @Test fun rejectsOversizeAndKerfGap() {
   assertEquals(1,CuttingEngine.optimize(100,100,3,listOf(Part(1,"Big",120,90,1,false))).unplaced.size)
@@ -76,22 +269,57 @@ class CuttingEngineTest {
 
  
 
- @Test fun materialEfficiencyPrioritizesAllPartsThenSheetCountThenWaste() {
-  fun sheet(index: Int, waste: Long): SheetResult = SheetResult(
-   index = index,
-   placements = emptyList(),
-   sheetWidth = 100,
-   sheetHeight = 100,
-   usedArea = 10_000L - waste,
-   cutSteps = emptyList(),
-   offcuts = emptyList()
+ @Test fun leastWastePriorityMinimizesUnusedAreaAfterAccountingForAllParts() {
+  val part = Part(7, "Panel", 90, 95, 1, false)
+  fun result(width: Int, height: Int): CuttingResult {
+   val placement = Placement(part, 0, 0, 90, 95, false)
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(placement),
+    sheetWidth = width,
+    sheetHeight = height,
+    usedArea = 8_550L,
+    cutSteps = emptyList(),
+    offcuts = emptyList()
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val lessEfficient = result(100, 100)
+  val moreEfficient = result(100, 95)
+  val resultWithUnplaced = CuttingResult(
+   listOf(moreEfficient.sheets.single()),
+   listOf(Part(8, "Missing", 10, 10, 1)),
+   3
   )
-  val oneSheetWithMoreScrap = CuttingResult(listOf(sheet(1, 500)), emptyList(), 3)
-  val twoSheetsWithNoScrap = CuttingResult(listOf(sheet(1, 0), sheet(2, 0)), emptyList(), 3)
-  val resultWithUnplaced = CuttingResult(listOf(sheet(1, 0)), listOf(Part(7, "Missing", 10, 10, 1)), 3)
   val comparator = materialEfficiencyComparator()
-  assertTrue(comparator.compare(oneSheetWithMoreScrap, twoSheetsWithNoScrap) < 0)
-  assertTrue(comparator.compare(twoSheetsWithNoScrap, resultWithUnplaced) < 0)
+  assertTrue(comparator.compare(moreEfficient, lessEfficient) < 0)
+  assertTrue(comparator.compare(moreEfficient, resultWithUnplaced) < 0)
+ }
+
+ @Test fun publicOptimizationPrioritiesUseTheExpectedTieBreakOrder() {
+  val part = Part(70, "Panel", 400, 300, 1, false)
+  fun candidate(sheetWidth: Int, sheetHeight: Int, cutCount: Int): CuttingResult {
+   val cuts = List(cutCount) { number ->
+    CutStep(number + 1, CutAxis.VERTICAL, 400.0, 0.0, 400.0, 300.0, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 400, 300, false)),
+    sheetWidth = sheetWidth,
+    sheetHeight = sheetHeight,
+    usedArea = 120_000L,
+    cutSteps = cuts,
+    offcuts = emptyList()
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val fewerCuts = candidate(1000, 800, 1)
+  val lessUnusedArea = candidate(500, 600, 2)
+  val smallerStock = candidate(600, 500, 2)
+
+  assertTrue(cuttingResultComparator(1).compare(fewerCuts, lessUnusedArea) < 0)
+  assertTrue(cuttingResultComparator(0).compare(lessUnusedArea, fewerCuts) < 0)
+  assertTrue(cuttingResultComparator(2).compare(smallerStock, fewerCuts) < 0)
  }
 
  @Test fun thirdPriorityIsAcceptedByDirectOptimizerAndPreservesAllParts() {
@@ -155,13 +383,173 @@ class CuttingEngineTest {
  }
 
 
- @Test fun placementSearchAddsFitHeuristicsWithBoundedWorkForLargeJobs() {
-  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(1))
-  assertEquals(listOf(0, 1, 2, 3), placementScoringModesFor(100))
-  assertEquals(listOf(0, 1, 2), placementScoringModesFor(101))
-  assertEquals(listOf(0, 1, 2), placementScoringModesFor(1000))
-  assertEquals(listOf(0, 2), placementScoringModesFor(1001))
-  assertEquals(listOf(0, 2), placementScoringModesFor(5000))
+ @Test fun leastWasteComparatorPrefersFewerCutsBeforeInternalScrapOnUnusedAreaTies() {
+  val part = Part(593, "Panel", 700, 700, 1, false)
+  fun candidate(offcut: Offcut, cutCount: Int): CuttingResult {
+   val cuts = List(cutCount) { number ->
+    CutStep(number + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 700.0, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+
+  val moreCutsLessScrap = candidate(Offcut(700, 0, 300, 300), 4)
+  val fewerCutsMoreScrap = candidate(Offcut(700, 0, 200, 300), 2)
+  assertEquals(totalUnusedStockArea(moreCutsLessScrap), totalUnusedStockArea(fewerCutsMoreScrap))
+  assertTrue(fewerCutsMoreScrap.wasteArea > moreCutsLessScrap.wasteArea)
+  assertTrue(totalCutCount(fewerCutsMoreScrap) < totalCutCount(moreCutsLessScrap))
+  assertTrue(
+   "The least-waste priority should use fewer cuts before MDFCut's scrap classification when total unused stock ties.",
+   materialEfficiencyComparator().compare(fewerCutsMoreScrap, moreCutsLessScrap) < 0
+  )
+ }
+
+ @Test fun leastWasteComparatorPrefersShorterSawPathBeforeCutCount() {
+  val part = Part(595, "Panel", 700, 700, 1, false)
+  fun candidate(cuts: List<CutStep>): CuttingResult {
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(Offcut(700, 0, 300, 300))
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val fewerCutsLongerPath = candidate(
+   listOf(CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, 900.0, part.name))
+  )
+  val moreCutsShorterPath = candidate(
+   listOf(
+    CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, 400.0, part.name),
+    CutStep(2, CutAxis.HORIZONTAL, 0.0, 0.0, 400.0, 0.0, part.name)
+   )
+  )
+  assertEquals(totalUnusedStockArea(fewerCutsLongerPath), totalUnusedStockArea(moreCutsShorterPath))
+  assertTrue(totalCutCount(fewerCutsLongerPath) < totalCutCount(moreCutsShorterPath))
+  assertTrue(totalCutLengthMm(fewerCutsLongerPath) > totalCutLengthMm(moreCutsShorterPath))
+  assertTrue(
+   "The default least-waste objective should prefer a shorter saw path over one fewer cut.",
+   materialEfficiencyComparator().compare(moreCutsShorterPath, fewerCutsLongerPath) < 0
+  )
+  assertTrue(
+   "The dedicated fewest-cuts priority must still select the one-cut candidate.",
+   cuttingResultComparator(1).compare(fewerCutsLongerPath, moreCutsShorterPath) < 0
+  )
+ }
+
+ @Test fun leastWasteComparatorUsesTotalCutLengthAfterCutCountTies() {
+  val part = Part(594, "Panel", 700, 700, 1, false)
+  fun candidate(cutSegmentLengthMm: Double): CuttingResult {
+   val cuts = listOf(
+    CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, cutSegmentLengthMm, part.name),
+    CutStep(2, CutAxis.HORIZONTAL, 0.0, 0.0, cutSegmentLengthMm, 0.0, part.name)
+   )
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(Offcut(700, 0, 300, 300))
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+
+  val shorterPath = candidate(500.0)
+  val longerPath = candidate(700.0)
+  assertEquals(totalUnusedStockArea(shorterPath), totalUnusedStockArea(longerPath))
+  assertEquals(totalCutCount(shorterPath), totalCutCount(longerPath))
+  assertEquals(shorterPath.wasteArea, longerPath.wasteArea)
+  assertTrue(totalCutLengthMm(shorterPath) < totalCutLengthMm(longerPath))
+  assertTrue(
+   "When sheet use and cut count tie, the plan with shorter total saw path should win.",
+   materialEfficiencyComparator().compare(shorterPath, longerPath) < 0
+  )
+ }
+
+ @Test fun automaticShortestPathSplitChoosesTheShorterSawTravel() {
+  assertEquals(true, shortestSawPathPrefersVerticalFirst(1000, 500, 300, 200))
+  assertEquals(false, shortestSawPathPrefersVerticalFirst(1000, 500, 800, 100))
+  assertEquals(null, shortestSawPathPrefersVerticalFirst(1000, 500, 600, 100))
+ }
+
+ @Test fun localSawPathScoreUsesTheActualTwoCutTravelLengths() {
+  assertEquals(800L, localSawPathLengthMm(1000, 500, 300, 200, true))
+  assertEquals(1200L, localSawPathLengthMm(1000, 500, 300, 200, false))
+  assertEquals(500L, localSawPathLengthMm(1000, 500, 300, 500, true))
+  assertEquals(0L, localSawPathLengthMm(1000, 500, 1000, 500, false))
+ }
+
+ @Test fun sawPathScoreModesPreserveAllLegacyPairsAndAddNewPairs() {
+  assertEquals(0 to 0, placementScoreFeaturePair(0))
+  assertEquals(9 to 9, placementScoreFeaturePair(99))
+  assertEquals(10 to 0, placementScoreFeaturePair(100))
+  assertEquals(0 to 10, placementScoreFeaturePair(110))
+  assertEquals(10 to 10, placementScoreFeaturePair(120))
+ }
+
+ @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
+  val smallJobModes = placementScoringModesFor(100)
+  assertEquals(224, smallJobModes.size)
+  assertEquals((0 until 168).map { it % 100 }, smallJobModes.take(168))
+  assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.drop(168))
+  assertEquals(121, smallJobModes.toSet().size)
+  assertEquals(224, placementScoringModesFor(500).size)
+  val largeJobModes = placementScoringModesFor(501)
+  assertEquals(100, largeJobModes.size)
+  assertEquals(100, largeJobModes.toSet().size)
+  assertEquals(
+   List(80) { (it * 13) % 100 } + (100..109).toList() + (110..119).toList(),
+   largeJobModes
+  )
+  assertEquals(100, placementScoringModesFor(1000).size)
+  assertEquals(100, placementScoringModesFor(5000).size)
+
+  val largeJobFeatures = largeJobModes.map(::placementScoreFeaturePair)
+  val largeLegacyFeatures = largeJobFeatures.take(80)
+  assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.first }.toSet())
+  assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.second }.toSet())
+  assertTrue((0..9).all { feature ->
+   largeLegacyFeatures.count { it.first == feature } in 7..9
+  })
+  assertEquals((0..9).map { 8 }, (0..9).map { feature ->
+   largeLegacyFeatures.count { it.second == feature }
+  })
+  assertEquals((0..10).toSet(), largeJobFeatures.map { it.first }.toSet())
+  assertEquals((0..10).toSet(), largeJobFeatures.map { it.second }.toSet())
+
+  val firstRound = (0 until 56).map { placementOrderingAndSplitFor(it, 14, 4) }
+  val sawPathRound = (168 until 224).map { placementOrderingAndSplitFor(it, 14, 4) }
+  assertEquals("The final saw-path round must visit each ordering/split pair once.", firstRound, sawPathRound)
+ }
+
+ @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
+  val panel = listOf(Part(990, "Panel with narrow remainder", 900, 400, 1, false))
+  val rejected = CuttingEngine.optimize(
+   1000, 500, 3, panel,
+   CuttingOptions(minimumTrimDimensionMm = 100)
+  )
+  assertTrue(rejected.sheets.isEmpty())
+  assertEquals(1, rejected.unplaced.sumOf { it.quantity })
+
+  val accepted = CuttingEngine.optimize(
+   1000, 500, 3, panel,
+   CuttingOptions(minimumTrimDimensionMm = 97)
+  )
+  assertEquals(1, accepted.sheets.sumOf { it.placements.size })
+  validate(accepted)
  }
 
  @Test fun expandedPlacementSearchIsDeterministicForTheSameOrder() {
@@ -384,6 +772,13 @@ class CuttingEngineTest {
   assertEquals(1_000, placedCount + unplacedCount)
   assertTrue("The 1,000-panel stress run must complete within 30 seconds; took ${elapsedMillis}ms", elapsedMillis < 30_000)
   assertTrue(result.sheets.isNotEmpty())
+  println(
+   "MDFCUT_LARGE_JOB_BENCHMARK panels=1000 placed=$placedCount unplaced=$unplacedCount" +
+    " sheets=${result.sheets.size} cuts=${totalCutCount(result)}" +
+    " cutLengthMm=${"%.0f".format(java.util.Locale.US, totalCutLengthMm(result))}" +
+    " wasteArea=${result.wasteArea} reusableOffcutArea=${result.reusableOffcutArea}" +
+    " elapsedMs=$elapsedMillis"
+  )
   validate(result)
  }
 
@@ -396,8 +791,8 @@ class CuttingEngineTest {
   }
  }
  @Test fun inventoryLayoutsKeepTheExactPhysicalStockIdTheyConsume() {
-  val first = StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500)
-  val second = StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+  val first = StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000)
+  val second = StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   val parts = listOf(Part(901, "Full sheet", 1000, 500, 2, false))
 
   val result = optimizeFromInventory(
@@ -413,9 +808,10 @@ class CuttingEngineTest {
  }
 
  @Test fun oneSheetModeMarksOnlyTheSelectedInventorySheetAsConsumed() {
+  // Inventory stores visible Width × Length; the engine consumes Length × Width.
   val inventory = listOf(
-   StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500),
-   StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+   StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000),
+   StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   )
   val result = optimizeFromInventory(
    inventory = inventory,
@@ -430,5 +826,293 @@ class CuttingEngineTest {
  }
 
 
+
+
+ @Test fun benchmarkOneHundredUniquePanelsFromSharedCutListOptimizerCsv() {
+  val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
+   "Missing shared 100-panel benchmark CSV."
+  }.bufferedReader().use { it.readText() }
+  val rows = CsvExchange.decode(csv)
+  assertEquals(101, rows.size)
+  assertEquals(listOf("Length", "Width", "Quantity"), rows.first())
+  val parts = rows.drop(1).mapIndexed { index, row ->
+   Part(index + 1L, "P%03d".format(index + 1), row[0].toInt(), row[1].toInt(), row[2].toInt(), canRotate = true)
+  }
+  assertEquals(100, parts.size)
+  assertEquals(100, parts.map { "${it.width}x${it.height}" }.toSet().size)
+  assertEquals(100, parts.sumOf { it.quantity })
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3, parts,
+   CuttingOptions(optimizationPriority = 0),
+   maxSheets = 10
+  )
+  val placed = result.sheets.sumOf { it.placements.size }
+  val unplaced = result.unplaced.sumOf { it.quantity }
+  assertEquals("Every input panel must be accounted for.", 100, placed + unplaced)
+  assertEquals("The 100 reference panels should fit on ten stock sheets.", 0, unplaced)
+  validate(result)
+  val offcutArea = result.reusableOffcutArea
+  val panelPercent = if (result.totalArea == 0L) 0.0 else 100.0 * result.usedArea / result.totalArea
+  val offcutPercent = if (result.totalArea == 0L) 0.0 else 100.0 * offcutArea / result.totalArea
+  val cutLengthMm = result.sheets.sumOf { sheet ->
+   sheet.cutSteps.sumOf { step ->
+    kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
+   }
+  }
+  println(
+   "MDFCUT_BENCHMARK_100 sheets=${result.sheets.size} placed=$placed unplaced=$unplaced" +
+    " cuts=${result.sheets.sumOf { it.cutSteps.size }}" +
+    " cutLengthMm=${"%.0f".format(java.util.Locale.US, cutLengthMm)}" +
+    " panelArea=${result.usedArea} panelPercent=${"%.2f".format(java.util.Locale.US, panelPercent)}" +
+    " offcutArea=$offcutArea offcutPercent=${"%.2f".format(java.util.Locale.US, offcutPercent)}" +
+    " reusableOffcuts=${result.sheets.sumOf { it.offcuts.size }}" +
+    " kerfAndScrapArea=${result.wasteArea}" +
+    " wastePercent=${"%.2f".format(java.util.Locale.US, result.wastePercent)}"
+  )
+ }
+
+ @Test fun optimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
+  val progress = mutableListOf<Int>()
+  val parts = listOf(
+   Part(801, "Side", 720, 560, 2, true),
+   Part(802, "Shelf", 680, 300, 3, false),
+   Part(803, "Rail", 1000, 100, 2, true)
+  )
+
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3, parts,
+   onProgress = { progress += it }
+  )
+
+  assertTrue(progress.isNotEmpty())
+  assertEquals(100, progress.last())
+  assertTrue(progress.all { it in 0..100 })
+  assertTrue(
+   "Optimizer progress must never move backwards.",
+   progress.zipWithNext().all { (previous, next) -> next >= previous }
+  )
+  assertTrue(result.sheets.isNotEmpty())
+  assertEquals(
+   parts.sumOf { it.quantity },
+   result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity }
+  )
+  validate(result)
+ }
+
+ @Test fun inventoryOptimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
+  val progress = mutableListOf<Int>()
+  val inventory = listOf(
+   StoredOffcut(id = "progress-stock-1", widthMm = 500, heightMm = 1000),
+   StoredOffcut(id = "progress-stock-2", widthMm = 500, heightMm = 1000)
+  )
+  val parts = listOf(Part(811, "Full sheet panel", 1000, 500, 2, false))
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false,
+   onProgress = { progress += it }
+  )
+
+  assertTrue(progress.isNotEmpty())
+  assertEquals(100, progress.last())
+  assertTrue(progress.all { it in 0..100 })
+  assertTrue(
+   "Inventory-search progress must never move backwards.",
+   progress.zipWithNext().all { (previous, next) -> next >= previous }
+  )
+  assertEquals(2, result.sheets.size)
+  assertTrue(result.unplaced.isEmpty())
+ }
+ @Test fun oneHundredSeededRandomWorkshopDatasetsRemainGeometricallyValid() {
+  val random = Random(20261221)
+  val stockSizes = listOf(
+   1220 to 1220,
+   1830 to 1220,
+   2440 to 1830,
+   2800 to 2070
+  )
+  var datasetsCompleted = 0
+  var totalPanels = 0
+  var totalPlaced = 0
+  var totalUnplaced = 0
+  var totalSheets = 0
+
+  repeat(100) { caseIndex ->
+   val (stockW, stockH) = stockSizes[random.nextInt(stockSizes.size)]
+   val rowCount = random.nextInt(8, 18)
+   val parts = List(rowCount) { row ->
+    val (width, height) = when (caseIndex % 5) {
+     0 -> random.nextInt(120, minOf(1200, stockW) + 1) to
+      random.nextInt(100, minOf(900, stockH) + 1)
+     1 -> random.nextInt(25, minOf(180, stockW) + 1) to
+      random.nextInt(400, minOf(1700, stockH) + 1)
+     2 -> random.nextInt(80, minOf(500, stockW) + 1) to
+      random.nextInt(60, minOf(350, stockH) + 1)
+     3 -> random.nextInt(700, minOf(2200, stockW) + 1) to
+      random.nextInt(35, minOf(160, stockH) + 1)
+     else -> random.nextInt(150, minOf(1500, stockW) + 1) to
+      random.nextInt(120, minOf(1000, stockH) + 1)
+    }
+    Part(
+     id = 100_000L + caseIndex * 100L + row,
+     name = "Random ${caseIndex + 1}-${row + 1}",
+     width = width,
+     height = height,
+     quantity = random.nextInt(1, 5),
+     canRotate = random.nextBoolean()
+    )
+   }
+   val kerf = listOf(0, 3, 4, 5)[random.nextInt(4)]
+   val options = CuttingOptions(
+    minimumTrimDimensionMm = listOf(0, 30, 50)[random.nextInt(3)],
+    cutOrientationPreference = random.nextInt(0, 3)
+   )
+
+   val result = CuttingEngine.optimize(stockW, stockH, kerf, parts, options)
+   val expectedPanels = parts.sumOf { it.quantity }
+   val placedPanels = result.sheets.sumOf { it.placements.size }
+   val unplacedPanels = result.unplaced.sumOf { it.quantity }
+
+   assertEquals(
+    "Dataset ${caseIndex + 1} must account for every physical panel.",
+    expectedPanels,
+    placedPanels + unplacedPanels
+   )
+   assertTrue(
+    "Dataset ${caseIndex + 1} must not contain invalid sheet geometry.",
+    result.sheets.all { cuttingSheetGeometryIssues(it, options.edgeTrim).isEmpty() }
+   )
+   validate(result)
+
+   datasetsCompleted++
+   totalPanels += expectedPanels
+   totalPlaced += placedPanels
+   totalUnplaced += unplacedPanels
+   totalSheets += result.sheets.size
+  }
+
+  assertEquals(100, datasetsCompleted)
+  assertTrue(totalPanels >= 1_000)
+  assertEquals(totalPanels, totalPlaced + totalUnplaced)
+  println(
+   "MDFCUT_RANDOM_BENCHMARK datasets=100 panels=$totalPanels placed=$totalPlaced" +
+    " unplaced=$totalUnplaced sheets=$totalSheets"
+  )
+ }
+
+ @Test fun benchmarkSameHundredPanelsAcrossFiveDeterministicInputOrders() {
+  val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
+   "Missing shared 100-panel benchmark CSV."
+  }.bufferedReader().use { it.readText() }
+  val rows = CsvExchange.decode(csv)
+  assertEquals(101, rows.size)
+  val source = rows.drop(1).mapIndexed { index, row ->
+   index to Part(index + 1L, "P%03d".format(index + 1), row[0].toInt(), row[1].toInt(), row[2].toInt(), canRotate = true)
+  }
+  val variants = listOf(
+   "01-original" to source,
+   "02-reversed" to source.reversed(),
+   "03-rotate-20" to (source.drop(20) + source.take(20)),
+   "04-area-ascending" to source.sortedWith(
+    compareBy<Pair<Int, Part>> { it.second.width.toLong() * it.second.height }.thenBy { it.first }
+   ),
+   "05-long-side-descending" to source.sortedWith(
+    compareByDescending<Pair<Int, Part>> { maxOf(it.second.width, it.second.height) }
+     .thenByDescending { it.second.width.toLong() * it.second.height }
+     .thenBy { it.first }
+   )
+  )
+  assertEquals(5, variants.map { it.second.map { entry -> entry.first } }.toSet().size)
+  val results = mutableListOf<CuttingResult>()
+
+  for ((runIndex, variant) in variants.withIndex()) {
+   val (orderName, ordered) = variant
+   val parts = ordered.map { it.second }
+   val startedAt = System.nanoTime()
+   val result = CuttingEngine.optimize(
+    2800, 2070, 3, parts,
+    CuttingOptions(optimizationPriority = 0),
+    maxSheets = 10
+   )
+   val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+   val placed = result.sheets.sumOf { it.placements.size }
+   val unplaced = result.unplaced.sumOf { it.quantity }
+   assertEquals("Run ${runIndex + 1} must account for every physical panel.", 100, placed + unplaced)
+   assertEquals("Run ${runIndex + 1} should place all 100 panels.", 0, unplaced)
+   validate(result)
+   results += result
+   println(
+    "MDFCUT_FIVE_ORDER_BENCHMARK run=${runIndex + 1} order=$orderName" +
+     " sheets=${result.sheets.size} placed=$placed unplaced=$unplaced" +
+     " cuts=${totalCutCount(result)}" +
+     " cutLengthMm=${"%.0f".format(java.util.Locale.US, totalCutLengthMm(result))}" +
+     " panelArea=${result.usedArea} offcutArea=${result.reusableOffcutArea}" +
+     " kerfAndScrapArea=${result.wasteArea}" +
+     " reusableOffcuts=${result.sheets.sumOf { it.offcuts.size }}" +
+     " elapsedMs=$elapsedMs"
+   )
+  }
+
+  val canonicalResult = results.first()
+  for ((index, candidate) in results.drop(1).withIndex()) {
+   assertEquals(
+    "Run ${index + 2} must return the same canonical sheet plan regardless of input row order.",
+    canonicalResult.sheets,
+    candidate.sheets
+   )
+   assertEquals(
+    "Run ${index + 2} must preserve the same total saw-path length.",
+    totalCutLengthMm(canonicalResult),
+    totalCutLengthMm(candidate),
+    0.0
+   )
+  }
+  assertTrue(
+   "The saw-path-aware search must not regress from the verified 164,462 mm benchmark plan.",
+   totalCutLengthMm(canonicalResult) <= 164462.0
+  )
+ }
+
+
+ @Test fun inventoryStockAxisAdapterPlaces279By8PanelInBothVisibleStockOrientations() {
+  val part = Part(27908, "279 x 8 panel", 2790, 80, 1, false)
+
+  // Visible inventory columns Width=2070, Length=2800 become engine X=2800, Y=2070.
+  val lengthwiseStock = StoredOffcut(
+   id = "stock-279x8-lengthwise",
+   widthMm = 2070,
+   heightMm = 2800
+  )
+  val lengthwiseResult = optimizeFromInventory(
+   inventory = listOf(lengthwiseStock),
+   parts = listOf(part),
+   kerfMm = 3,
+   onlyOneSheet = false
+  )
+  assertEquals("2790 x 80 mm must fit on a 2800 x 2070 mm sheet.", 1,
+   lengthwiseResult.sheets.sumOf { it.placements.size })
+  assertTrue(lengthwiseResult.unplaced.isEmpty())
+  validate(lengthwiseResult)
+
+  // Reversing the visible stock axes must still work when the part may rotate.
+  val crosswiseStock = StoredOffcut(
+   id = "stock-279x8-crosswise",
+   widthMm = 2800,
+   heightMm = 2070
+  )
+  val rotatablePart = part.copy(id = 27909, canRotate = true)
+  val crosswiseResult = optimizeFromInventory(
+   inventory = listOf(crosswiseStock),
+   parts = listOf(rotatablePart),
+   kerfMm = 3,
+   onlyOneSheet = false
+  )
+  assertEquals("A rotatable 2790 x 80 mm panel must fit after the stock axes are reversed.", 1,
+   crosswiseResult.sheets.sumOf { it.placements.size })
+  assertTrue(crosswiseResult.unplaced.isEmpty())
+  validate(crosswiseResult)
+ }
 
 }
