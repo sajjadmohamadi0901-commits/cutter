@@ -3,6 +3,7 @@
 - Fix fit-all inventory ranking so layouts that place the same number of panels on the same number of sheets prefer layouts covering more distinct source rows.
 - Use total placed panel area as the next tie-breaker before reusable-offcut quality.
 - Keep complete-panel placement and sheet-count priorities ahead of these quality tie-breakers.
+- Add a deterministic 100-dataset randomized regression run covering standard panels, narrow strips, fillers, long rails, multiple sheet sizes and kerf settings.
 - Increase Android versionCode to 46 and versionName to 0.15.1.
 
 ## 0.15.0 — One hundred packing strategies and reusable offcut priority
