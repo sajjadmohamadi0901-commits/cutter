@@ -55,11 +55,59 @@ class CuttingEngineTest {
   }
  }
 
+ @Test fun rejectsOneHundredMillionRequestedPanelsBeforeExpansionWithoutHanging() {
+  val startedAt = System.nanoTime()
+  val error = assertThrows(IllegalArgumentException::class.java) {
+   CuttingEngine.optimize(
+    2800, 2070, 3,
+    listOf(Part(2, "Extreme quantity", 600, 400, 100_000_000, false))
+   )
+  }
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+  assertTrue(error.message.orEmpty().contains("۵٬۰۰۰"))
+  assertTrue("100-million quantity input must be rejected before expansion; took ${elapsedMillis}ms", elapsedMillis < 2_000)
+ }
+
+ @Test fun maximumSupportedFiveThousandPanelQuantityCompletesWithinBudget() {
+  val startedAt = System.nanoTime()
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3,
+   listOf(Part(3, "Full sheet", 2800, 2070, 5_000, false)),
+   maxSheets = 1
+  )
+  val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+  assertEquals(1, result.sheets.sumOf { it.placements.size })
+  assertEquals(4_999, result.unplaced.sumOf { it.quantity })
+  assertEquals(5_000, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  assertTrue("5,000-panel limit test must complete within 20 seconds; took ${elapsedMillis}ms", elapsedMillis < 20_000)
+  validate(result)
+ }
+
  @Test fun cabinetPartsFit() {
   val p=listOf(Part(1,"Side",720,560,2),Part(2,"Shelf",680,300,3,false),Part(3,"Rail",1000,100,2))
   val r=CuttingEngine.optimize(2800,2070,3,p)
   assertTrue(r.sheets.isNotEmpty()); assertTrue(r.unplaced.isEmpty())
   assertEquals(p.sumOf { it.quantity },r.sheets.sumOf { it.placements.size }); validate(r)
+ }
+
+ @Test fun adjacentPanelsHaveOnlyTheConfiguredKerfGapLikeCutList() {
+  val result = CuttingEngine.optimize(
+   1000, 500, 3,
+   listOf(
+    Part(91, "Wide panel", 600, 500, 1, false),
+    Part(92, "Narrow panel", 397, 500, 1, false)
+   )
+  )
+  assertTrue(result.unplaced.isEmpty())
+  assertEquals(1, result.sheets.size)
+  val placements = result.sheets.single().placements.sortedBy { it.x }
+  assertEquals(2, placements.size)
+  assertEquals(0, placements[0].x)
+  assertEquals(600, placements[0].width)
+  assertEquals(603, placements[1].x)
+  assertEquals(397, placements[1].width)
+  assertEquals(1000, placements[1].x + placements[1].width)
+  validate(result)
  }
 
  @Test fun largestFreeSpaceFirstHeuristicIsSearchedForEveryJobSize() {
@@ -68,17 +116,17 @@ class CuttingEngineTest {
   assertTrue(placementScoringModesFor(2500).contains(6))
  }
 
- @Test fun oneHundredFortyFourSearchRunsCoverAllFourSplitsForEveryOrdering() {
-  val pairs = (0 until 144).map { placementOrderingAndSplitFor(it, 12, 4) }
-  val firstRound = pairs.take(48)
-  assertEquals("The first round must visit every ordering/split pair.", 48, firstRound.toSet().size)
-  assertEquals((0 until 12).toSet(), firstRound.map { it.first }.toSet())
+ @Test fun twoHundredTwentyFourSearchRunsCoverAllFourteenOrderingsAndFourSplits() {
+  val pairs = (0 until 224).map { placementOrderingAndSplitFor(it, 14, 4) }
+  val firstRound = pairs.take(56)
+  assertEquals("The first round must visit every ordering/split pair.", 56, firstRound.toSet().size)
+  assertEquals((0 until 14).toSet(), firstRound.map { it.first }.toSet())
   assertEquals((0 until 4).toSet(), firstRound.map { it.second }.toSet())
-  assertTrue("Every ordering/split pair must receive exactly three candidates.", pairs.groupingBy { it }.eachCount().values.all { it == 3 })
+  assertTrue("Every ordering/split pair must receive exactly four candidates.", pairs.groupingBy { it }.eachCount().values.all { it == 4 })
  }
 
  @Test fun samplingStrideCoversAvailablePairsAndDistributesEachScoringGroup() {
-  for (orderingCount in 1..12) {
+  for (orderingCount in 1..14) {
    for (splitCount in listOf(1, 3, 4)) {
     val pairCount = orderingCount * splitCount
     val visited = (0 until pairCount).map { strategyIndex ->
@@ -93,7 +141,7 @@ class CuttingEngineTest {
    }
   }
 
-  val orderingCount = 12
+  val orderingCount = 14
   val splitCount = 3
   val pairCount = orderingCount * splitCount
   for (primaryObjective in 0 until 10) {
@@ -106,7 +154,7 @@ class CuttingEngineTest {
    val gaps = sorted.zipWithNext { left, right -> right - left } +
     listOf(pairCount - sorted.last() + sorted.first())
    assertTrue(
-    "Each scoring group should spread across the 36-pair search space; gaps=$gaps",
+    "Each scoring group should spread across the 42-pair search space; gaps=$gaps",
     gaps.maxOrNull()!! <= 7
    )
   }
@@ -427,11 +475,11 @@ class CuttingEngineTest {
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
-  assertEquals(192, smallJobModes.size)
-  assertEquals((0 until 144).map { it % 100 }, smallJobModes.take(144))
-  assertEquals((0 until 48).map { 100 + (it % 21) }, smallJobModes.drop(144))
+  assertEquals(224, smallJobModes.size)
+  assertEquals((0 until 168).map { it % 100 }, smallJobModes.take(168))
+  assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.drop(168))
   assertEquals(121, smallJobModes.toSet().size)
-  assertEquals(192, placementScoringModesFor(500).size)
+  assertEquals(224, placementScoringModesFor(500).size)
   val largeJobModes = placementScoringModesFor(501)
   assertEquals(100, largeJobModes.size)
   assertEquals(100, largeJobModes.toSet().size)
@@ -455,9 +503,9 @@ class CuttingEngineTest {
   assertEquals((0..10).toSet(), largeJobFeatures.map { it.first }.toSet())
   assertEquals((0..10).toSet(), largeJobFeatures.map { it.second }.toSet())
 
-  val firstRound = (0 until 48).map { placementOrderingAndSplitFor(it, 12, 4) }
-  val newRound = (144 until 192).map { placementOrderingAndSplitFor(it, 12, 4) }
-  assertEquals("The new saw-path round must visit each ordering/split pair once.", firstRound, newRound)
+  val firstRound = (0 until 56).map { placementOrderingAndSplitFor(it, 14, 4) }
+  val sawPathRound = (168 until 224).map { placementOrderingAndSplitFor(it, 14, 4) }
+  assertEquals("The final saw-path round must visit each ordering/split pair once.", firstRound, sawPathRound)
  }
 
  @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
