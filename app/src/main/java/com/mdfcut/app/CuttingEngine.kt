@@ -153,10 +153,32 @@ internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> =
   else -> materialEfficiencyComparator()
 }
 
+/** Return the shorter local guillotine split, or null when both cut orders tie. */
+internal fun shortestSawPathPrefersVerticalFirst(
+ rectWidth: Int,
+ rectHeight: Int,
+ placedWidth: Int,
+ placedHeight: Int
+): Boolean? {
+ val verticalFirstLength = rectHeight.toLong() + placedWidth
+ val horizontalFirstLength = rectWidth.toLong() + placedHeight
+ return when {
+  verticalFirstLength < horizontalFirstLength -> true
+  horizontalFirstLength < verticalFirstLength -> false
+  else -> null
+ }
+}
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
-/** One hundred distinct primary/secondary heuristic combinations are evaluated per job. */
-internal fun placementScoringModesFor(totalPieces: Long): List<Int> = (0 until 100).toList()
+/**
+ * Use a 144-candidate search for ordinary jobs, covering every ordering / split pair
+ * at least three times. Larger jobs retain the 100-candidate cap to bound latency.
+ */
+internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
+ val candidateCount = if (totalPieces <= 500L) 144 else 100
+ return List(candidateCount) { index -> index % 100 }
+}
 
 /* Coprime with every possible ordering/split count (up to 12 orderings × 3 directions). */
 private const val ORDERING_SPLIT_SAMPLING_STRIDE = 13
@@ -176,8 +198,10 @@ internal fun placementOrderingAndSplitFor(
 
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
- * operator has no cut-direction preference, all three split-direction strategies.
- * The selected plan is still a heuristic result, not a proof of global optimality.
+ * operator has no cut-direction preference, four split strategies including the locally
+ * shortest saw path. Small and medium jobs receive broader search coverage; larger jobs
+ * retain a bounded 100-candidate search. The selected plan is heuristic, not a proof of
+ * global optimality.
  */
 object CuttingEngine {
  fun optimize(
@@ -242,13 +266,12 @@ object CuttingEngine {
    activeInput.asReversed()
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
-  // With no preference, compare horizontal-first, vertical-first and the balanced split.
-  // An explicit user preference is respected and is never overridden by the search.
-  val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2)
+  // With no preference, compare balanced, horizontal-first, vertical-first and a
+  // shortest-local-saw-path split. Explicit user preferences remain unchanged.
+  // The 144-candidate budget gives at least three passes over up to 12 orderings × 4
+  // splits for jobs up to 500 panels; larger jobs keep the 100-candidate latency cap.
+  val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
-  // Exactly 100 distinct scoring strategies are tested. Each strategy also rotates
-  // through the available part orderings and split directions, keeping runtime bounded
-  // instead of multiplying 100 by every ordering and split combination.
   val scoringModes = placementScoringModesFor(totalPieces)
   val comparator = cuttingResultComparator(options.optimizationPriority)
   val expandedOrderings = orderings.map { ordered ->
@@ -393,7 +416,9 @@ object CuttingEngine {
    val verticalFirst = when (options.cutOrientationPreference) {
     1 -> false // Prefer a horizontal cut line that runs along the sheet width.
     2 -> true  // Prefer a vertical cut line that runs along the sheet length.
-    else -> rw > 0 && (rh <= 0 || rw.toLong()*r.h >= r.w.toLong()*rh)
+    3 -> shortestSawPathPrefersVerticalFirst(r.w, r.h, w, h)
+     ?: (rw > 0 && (rh <= 0 || rw.toLong() * r.h >= r.w.toLong() * rh))
+    else -> rw > 0 && (rh <= 0 || rw.toLong() * r.h >= r.w.toLong() * rh)
    }
    val list = cuts[c.s]
    fun add(axis: CutAxis,x1:Double,y1:Double,x2:Double,y2:Double) {

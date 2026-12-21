@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.6 — Search a direct shortest-saw-path split and expand small-job coverage
+- Add an automatic split strategy that compares the real local saw travel for vertical-first versus horizontal-first guillotine cuts; explicit horizontal/vertical preferences are unchanged.
+- Expand jobs of up to 500 panels to 144 deterministic candidates, covering every available ordering and all four automatic split strategies at least three times; keep 100 candidates for larger jobs to bound runtime.
+- Retain the coprime stride to spread scoring groups across the ordering/split search space.
+- Add regression tests for shortest-path split choice, full four-way ordering/split coverage and the large-job search cap.
+- Increase Android versionCode to 51 and versionName to 0.15.6.
+
 ## 0.15.5 — Minimize total saw-path length after cut-count ties
 - Add a shared total-cut-length metric that sums generated vertical and horizontal saw-path segments in millimetres without discarding half-millimetre kerf-centre coordinates.
 - Under the least-waste priority, compare total saw-path length after equal unused stock area and equal cut count, before internal scrap classification.
