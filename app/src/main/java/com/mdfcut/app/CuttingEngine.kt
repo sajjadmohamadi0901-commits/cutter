@@ -383,8 +383,8 @@ object CuttingEngine {
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
   // shortest-local-saw-path split. Explicit user preferences remain unchanged.
-  // The 192-candidate budget preserves three established passes over 12 orderings × 4
-  // splits and adds one saw-path-aware pass for jobs up to 500 panels; larger jobs keep
+  // The 224-candidate budget covers four passes over 14 orderings × 4 split strategies
+  // The final pass is saw-path-aware; larger jobs keep
   // the 100-candidate latency cap.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
