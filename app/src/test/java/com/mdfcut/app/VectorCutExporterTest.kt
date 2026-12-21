@@ -78,6 +78,10 @@ class VectorCutExporterTest {
 
         assertTrue(svg.contains("id=\"panel-dimensions\""))
         assertTrue(svg.contains("id=\"edge-banding\""))
+        assertTrue(svg.contains("stroke=\"#35458A\""))
+        assertTrue(svg.contains("stroke-dasharray=\"6 4\""))
+        assertTrue(svg.contains("fill=\"#D5E7F0\""))
+        assertTrue(dxf.contains("2\nBANDING\n70\n0\n62\n5\n6\nCONTINUOUS"))
         assertTrue(svg.contains(">600</text>"))
         assertTrue(svg.contains(">400</text>"))
         assertTrue(dxf.contains("BANDING"))
