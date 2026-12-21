@@ -44,4 +44,32 @@ class MeasurementUnitsTest {
         assertEquals(0, MeasurementUnits.toMillimetres("0", MeasurementUnits.MM, allowZero = true))
         assertNull(MeasurementUnits.toMillimetres("0", MeasurementUnits.MM))
     }
+
+    @Test fun centimetreEntry279By8FitsA207By280CentimetreStockSheet() {
+        val partWidthMm = requireNotNull(MeasurementUnits.toMillimetres("279", MeasurementUnits.CM))
+        val partHeightMm = requireNotNull(MeasurementUnits.toMillimetres("8", MeasurementUnits.CM))
+        val stockWidthMm = requireNotNull(MeasurementUnits.toMillimetres("207", MeasurementUnits.CM))
+        val stockLengthMm = requireNotNull(MeasurementUnits.toMillimetres("280", MeasurementUnits.CM))
+
+        val result = optimizeFromInventory(
+            inventory = listOf(
+                StoredOffcut(
+                    id = "cm-entry-279x8-stock",
+                    widthMm = stockWidthMm,
+                    heightMm = stockLengthMm
+                )
+            ),
+            parts = listOf(Part(27908, "Panel 279 x 8 cm", partWidthMm, partHeightMm, 1, false)),
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+
+        assertEquals(1, result.sheets.sumOf { it.placements.size })
+        assertTrue(result.unplaced.isEmpty())
+        val placed = result.sheets.single().placements.single()
+        assertEquals(2790, placed.width)
+        assertEquals(80, placed.height)
+        assertEquals(1, result.sheets.size)
+    }
+
 }
