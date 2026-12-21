@@ -224,7 +224,7 @@ try {
     for (let attempt = 0; attempt < 60; attempt++) {
       await page.waitForTimeout(3000);
       const currentText = await page.locator("body").innerText().catch(() => "");
-      const progressMatch = currentText.match(/Improving the layout\\s*(\\d+)%/i);
+      const progressMatch = currentText.match(/Improving the layout\s*(\d+)%/i);
       const progress = progressMatch ? Number(progressMatch[1]) : null;
       const improving = /Improving the layout/i.test(currentText);
       const summaryIndex = currentText.indexOf("Summary");
@@ -241,8 +241,10 @@ try {
     benchmarkLog.calculated = true;
     benchmarkLog.finalUrl = page.url();
     benchmarkLog.visibleText = await page.locator("body").innerText().catch(() => "");
-    benchmarkLog.finalOptimizationProgress = benchmarkLog.optimizationProgressSnapshots.at(-1)?.progressPercent ?? null;
+    benchmarkLog.finalOptimizationProgress = [...benchmarkLog.optimizationProgressSnapshots]
+      .reverse().find(snapshot => snapshot.progressPercent !== null)?.progressPercent ?? null;
     benchmarkLog.optimizationReached100 = benchmarkLog.finalOptimizationProgress === 100;
+    benchmarkLog.completionMessageObserved = /Done: best layout found/i.test(benchmarkLog.visibleText);
     benchmarkLog.optimizationWaitElapsedSeconds = benchmarkLog.optimizationProgressSnapshots.at(-1)?.elapsedSeconds ?? 0;
     benchmarkLog.optimizationStillRunningAtCapture = benchmarkLog.optimizationProgressSnapshots.at(-1)?.improving ?? false;
     benchmarkLog.visibleText = benchmarkLog.visibleText.slice(0, 20000);
@@ -272,6 +274,10 @@ try {
   console.log("CUTLISTOPTIMIZER_100_PART_BENCHMARK", JSON.stringify({
     calculated: benchmarkLog.calculated,
     error: benchmarkLog.error || null,
+    lastObservedProgress: benchmarkLog.finalOptimizationProgress ?? null,
+    optimizationReached100: benchmarkLog.optimizationReached100 ?? false,
+    completionMessageObserved: benchmarkLog.completionMessageObserved ?? false,
+    waitElapsedSeconds: benchmarkLog.optimizationWaitElapsedSeconds ?? 0,
     textHead: benchmarkLog.visibleText?.slice(0, 1800) || benchmarkLog.visibleTextAtFailure?.slice(0, 1800) || ""
   }));
 
