@@ -118,12 +118,63 @@ try {
   );
   await page.screenshot({ path: path.join(dir, "public-ui-cell-click.png"), fullPage: true });
 
+  const visibleActionText = async () => page.evaluate(() => {
+    const visible = el => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+    };
+    return [...document.querySelectorAll("button,[role='menu'],[role='menuitem'],.dropdown-menu,.ui-grid-menu")]
+      .filter(visible).map(el => ({
+        tag: el.tagName, role: el.getAttribute("role") || "",
+        text: (el.innerText || el.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 160),
+        html: el.outerHTML.slice(0, 1000)
+      })).slice(0, 100);
+  });
+
+  const menuSnapshots = {};
+  const topMore = page.locator("button").filter({ hasText: "more_vert" }).first();
+  if (await topMore.count()) {
+    await topMore.click().catch(() => {});
+    await page.waitForTimeout(250);
+    menuSnapshots.topMore = await visibleActionText();
+    await page.keyboard.press("Escape");
+  }
+  const saveDropdown = page.locator('button[aria-label="Toggle Dropdown"]').first();
+  if (await saveDropdown.count()) {
+    await saveDropdown.click().catch(() => {});
+    await page.waitForTimeout(250);
+    menuSnapshots.saveDropdown = await visibleActionText();
+    await page.keyboard.press("Escape");
+  }
+  const gridMenu = page.locator('[role="grid"]').first().locator('[aria-label="Grid Menu"]').first();
+  if (await gridMenu.count()) {
+    await gridMenu.click().catch(() => {});
+    await page.waitForTimeout(250);
+    menuSnapshots.panelGridMenu = await visibleActionText();
+    await page.keyboard.press("Escape");
+  }
+  const firstGrid = page.locator('[role="grid"]').first();
+  const firstRow = firstGrid.locator('[role="row"]').filter({ has: firstGrid.locator('[role="gridcell"]') }).first();
+  const firstGridCell = firstGrid.locator('[role="gridcell"]').first();
+  await firstGridCell.hover().catch(() => {});
+  await page.waitForTimeout(150);
+  const rowMenuCell = firstGrid.locator('.tile-options-cell').first();
+  if (await rowMenuCell.count()) {
+    await rowMenuCell.click().catch(() => {});
+    await page.waitForTimeout(250);
+    menuSnapshots.panelRowMenu = await visibleActionText();
+    await page.keyboard.press("Escape");
+  }
+  fs.writeFileSync(path.join(dir, "public-ui-menus.json"), JSON.stringify(menuSnapshots, null, 2));
+
   console.log("CUTLISTOPTIMIZER_PUBLIC_UI_PROBE", JSON.stringify({
     status: response?.status() ?? null,
     title: snapshot.title,
     visibleControls: snapshot.visibleControls.length,
     inspectedNodes: structure.selected.length,
     visibleEditorsAfterCellClick: editorState.visibleEditors.length,
+    actionMenus: Object.keys(menuSnapshots),
     activeElement: editorState.activeElement.slice(0, 300),
     visibleTextHead: snapshot.visibleText.slice(0, 1000)
   }));
