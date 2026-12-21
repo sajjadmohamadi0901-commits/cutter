@@ -179,10 +179,12 @@ try {
     const grid = page.locator('[role="grid"]').nth(gridIndex);
     const menu = grid.locator('[aria-label="Grid Menu"]').first();
     await menu.click({ timeout: 8000 });
+    await page.waitForTimeout(600);
     const importButton = page.locator(".ui-grid-menu-item").filter({
       hasText: "Import from CSV or Excel"
     }).last();
-    await importButton.click({ timeout: 8000 });
+    await importButton.waitFor({ state: "visible", timeout: 8000 });
+    await importButton.click({ timeout: 8000, force: true });
     await page.waitForTimeout(500);
     const fileInputs = page.locator('input[type="file"]');
     const fileInputCount = await fileInputs.count();
