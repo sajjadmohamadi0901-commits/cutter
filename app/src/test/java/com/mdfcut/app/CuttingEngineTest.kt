@@ -66,6 +66,7 @@ class CuttingEngineTest {
   val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
   assertTrue(error.message.orEmpty().contains("۵٬۰۰۰"))
   assertTrue("100-million quantity input must be rejected before expansion; took ${elapsedMillis}ms", elapsedMillis < 2_000)
+  println("MDFCUT_STRESS_REJECT quantity=100000000 elapsedMs=$elapsedMillis rejectedBeforeExpansion=true")
  }
 
  @Test fun maximumSupportedFiveThousandPanelQuantityCompletesWithinBudget() {
@@ -80,6 +81,7 @@ class CuttingEngineTest {
   assertEquals(4_999, result.unplaced.sumOf { it.quantity })
   assertEquals(5_000, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
   assertTrue("5,000-panel limit test must complete within 20 seconds; took ${elapsedMillis}ms", elapsedMillis < 20_000)
+  println("MDFCUT_STRESS_MAX panels=5000 placed=1 unplaced=4999 elapsedMs=$elapsedMillis")
   validate(result)
  }
 
