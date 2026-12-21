@@ -294,7 +294,7 @@ object CuttingEngine {
   require(activeInput.all {
    it.width in 1..MAX_DIMENSION_MM && it.height in 1..MAX_DIMENSION_MM &&
     it.quantity in 1..MAX_TOTAL_PARTS && it.thicknessMm in 1..100
-  }) { "ابعاد، تعداد یا ضخامت قطعات خارج از محدوده مجاز است." }
+  }) { "ابعاد یا ضخامت قطعات خارج از محدوده است؛ تعداد هر ردیف باید بین ۱ تا ۵٬۰۰۰ باشد." }
   require(activeInput.map { it.id }.toSet().size == activeInput.size) {
    "شناسه ردیف قطعات تکراری است؛ فایل ورودی را بررسی کنید."
   }
