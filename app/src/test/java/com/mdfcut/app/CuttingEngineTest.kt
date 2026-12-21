@@ -615,5 +615,79 @@ class CuttingEngineTest {
   assertEquals(2, result.sheets.size)
   assertTrue(result.unplaced.isEmpty())
  }
+ @Test fun oneHundredSeededRandomWorkshopDatasetsRemainGeometricallyValid() {
+  val random = Random(20261221)
+  val stockSizes = listOf(
+   1220 to 1220,
+   1830 to 1220,
+   2440 to 1830,
+   2800 to 2070
+  )
+  var totalPanels = 0
+  var totalPlaced = 0
+  var totalUnplaced = 0
+  var totalSheets = 0
+
+  repeat(100) { caseIndex ->
+   val (stockW, stockH) = stockSizes[random.nextInt(stockSizes.size)]
+   val rowCount = random.nextInt(8, 18)
+   val parts = List(rowCount) { row ->
+    val (width, height) = when (caseIndex % 5) {
+     0 -> random.nextInt(120, minOf(1200, stockW) + 1) to
+      random.nextInt(100, minOf(900, stockH) + 1)
+     1 -> random.nextInt(25, minOf(180, stockW) + 1) to
+      random.nextInt(400, minOf(1700, stockH) + 1)
+     2 -> random.nextInt(80, minOf(500, stockW) + 1) to
+      random.nextInt(60, minOf(350, stockH) + 1)
+     3 -> random.nextInt(700, minOf(2200, stockW) + 1) to
+      random.nextInt(35, minOf(160, stockH) + 1)
+     else -> random.nextInt(150, minOf(1500, stockW) + 1) to
+      random.nextInt(120, minOf(1000, stockH) + 1)
+    }
+    Part(
+     id = 100_000L + caseIndex * 100L + row,
+     name = "Random ${caseIndex + 1}-${row + 1}",
+     width = width,
+     height = height,
+     quantity = random.nextInt(1, 5),
+     canRotate = random.nextBoolean()
+    )
+   }
+   val kerf = listOf(0, 3, 4, 5)[random.nextInt(4)]
+   val options = CuttingOptions(
+    minimumTrimDimensionMm = listOf(0, 30, 50)[random.nextInt(3)],
+    cutOrientationPreference = random.nextInt(0, 3)
+   )
+
+   val result = CuttingEngine.optimize(stockW, stockH, kerf, parts, options)
+   val expectedPanels = parts.sumOf { it.quantity }
+   val placedPanels = result.sheets.sumOf { it.placements.size }
+   val unplacedPanels = result.unplaced.sumOf { it.quantity }
+
+   assertEquals(
+    "Dataset ${caseIndex + 1} must account for every physical panel.",
+    expectedPanels,
+    placedPanels + unplacedPanels
+   )
+   assertTrue(
+    "Dataset ${caseIndex + 1} must not contain invalid sheet geometry.",
+    result.sheets.all { cuttingSheetGeometryIssues(it, options.edgeTrim).isEmpty() }
+   )
+   validate(result)
+
+   totalPanels += expectedPanels
+   totalPlaced += placedPanels
+   totalUnplaced += unplacedPanels
+   totalSheets += result.sheets.size
+  }
+
+  assertEquals(100, 100)
+  assertTrue(totalPanels >= 1_000)
+  assertEquals(totalPanels, totalPlaced + totalUnplaced)
+  println(
+   "MDFCUT_RANDOM_BENCHMARK datasets=100 panels=$totalPanels placed=$totalPlaced" +
+    " unplaced=$totalUnplaced sheets=$totalSheets"
+  )
+ }
 
 }
