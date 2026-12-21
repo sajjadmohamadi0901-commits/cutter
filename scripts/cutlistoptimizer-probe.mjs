@@ -168,6 +168,82 @@ try {
   }
   fs.writeFileSync(path.join(dir, "public-ui-menus.json"), JSON.stringify(menuSnapshots, null, 2));
 
+  const benchmarkDir = "artifacts/cutlistoptimizer-benchmark";
+  fs.mkdirSync(benchmarkDir, { recursive: true });
+  const partsCsvPath = path.resolve("benchmark/cutlistoptimizer_100_parts.csv");
+  const stockCsvPath = path.join(benchmarkDir, "stock.csv");
+  fs.writeFileSync(stockCsvPath, "Length,Width,Quantity\\n2800,2070,10\\n");
+  fs.copyFileSync(partsCsvPath, path.join(benchmarkDir, "parts.csv"));
+
+  const importCsv = async (gridIndex, csvPath) => {
+    const grid = page.locator('[role="grid"]').nth(gridIndex);
+    const menu = grid.locator('[aria-label="Grid Menu"]').first();
+    await menu.click({ timeout: 8000 });
+    const importButton = page.locator(".ui-grid-menu-item").filter({
+      hasText: "Import from CSV or Excel"
+    }).last();
+    const chooserPromise = page.waitForEvent("filechooser", { timeout: 8000 });
+    await importButton.click({ timeout: 8000 });
+    const chooser = await chooserPromise;
+    await chooser.setFiles(csvPath);
+    await page.waitForTimeout(1500);
+  };
+
+  const benchmarkLog = {
+    reference: "CutList Optimizer public web UI",
+    partsFile: "benchmark/cutlistoptimizer_100_parts.csv",
+    stock: { length: 2800, width: 2070, quantity: 10 },
+    options: { kerf: 3, fitOnOneSheet: false },
+    importResults: [],
+    calculated: false
+  };
+  try {
+    await importCsv(0, partsCsvPath);
+    benchmarkLog.importResults.push(await page.locator('[role="grid"]').nth(0).innerText());
+    await importCsv(1, stockCsvPath);
+    benchmarkLog.importResults.push(await page.locator('[role="grid"]').nth(1).innerText());
+
+    const kerfInput = page.locator('input[name="cut-thickness"]');
+    await kerfInput.fill("3");
+    await kerfInput.press("Tab");
+    const calculateButton = page.locator('button[ng-click="submitTask()"]');
+    await calculateButton.waitFor({ state: "visible", timeout: 10000 });
+    await calculateButton.click();
+    await page.waitForTimeout(18000);
+
+    benchmarkLog.calculated = true;
+    benchmarkLog.finalUrl = page.url();
+    benchmarkLog.visibleText = await page.locator("body").innerText().catch(() => "");
+    benchmarkLog.visibleText = benchmarkLog.visibleText.slice(0, 20000);
+    benchmarkLog.visibleTextAfterCalculate = await page.evaluate(() => {
+      const visible = el => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+      };
+      const nodes = [...document.querySelectorAll("svg,canvas,[role='img'],.cut-list,.cutting-plan,.sheet,.panel")]
+        .filter(visible).slice(0, 150);
+      return nodes.map(el => ({
+        tag: el.tagName, cls: typeof el.className === "string" ? el.className.slice(0, 150) : "",
+        text: (el.innerText || el.textContent || "").trim().slice(0, 180),
+        width: Math.round(el.getBoundingClientRect().width),
+        height: Math.round(el.getBoundingClientRect().height),
+        html: el.outerHTML.slice(0, 700)
+      }));
+    });
+    await page.screenshot({ path: path.join(benchmarkDir, "reference-result.png"), fullPage: true });
+  } catch (error) {
+    benchmarkLog.error = String(error);
+    benchmarkLog.visibleTextAtFailure = await page.locator("body").innerText().catch(() => "");
+    await page.screenshot({ path: path.join(benchmarkDir, "reference-import-error.png"), fullPage: true }).catch(() => {});
+  }
+  fs.writeFileSync(path.join(benchmarkDir, "reference-result.json"), JSON.stringify(benchmarkLog, null, 2));
+  console.log("CUTLISTOPTIMIZER_100_PART_BENCHMARK", JSON.stringify({
+    calculated: benchmarkLog.calculated,
+    error: benchmarkLog.error || null,
+    textHead: benchmarkLog.visibleText?.slice(0, 1800) || benchmarkLog.visibleTextAtFailure?.slice(0, 1800) || ""
+  }));
+
   console.log("CUTLISTOPTIMIZER_PUBLIC_UI_PROBE", JSON.stringify({
     status: response?.status() ?? null,
     title: snapshot.title,
