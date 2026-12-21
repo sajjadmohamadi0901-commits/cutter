@@ -765,8 +765,8 @@ class CuttingEngineTest {
   }
  }
  @Test fun inventoryLayoutsKeepTheExactPhysicalStockIdTheyConsume() {
-  val first = StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500)
-  val second = StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+  val first = StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000)
+  val second = StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   val parts = listOf(Part(901, "Full sheet", 1000, 500, 2, false))
 
   val result = optimizeFromInventory(
@@ -875,8 +875,8 @@ class CuttingEngineTest {
  @Test fun inventoryOptimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
   val progress = mutableListOf<Int>()
   val inventory = listOf(
-   StoredOffcut(id = "progress-stock-1", widthMm = 1000, heightMm = 500),
-   StoredOffcut(id = "progress-stock-2", widthMm = 1000, heightMm = 500)
+   StoredOffcut(id = "progress-stock-1", widthMm = 500, heightMm = 1000),
+   StoredOffcut(id = "progress-stock-2", widthMm = 500, heightMm = 1000)
   )
   val parts = listOf(Part(811, "Full sheet panel", 1000, 500, 2, false))
 
