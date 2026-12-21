@@ -432,9 +432,28 @@ class CuttingEngineTest {
   assertEquals((0 until 48).map { 100 + (it % 21) }, smallJobModes.drop(144))
   assertEquals(121, smallJobModes.toSet().size)
   assertEquals(192, placementScoringModesFor(500).size)
-  assertEquals(100, placementScoringModesFor(501).size)
+  val largeJobModes = placementScoringModesFor(501)
+  assertEquals(100, largeJobModes.size)
+  assertEquals(100, largeJobModes.toSet().size)
+  assertEquals(
+   List(80) { (it * 13) % 100 } + (100..109).toList() + (110..119).toList(),
+   largeJobModes
+  )
   assertEquals(100, placementScoringModesFor(1000).size)
   assertEquals(100, placementScoringModesFor(5000).size)
+
+  val largeJobFeatures = largeJobModes.map(::placementScoreFeaturePair)
+  val largeLegacyFeatures = largeJobFeatures.take(80)
+  assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.first }.toSet())
+  assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.second }.toSet())
+  assertTrue((0..9).all { feature ->
+   largeLegacyFeatures.count { it.first == feature } in 7..9
+  })
+  assertEquals((0..9).map { 8 }, (0..9).map { feature ->
+   largeLegacyFeatures.count { it.second == feature }
+  })
+  assertEquals((0..10).toSet(), largeJobFeatures.map { it.first }.toSet())
+  assertEquals((0..10).toSet(), largeJobFeatures.map { it.second }.toSet())
 
   val firstRound = (0 until 48).map { placementOrderingAndSplitFor(it, 12, 4) }
   val newRound = (144 until 192).map { placementOrderingAndSplitFor(it, 12, 4) }
