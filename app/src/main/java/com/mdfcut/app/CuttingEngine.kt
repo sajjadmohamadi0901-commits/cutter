@@ -199,9 +199,10 @@ internal fun placementOrderingAndSplitFor(
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, four split strategies including the locally
- * shortest saw path. Small and medium jobs receive broader search coverage; larger jobs
- * retain a bounded 100-candidate search. The selected plan is heuristic, not a proof of
- * global optimality.
+ * shortest saw path. Every ordering is derived from a canonical part sequence so row
+ * permutations cannot change the search candidate set. Small and medium jobs receive
+ * broader search coverage; larger jobs retain a bounded 100-candidate search. The selected
+ * plan is heuristic, not a proof of global optimality.
  */
 object CuttingEngine {
  fun optimize(
@@ -244,26 +245,50 @@ object CuttingEngine {
   val area: (Part) -> Long = { it.width.toLong() * it.height }
   val longest: (Part) -> Int = { maxOf(it.width, it.height) }
   val shortest: (Part) -> Int = { minOf(it.width, it.height) }
+
+  // Canonicalize source rows before creating heuristic orderings. This keeps the
+  // candidate set and sampling schedule independent of CSV / UI row order.
+  // The source ID is only the final tie-breaker for otherwise identical records.
+  val canonicalInput = activeInput.sortedWith(
+   compareBy<Part> { it.width }
+    .thenBy { it.height }
+    .thenBy { it.canRotate }
+    .thenBy { it.quantity }
+    .thenBy { it.material }
+    .thenBy { it.thicknessMm }
+    .thenBy { it.grainDirection }
+    .thenBy { it.edgeBandingConfigured }
+    .thenBy { it.edgeTop }
+    .thenBy { it.edgeLeft }
+    .thenBy { it.edgeBottom }
+    .thenBy { it.edgeRight }
+    .thenBy { it.label }
+    .thenBy { it.name }
+    .thenBy { it.id }
+  )
+  val canonicalRankById = canonicalInput.mapIndexed { index, part -> part.id to index }.toMap()
+  val canonicalRank: (Part) -> Int = { part -> canonicalRankById.getValue(part.id) }
   val byArea = compareByDescending<Part> { area(it) }
    .thenByDescending { longest(it) }
    .thenByDescending { shortest(it) }
-   .thenBy { it.id }
+   .thenBy { canonicalRank(it) }
 
   // Different deterministic orderings matter for guillotine packing: the first split
-  // changes the free rectangles available to every later part.
+  // changes the free rectangles available to every later part. Every tie is resolved
+  // with the same canonical row rank; no candidate uses the caller's incoming order.
   val orderings = listOf(
-   activeInput.sortedWith(byArea),
-   activeInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { it.id }),
-   activeInput.asReversed()
+   canonicalInput.sortedWith(byArea),
+   canonicalInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width }.thenByDescending { it.height }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.height }.thenByDescending { it.width }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width.toLong() + it.height }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.width.toDouble() / it.height.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { it.height.toDouble() / it.width.coerceAtLeast(1) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { it.width }.thenBy { it.height }.thenBy { canonicalRank(it) })
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a

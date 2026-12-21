@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.7 — Make layout search independent of input row order
+- Canonicalize active part rows using physical dimensions and cutting-relevant metadata before generating search orderings.
+- Replace the incoming-row reverse candidate with a twelfth deterministic width/height ordering; resolve heuristic ties using canonical row rank rather than input order.
+- Make the 144-candidate ordering/split schedule operate on the same candidate set for every permutation of the same parts.
+- Strengthen the five-order 100-panel benchmark to assert that all five permutations return identical sheet plans and total saw-path lengths.
+- Increase Android versionCode to 52 and versionName to 0.15.7.
+
 ## 0.15.6 — Search a direct shortest-saw-path split and expand small-job coverage
 - Add an automatic split strategy that compares the real local saw travel for vertical-first versus horizontal-first guillotine cuts; explicit horizontal/vertical preferences are unchanged.
 - Expand jobs of up to 500 panels to 144 deterministic candidates, covering every available ordering and all four automatic split strategies at least three times; keep 100 candidates for larger jobs to bound runtime.

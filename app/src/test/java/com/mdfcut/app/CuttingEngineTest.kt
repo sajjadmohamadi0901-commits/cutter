@@ -866,6 +866,7 @@ class CuttingEngineTest {
    )
   )
   assertEquals(5, variants.map { it.second.map { entry -> entry.first } }.toSet().size)
+  val results = mutableListOf<CuttingResult>()
 
   for ((runIndex, variant) in variants.withIndex()) {
    val (orderName, ordered) = variant
@@ -882,6 +883,7 @@ class CuttingEngineTest {
    assertEquals("Run ${runIndex + 1} must account for every physical panel.", 100, placed + unplaced)
    assertEquals("Run ${runIndex + 1} should place all 100 panels.", 0, unplaced)
    validate(result)
+   results += result
    println(
     "MDFCUT_FIVE_ORDER_BENCHMARK run=${runIndex + 1} order=$orderName" +
      " sheets=${result.sheets.size} placed=$placed unplaced=$unplaced" +
@@ -891,6 +893,21 @@ class CuttingEngineTest {
      " kerfAndScrapArea=${result.wasteArea}" +
      " reusableOffcuts=${result.sheets.sumOf { it.offcuts.size }}" +
      " elapsedMs=$elapsedMs"
+   )
+  }
+
+  val canonicalResult = results.first()
+  for ((index, candidate) in results.drop(1).withIndex()) {
+   assertEquals(
+    "Run ${index + 2} must return the same canonical sheet plan regardless of input row order.",
+    canonicalResult.sheets,
+    candidate.sheets
+   )
+   assertEquals(
+    "Run ${index + 2} must preserve the same total saw-path length.",
+    totalCutLengthMm(canonicalResult),
+    totalCutLengthMm(candidate),
+    0.0
    )
   }
  }
