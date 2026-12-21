@@ -335,6 +335,37 @@ class CuttingEngineTest {
   )
  }
 
+ @Test fun leastWasteComparatorUsesTotalCutLengthAfterCutCountTies() {
+  val part = Part(594, "Panel", 700, 700, 1, false)
+  fun candidate(cutSegmentLengthMm: Double): CuttingResult {
+   val cuts = listOf(
+    CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, cutSegmentLengthMm, part.name),
+    CutStep(2, CutAxis.HORIZONTAL, 0.0, 0.0, cutSegmentLengthMm, 0.0, part.name)
+   )
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(Offcut(700, 0, 300, 300))
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+
+  val shorterPath = candidate(500.0)
+  val longerPath = candidate(700.0)
+  assertEquals(totalUnusedStockArea(shorterPath), totalUnusedStockArea(longerPath))
+  assertEquals(totalCutCount(shorterPath), totalCutCount(longerPath))
+  assertEquals(shorterPath.wasteArea, longerPath.wasteArea)
+  assertTrue(totalCutLengthMm(shorterPath) < totalCutLengthMm(longerPath))
+  assertTrue(
+   "When sheet use and cut count tie, the plan with shorter total saw path should win.",
+   materialEfficiencyComparator().compare(shorterPath, longerPath) < 0
+  )
+ }
+
  @Test fun placementSearchEvaluatesOneHundredDistinctStrategiesForEveryJobSize() {
   val expected = (0 until 100).toList()
   assertEquals(expected, placementScoringModesFor(1))

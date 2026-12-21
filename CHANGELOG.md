@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.5 — Minimize total saw-path length after cut-count ties
+- Add a shared total-cut-length metric that sums generated vertical and horizontal saw-path segments in millimetres without discarding half-millimetre kerf-centre coordinates.
+- Under the least-waste priority, compare total saw-path length after equal unused stock area and equal cut count, before internal scrap classification.
+- Add a regression test proving that the shorter saw path wins when stock usage, cut count and scrap all tie.
+- Keep the 100-candidate search, geometry, kerf, trim, rotation, grain and other optimization priorities unchanged.
+- Increase Android versionCode to 50 and versionName to 0.15.5.
+
 ## 0.15.4 — Prefer fewer cuts before internal scrap tie-breaks
 - Align the least-waste comparator with the visible stock-area objective: after all panels and sheet count, compare total unused stock area, then cut count, before MDFCut's internal kerf/scrap classification.
 - Add a regression case where a lower-cut layout has slightly more internally classified scrap but the same total unused stock area.
