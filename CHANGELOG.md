@@ -1,6 +1,7 @@
 ## 0.16.6 — Align unplaced-part diagnostics with minimum-trim rules
 - Pass the active minimum trim dimension into inventory diagnostics so the reason shown for an unplaced panel uses the same post-kerf remainder rule as the cutting engine.
 - Add exact boundary tests for a 2790 × 80 mm panel on 2800 × 2070 mm stock: a 7 mm remainder is accepted at a 7 mm threshold and rejected at an 8 mm threshold.
+- Add end-to-end inventory optimizer tests for the 2790 × 80 mm panel on both stock orientations, including the permitted 90° rotation path.
 - Keep the existing compact interface and cutting search strategy unchanged.
 - Increase Android versionCode to 61 and versionName to 0.16.6.
 
