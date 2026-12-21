@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.2 — Complete 100-strategy search coverage and waste-first ranking
+- Fix the candidate schedule so the 100-run search covers every distinct part-ordering and available guillotine split-direction pair instead of repeatedly coupling each ordering to only one split direction.
+- Refine the least-waste comparator to minimize total unused stock area first, then unrecoverable kerf/scrap area, then cut count, and use reusable-offcut shape as a later tie-breaker.
+- Add regression tests for complete ordering/split coverage and for cut-count ranking after equal unused and scrap areas.
+- Keep the shared 100-panel comparison fixture, 100 seeded randomized workshop datasets, 500 randomized geometry layouts and 1,000-panel fractional-centimetre stress test.
+- Increase Android versionCode to 47 and versionName to 0.15.2.
+
 ## 0.15.1 — Correct fit-all panel-row priority
 - Fix fit-all inventory ranking so layouts that place the same number of panels on the same number of sheets prefer layouts covering more distinct source rows.
 - Use total placed panel area as the next tie-breaker before reusable-offcut quality.
