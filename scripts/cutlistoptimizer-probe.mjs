@@ -132,41 +132,11 @@ try {
       })).slice(0, 100);
   });
 
-  const menuSnapshots = {};
-  const topMore = page.locator("button").filter({ hasText: "more_vert" }).first();
-  if (await topMore.count()) {
-    await topMore.click().catch(() => {});
-    await page.waitForTimeout(250);
-    menuSnapshots.topMore = await visibleActionText();
-    await page.keyboard.press("Escape");
-  }
-  const saveDropdown = page.locator('button[aria-label="Toggle Dropdown"]').first();
-  if (await saveDropdown.count()) {
-    await saveDropdown.click().catch(() => {});
-    await page.waitForTimeout(250);
-    menuSnapshots.saveDropdown = await visibleActionText();
-    await page.keyboard.press("Escape");
-  }
-  const gridMenu = page.locator('[role="grid"]').first().locator('[aria-label="Grid Menu"]').first();
-  if (await gridMenu.count()) {
-    await gridMenu.click().catch(() => {});
-    await page.waitForTimeout(250);
-    menuSnapshots.panelGridMenu = await visibleActionText();
-    await page.keyboard.press("Escape");
-  }
-  const firstGrid = page.locator('[role="grid"]').first();
-  const firstRow = firstGrid.locator('[role="row"]').filter({ has: firstGrid.locator('[role="gridcell"]') }).first();
-  const firstGridCell = firstGrid.locator('[role="gridcell"]').first();
-  await firstGridCell.hover().catch(() => {});
-  await page.waitForTimeout(150);
-  const rowMenuCell = firstGrid.locator('.tile-options-cell').first();
-  if (await rowMenuCell.count()) {
-    await rowMenuCell.click().catch(() => {});
-    await page.waitForTimeout(250);
-    menuSnapshots.panelRowMenu = await visibleActionText();
-    await page.keyboard.press("Escape");
-  }
-  fs.writeFileSync(path.join(dir, "public-ui-menus.json"), JSON.stringify(menuSnapshots, null, 2));
+  fs.writeFileSync(path.join(dir, "public-ui-menus.json"), JSON.stringify({
+    note: "Menu structure was captured in the preceding public UI inspection run."
+  }, null, 2));
+
+
 
   const benchmarkDir = "artifacts/cutlistoptimizer-benchmark";
   fs.mkdirSync(benchmarkDir, { recursive: true });
@@ -177,12 +147,13 @@ try {
 
   const importCsv = async (gridIndex, csvPath) => {
     const grid = page.locator('[role="grid"]').nth(gridIndex);
-    const menu = grid.locator('[aria-label="Grid Menu"]').first();
-    await menu.click({ timeout: 8000 });
-    await page.waitForTimeout(600);
-    const importButton = page.locator(".ui-grid-menu-item").filter({
+    const menuButton = grid.locator(".ui-grid-menu-button").first();
+    await menuButton.click({ timeout: 8000 });
+    await page.waitForTimeout(250);
+    const gridMenu = grid.locator(".ui-grid-menu").first();
+    const importButton = gridMenu.locator(".ui-grid-menu-item").filter({
       hasText: "Import from CSV or Excel"
-    }).last();
+    }).first();
     await importButton.waitFor({ state: "visible", timeout: 8000 });
     await importButton.click({ timeout: 8000, force: true });
     await page.waitForTimeout(500);
