@@ -697,6 +697,13 @@ class CuttingEngineTest {
   assertEquals(1_000, placedCount + unplacedCount)
   assertTrue("The 1,000-panel stress run must complete within 30 seconds; took ${elapsedMillis}ms", elapsedMillis < 30_000)
   assertTrue(result.sheets.isNotEmpty())
+  println(
+   "MDFCUT_LARGE_JOB_BENCHMARK panels=1000 placed=$placedCount unplaced=$unplacedCount" +
+    " sheets=${result.sheets.size} cuts=${totalCutCount(result)}" +
+    " cutLengthMm=${"%.0f".format(java.util.Locale.US, totalCutLengthMm(result))}" +
+    " wasteArea=${result.wasteArea} reusableOffcutArea=${result.reusableOffcutArea}" +
+    " elapsedMs=$elapsedMillis"
+  )
   validate(result)
  }
 
