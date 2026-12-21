@@ -219,13 +219,26 @@ internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
   }
   return legacyCandidates + sawPathCandidates
  }
- val legacyCandidates = List(144) { index -> index % 100 }
- val sawPathCandidates = List(48) { index -> 100 + (index % 21) }
+ // Four full passes across 14 part-ordering families × 4 split strategies.
+ // Legacy feature pairs remain present; the final pass is saw-path-aware.
+ val legacyCandidates = List(168) { index -> index % 100 }
+ val sawPathCandidates = List(56) { index -> 100 + (index % 21) }
  return legacyCandidates + sawPathCandidates
 }
 
-/* Coprime with all supported ordering / split products (up to 12 orderings × 4 directions). */
+/* Start with 13, then choose the next coprime stride for the current search-space size. */
 private const val ORDERING_SPLIT_SAMPLING_STRIDE = 13
+
+private fun greatestCommonDivisor(first: Int, second: Int): Int {
+ var a = first
+ var b = second
+ while (b != 0) {
+  val remainder = a % b
+  a = b
+  b = remainder
+ }
+ return a
+}
 
 /** Map each candidate round-robin across every part-ordering / split-direction pair. */
 internal fun placementOrderingAndSplitFor(
@@ -236,14 +249,16 @@ internal fun placementOrderingAndSplitFor(
  require(strategyIndex >= 0) { "Strategy index cannot be negative." }
  require(orderingCount > 0 && splitCount > 0) { "Ordering and split counts must be positive." }
  val pairCount = orderingCount * splitCount
- val pairIndex = (strategyIndex * ORDERING_SPLIT_SAMPLING_STRIDE) % pairCount
+ var stride = ORDERING_SPLIT_SAMPLING_STRIDE
+ while (greatestCommonDivisor(stride, pairCount) != 1) stride++
+ val pairIndex = (strategyIndex * stride) % pairCount
  return (pairIndex / splitCount) to (pairIndex % splitCount)
 }
 
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, four split strategies including the locally
- * shortest saw path. Twelve ordering families are derived from a canonical source-label/name
+ * shortest saw path. Fourteen ordering families are derived from a canonical source-label/name
  * sequence, so the tested original and reverse row patterns remain available without making
  * the result depend on incoming row order. Small and medium jobs receive broader search
  * coverage; larger jobs retain a bounded 100-candidate search. The selected plan is heuristic,
@@ -313,6 +328,8 @@ object CuttingEngine {
   )
   val canonicalRankById = canonicalInput.mapIndexed { index, part -> part.id to index }.toMap()
   val canonicalRank: (Part) -> Int = { part -> canonicalRankById.getValue(part.id) }
+  val usableStockW = stockW - trim.left - trim.right
+  val usableStockH = stockH - trim.top - trim.bottom
   val byArea = compareByDescending<Part> { area(it) }
    .thenByDescending { longest(it) }
    .thenByDescending { shortest(it) }
@@ -333,7 +350,29 @@ object CuttingEngine {
    canonicalInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { canonicalRank(it) }),
    canonicalInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
    canonicalInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
-   canonicalInput.asReversed()
+   canonicalInput.asReversed(),
+   // Tightest stock-fit slack first: useful panels that nearly span the stock
+   // are placed before flexible pieces consume the critical free rectangles.
+   canonicalInput.sortedWith(compareBy<Part> { part ->
+    val fits = mutableListOf<Long>()
+    if (part.width <= usableStockW && part.height <= usableStockH) {
+     fits += (usableStockW - part.width).toLong() + (usableStockH - part.height)
+    }
+    if (part.canRotate && part.height <= usableStockW && part.width <= usableStockH) {
+     fits += (usableStockW - part.height).toLong() + (usableStockH - part.width)
+    }
+    fits.minOrNull() ?: Long.MAX_VALUE
+   }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   // Match panel aspect ratio to the stock sheet aspect ratio in either
+   // permitted orientation so similar shapes can share long free rectangles.
+   canonicalInput.sortedWith(compareBy<Part> { part ->
+    val stockRatio = usableStockW.toDouble() / usableStockH.coerceAtLeast(1)
+    val direct = kotlin.math.abs(part.width.toDouble() / part.height.coerceAtLeast(1) - stockRatio)
+    val rotated = if (part.canRotate) {
+     kotlin.math.abs(part.height.toDouble() / part.width.coerceAtLeast(1) - stockRatio)
+    } else Double.POSITIVE_INFINITY
+    minOf(direct, rotated)
+   }.thenByDescending { area(it) }.thenBy { canonicalRank(it) })
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
