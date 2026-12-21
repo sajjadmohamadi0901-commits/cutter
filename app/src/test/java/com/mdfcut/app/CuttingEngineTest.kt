@@ -933,8 +933,8 @@ class CuttingEngineTest {
    )
   }
   assertEquals(
-   "The canonical source-order search must retain the verified 164,462 mm benchmark plan.",
-   164462.0,
+   "The saw-aware search must retain the measured 123,295 mm five-order benchmark plan.",
+   123295.0,
    totalCutLengthMm(canonicalResult),
    0.0
   )
