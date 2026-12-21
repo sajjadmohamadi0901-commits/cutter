@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.8 — Add stable source-order variants and broaden canonical search
+- Add deterministic source-label/name ascending and descending orderings while retaining all physical-geometry heuristics; neither variant depends on the incoming row position.
+- Expand jobs up to 500 panels from 144 to 168 candidates, covering all 14 ordering families and four split strategies three times each; retain the 100-candidate cap for larger jobs.
+- Change the coprime sampling stride to 17 and extend coverage tests through 14 ordering families.
+- Keep the five-permutation regression: all permutations must return exactly the same sheet plan and saw-path length.
+- Increase Android versionCode to 53 and versionName to 0.15.8.
+
 ## 0.15.7 — Make layout search independent of input row order
 - Canonicalize active part rows using physical dimensions and cutting-relevant metadata before generating search orderings.
 - Replace the incoming-row reverse candidate with a twelfth deterministic width/height ordering; resolve heuristic ties using canonical row rank rather than input order.

@@ -176,12 +176,12 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
  * at least three times. Larger jobs retain the 100-candidate cap to bound latency.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
- val candidateCount = if (totalPieces <= 500L) 144 else 100
+ val candidateCount = if (totalPieces <= 500L) 168 else 100
  return List(candidateCount) { index -> index % 100 }
 }
 
-/* Coprime with every possible ordering/split count (up to 12 orderings × 3 directions). */
-private const val ORDERING_SPLIT_SAMPLING_STRIDE = 13
+/* Coprime with all supported ordering / split products (up to 14 orderings × 4 directions). */
+private const val ORDERING_SPLIT_SAMPLING_STRIDE = 17
 
 /** Map each candidate round-robin across every part-ordering / split-direction pair. */
 internal fun placementOrderingAndSplitFor(
@@ -199,10 +199,11 @@ internal fun placementOrderingAndSplitFor(
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, four split strategies including the locally
- * shortest saw path. Every ordering is derived from a canonical part sequence so row
- * permutations cannot change the search candidate set. Small and medium jobs receive
- * broader search coverage; larger jobs retain a bounded 100-candidate search. The selected
- * plan is heuristic, not a proof of global optimality.
+ * shortest saw path. Fourteen ordering families are derived from a canonical part sequence,
+ * including stable source-label/name directions, so row permutations cannot change the
+ * search candidate set. Small and medium jobs receive broader search coverage; larger jobs
+ * retain a bounded 100-candidate search. The selected plan is heuristic, not a proof of
+ * global optimality.
  */
 object CuttingEngine {
  fun optimize(
@@ -276,6 +277,13 @@ object CuttingEngine {
   // Different deterministic orderings matter for guillotine packing: the first split
   // changes the free rectangles available to every later part. Every tie is resolved
   // with the same canonical row rank; no candidate uses the caller's incoming order.
+  val bySourceLabel = compareBy<Part> { it.label.ifBlank { it.name } }
+   .thenBy { it.name }
+   .thenBy { canonicalRank(it) }
+  val bySourceLabelDescending = compareByDescending<Part> { it.label.ifBlank { it.name } }
+   .thenByDescending { it.name }
+   .thenBy { canonicalRank(it) }
+
   val orderings = listOf(
    canonicalInput.sortedWith(byArea),
    canonicalInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
@@ -288,7 +296,9 @@ object CuttingEngine {
    canonicalInput.sortedWith(compareBy<Part> { area(it) }.thenByDescending { longest(it) }.thenBy { canonicalRank(it) }),
    canonicalInput.sortedWith(compareBy<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
    canonicalInput.sortedWith(compareByDescending<Part> { !it.canRotate }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
-   canonicalInput.sortedWith(compareBy<Part> { it.width }.thenBy { it.height }.thenBy { canonicalRank(it) })
+   canonicalInput.sortedWith(compareBy<Part> { it.width }.thenBy { it.height }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(bySourceLabel),
+   canonicalInput.sortedWith(bySourceLabelDescending)
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
