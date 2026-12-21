@@ -1,4 +1,11 @@
 # Changelog
+## 0.16.1 — Include saw-path scoring in the large-job search budget
+- Keep large jobs at 100 candidate evaluations while replacing 20 legacy score pairs with 20 complementary pairs that place local saw-path length in the primary and secondary scoring positions.
+- Sample 80 legacy pairs across the full 10×10 feature grid with a coprime stride, keeping all ten primary and secondary features represented.
+- Preserve the 192-candidate small-job search and all existing geometry, kerf, trim, rotation, grain and inventory rules.
+- Add regression tests for large-job feature coverage and report a reproducible 1,000-panel fractional-centimetre benchmark (placement count, sheets, cuts, saw path, waste and runtime).
+- Increase Android versionCode to 56 and versionName to 0.16.1.
+
 ## 0.16.0 — Add local saw-path-aware placement scoring
 - Preserve all 100 established placement-score pairs and append 21 pairs that use the actual incremental saw travel for each candidate placement and cut direction.
 - Under the default least-waste priority, compare total saw-path length before cut count after sheet count and total unused area; the separate fewest-cuts priority remains cut-count-first.
