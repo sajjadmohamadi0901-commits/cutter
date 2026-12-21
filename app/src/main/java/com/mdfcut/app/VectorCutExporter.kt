@@ -9,7 +9,7 @@ import java.util.Locale
 
 /** Real-size vector exports. Coordinates and DXF units are millimetres. */
 internal object VectorCutExporter {
-    private val palette = listOf("#d6eaf5", "#cde8d5", "#ffe5bf", "#e2d7f2", "#f5d5d5")
+    private val palette = CutListVisualStyle.PANEL_PALETTE_HEX
 
     fun shareSvg(
         context: Context,
@@ -81,8 +81,9 @@ internal object VectorCutExporter {
         appendLine("</g>")
 
         appendLine("""<g id="panels" stroke="#455a64" stroke-width="1.5">""")
-        sheet.placements.forEachIndexed { index, placement ->
-            val fill = palette[index % palette.size]
+        sheet.placements.forEach { placement ->
+            val colorIndex = Math.floorMod(placement.part.id, palette.size.toLong()).toInt()
+            val fill = palette[colorIndex]
             appendLine(
                 """<rect x="${placement.x}" y="${placement.y}" width="${placement.width}" height="${placement.height}" fill="$fill"/>"""
             )
@@ -101,7 +102,7 @@ internal object VectorCutExporter {
         }
         appendLine("</g>")
 
-        appendLine("""<g id="edge-banding" fill="none" stroke="#E08A36" stroke-width="3" stroke-linecap="square" stroke-dasharray="3 4">""")
+        appendLine("""<g id="edge-banding" fill="none" stroke="#35458A" stroke-width="3" stroke-linecap="square" stroke-dasharray="6 4">""")
         sheet.placements.forEach { placement ->
             val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
             val x = placement.x
@@ -208,7 +209,7 @@ internal object VectorCutExporter {
             "CUTS" to "1",
             "LABELS" to "7",
             "OFFCUT_LABELS" to "8",
-            "BANDING" to "30",
+            "BANDING" to "5",
             "DIMENSIONS" to "4"
         ).forEach { (name, color) ->
             group(0, "LAYER")
