@@ -63,10 +63,68 @@ try {
     path: path.join(dir, "public-ui.png"),
     fullPage: true
   });
+  const structure = await page.evaluate(() => {
+    const visible = element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 &&
+        style.visibility !== "hidden" && style.display !== "none";
+    };
+    const compact = element => ({
+      tag: element.tagName,
+      role: element.getAttribute("role") || "",
+      cls: typeof element.className === "string" ? element.className.slice(0, 180) : "",
+      text: (element.innerText || element.textContent || "").trim().slice(0, 100),
+      html: element.outerHTML.slice(0, 1400)
+    });
+    const selected = [...document.querySelectorAll(
+      "table, [role='grid'], [role='row'], [role='gridcell'], input, textarea, [contenteditable='true'], .slick-cell, .slick-row, .handsontable"
+    )].filter(visible).slice(0, 120);
+    return {
+      selected: selected.map(compact),
+      likelyGridContainers: [...document.querySelectorAll("div")].filter(visible)
+        .filter(el => /grid|sheet|panel|table|row|cell/i.test(String(el.className)))
+        .slice(0, 80).map(compact)
+    };
+  });
+  fs.writeFileSync(
+    path.join(dir, "public-ui-structure.json"),
+    JSON.stringify(structure, null, 2)
+  );
+
+  // Click the first visible panel row cell, then record the visible editor created by the UI.
+  await page.mouse.click(60, 118);
+  await page.waitForTimeout(500);
+  const editorState = await page.evaluate(() => ({
+    activeElement: document.activeElement?.outerHTML?.slice(0, 2000) || "",
+    visibleEditors: [...document.querySelectorAll("input,textarea,[contenteditable='true']")]
+      .filter(el => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+      })
+      .map(el => ({
+        tag: el.tagName,
+        type: el.getAttribute("type") || "",
+        value: el.value || "",
+        placeholder: el.getAttribute("placeholder") || "",
+        aria: el.getAttribute("aria-label") || "",
+        html: el.outerHTML.slice(0, 1400)
+      }))
+  }));
+  fs.writeFileSync(
+    path.join(dir, "public-ui-editor-after-cell-click.json"),
+    JSON.stringify(editorState, null, 2)
+  );
+  await page.screenshot({ path: path.join(dir, "public-ui-cell-click.png"), fullPage: true });
+
   console.log("CUTLISTOPTIMIZER_PUBLIC_UI_PROBE", JSON.stringify({
     status: response?.status() ?? null,
     title: snapshot.title,
     visibleControls: snapshot.visibleControls.length,
+    inspectedNodes: structure.selected.length,
+    visibleEditorsAfterCellClick: editorState.visibleEditors.length,
+    activeElement: editorState.activeElement.slice(0, 300),
     visibleTextHead: snapshot.visibleText.slice(0, 1000)
   }));
 } finally {
