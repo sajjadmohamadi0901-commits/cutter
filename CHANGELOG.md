@@ -1,4 +1,10 @@
 # Changelog
+## 0.15.1 — Correct fit-all panel-row priority
+- Fix fit-all inventory ranking so layouts that place the same number of panels on the same number of sheets prefer layouts covering more distinct source rows.
+- Use total placed panel area as the next tie-breaker before reusable-offcut quality.
+- Keep complete-panel placement and sheet-count priorities ahead of these quality tie-breakers.
+- Increase Android versionCode to 46 and versionName to 0.15.1.
+
 ## 0.15.0 — One hundred packing strategies and reusable offcut priority
 - Replace the seven-mode search with 100 distinct placement score combinations (10 primary fit objectives × 10 secondary tie-breakers).
 - Run exactly 100 candidate layouts per optimization, rotating through the available part orderings and guillotine split directions to keep the workload bounded.
