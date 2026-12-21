@@ -1,4 +1,10 @@
 # Changelog
+## 0.15.9 — Preserve verified short path while canonicalizing source order
+- Build the canonical part sequence from stable source label/name fields, then physical dimensions and cutting metadata; this makes the original and reversed source-order candidates reproducible after any input-row permutation.
+- Restore the verified 12-ordering × 4-split, 144-candidate schedule and retain a deterministic reverse-canonical candidate rather than the raw incoming row order.
+- Strengthen the 100-panel five-permutation regression with an exact 164,462 mm path-length target from the previously verified best plan.
+- Increase Android versionCode to 54 and versionName to 0.15.9.
+
 ## 0.15.8 — Add stable source-order variants and broaden canonical search
 - Add deterministic source-label/name ascending and descending orderings while retaining all physical-geometry heuristics; neither variant depends on the incoming row position.
 - Expand jobs up to 500 panels from 144 to 168 candidates, covering all 14 ordering families and four split strategies three times each; retain the 100-candidate cap for larger jobs.

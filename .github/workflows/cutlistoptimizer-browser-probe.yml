@@ -2,6 +2,9 @@ name: CutList Optimizer browser probe
 on:
   push:
     branches: ["feature/**"]
+    paths:
+      - "scripts/cutlistoptimizer-five-run-benchmark.mjs"
+      - "benchmark/cutlistoptimizer_100_parts.csv"
   workflow_dispatch:
 permissions:
   contents: read

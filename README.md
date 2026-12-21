@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.15.8
+## Current version — 0.15.9
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -19,7 +19,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Options and settings
 - Choose one of four optimization priorities: least wasted area, fewer cuts, smaller stock sheets first, or MDFCut's fit-all-parts mode (maximize placed quantity, then distinct part rows and placed panel area). These map to the public CutList priority concepts; reusable-offcut quality is a later tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
-- The optimizer evaluates up to 168 deterministic placement-score candidates for jobs up to 500 panels (100 candidates for larger jobs). All 14 ordering families start from a canonical part sequence and use canonical tie-breaks, including source-label/name ascending and descending variants, so permuting the same input rows does not change the search candidate set or final plan. For automatic cut orientation it compares balanced, horizontal-first, vertical-first and a split that directly minimizes the two local saw-travel lengths. A coprime-stride schedule spreads the score groups across every ordering/split pair, with at least three candidates per pair in the expanded search. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
+- The optimizer evaluates up to 144 deterministic placement-score candidates for jobs up to 500 panels (100 candidates for larger jobs). The canonical source order is based on stable label/name fields and cutting metadata, and the final reverse-order candidate is derived from that canonical sequence; therefore permuting the same input rows does not change the search candidate set or final plan. The 12 ordering families each receive three candidate passes across the four split strategies. For automatic cut orientation it compares balanced, horizontal-first, vertical-first and a split that directly minimizes the two local saw-travel lengths. A coprime-stride schedule spreads the score groups across every ordering/split pair, with at least three candidates per pair in the expanded search. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.

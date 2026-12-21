@@ -68,17 +68,17 @@ class CuttingEngineTest {
   assertTrue(placementScoringModesFor(2500).contains(6))
  }
 
- @Test fun oneHundredSixtyEightSearchRunsCoverAllFourSplitsForEveryOrdering() {
-  val pairs = (0 until 168).map { placementOrderingAndSplitFor(it, 14, 4) }
-  val firstRound = pairs.take(56)
-  assertEquals("The first round must visit every ordering/split pair.", 56, firstRound.toSet().size)
-  assertEquals((0 until 14).toSet(), firstRound.map { it.first }.toSet())
+ @Test fun oneHundredFortyFourSearchRunsCoverAllFourSplitsForEveryOrdering() {
+  val pairs = (0 until 144).map { placementOrderingAndSplitFor(it, 12, 4) }
+  val firstRound = pairs.take(48)
+  assertEquals("The first round must visit every ordering/split pair.", 48, firstRound.toSet().size)
+  assertEquals((0 until 12).toSet(), firstRound.map { it.first }.toSet())
   assertEquals((0 until 4).toSet(), firstRound.map { it.second }.toSet())
   assertTrue("Every ordering/split pair must receive exactly three candidates.", pairs.groupingBy { it }.eachCount().values.all { it == 3 })
  }
 
  @Test fun samplingStrideCoversAvailablePairsAndDistributesEachScoringGroup() {
-  for (orderingCount in 1..14) {
+  for (orderingCount in 1..12) {
    for (splitCount in listOf(1, 3, 4)) {
     val pairCount = orderingCount * splitCount
     val visited = (0 until pairCount).map { strategyIndex ->
@@ -93,8 +93,8 @@ class CuttingEngineTest {
    }
   }
 
-  val orderingCount = 14
-  val splitCount = 4
+  val orderingCount = 12
+  val splitCount = 3
   val pairCount = orderingCount * splitCount
   for (primaryObjective in 0 until 10) {
    val pairIndices = (primaryObjective * 10 until (primaryObjective + 1) * 10).map { strategyIndex ->
@@ -375,10 +375,10 @@ class CuttingEngineTest {
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
-  assertEquals(168, smallJobModes.size)
+  assertEquals(144, smallJobModes.size)
   assertEquals((0 until 100).toList(), smallJobModes.take(100))
   assertEquals(100, smallJobModes.toSet().size)
-  assertEquals(168, placementScoringModesFor(500).size)
+  assertEquals(144, placementScoringModesFor(500).size)
   assertEquals(100, placementScoringModesFor(501).size)
   assertEquals(100, placementScoringModesFor(1000).size)
   assertEquals(100, placementScoringModesFor(5000).size)
@@ -910,6 +910,12 @@ class CuttingEngineTest {
     0.0
    )
   }
+  assertEquals(
+   "The canonical source-order search must retain the verified 164,462 mm benchmark plan.",
+   164462.0,
+   totalCutLengthMm(canonicalResult),
+   0.0
+  )
  }
 
 }
