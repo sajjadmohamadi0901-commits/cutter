@@ -843,4 +843,56 @@ class CuttingEngineTest {
   )
  }
 
+ @Test fun benchmarkSameHundredPanelsAcrossFiveDeterministicInputOrders() {
+  val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
+   "Missing shared 100-panel benchmark CSV."
+  }.bufferedReader().use { it.readText() }
+  val rows = CsvExchange.decode(csv)
+  assertEquals(101, rows.size)
+  val source = rows.drop(1).mapIndexed { index, row ->
+   index to Part(index + 1L, "P%03d".format(index + 1), row[0].toInt(), row[1].toInt(), row[2].toInt(), canRotate = true)
+  }
+  val variants = listOf(
+   "01-original" to source,
+   "02-reversed" to source.reversed(),
+   "03-rotate-20" to (source.drop(20) + source.take(20)),
+   "04-area-ascending" to source.sortedWith(
+    compareBy<Pair<Int, Part>> { it.second.width.toLong() * it.second.height }.thenBy { it.first }
+   ),
+   "05-long-side-descending" to source.sortedWith(
+    compareByDescending<Pair<Int, Part>> { maxOf(it.second.width, it.second.height) }
+     .thenByDescending { it.second.width.toLong() * it.second.height }
+     .thenBy { it.first }
+   )
+  )
+  assertEquals(5, variants.map { it.second.map { entry -> entry.first } }.toSet().size)
+
+  for ((runIndex, variant) in variants.withIndex()) {
+   val (orderName, ordered) = variant
+   val parts = ordered.map { it.second }
+   val startedAt = System.nanoTime()
+   val result = CuttingEngine.optimize(
+    2800, 2070, 3, parts,
+    CuttingOptions(optimizationPriority = 0),
+    maxSheets = 10
+   )
+   val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+   val placed = result.sheets.sumOf { it.placements.size }
+   val unplaced = result.unplaced.sumOf { it.quantity }
+   assertEquals("Run ${runIndex + 1} must account for every physical panel.", 100, placed + unplaced)
+   assertEquals("Run ${runIndex + 1} should place all 100 panels.", 0, unplaced)
+   validate(result)
+   println(
+    "MDFCUT_FIVE_ORDER_BENCHMARK run=${runIndex + 1} order=$orderName" +
+     " sheets=${result.sheets.size} placed=$placed unplaced=$unplaced" +
+     " cuts=${totalCutCount(result)}" +
+     " cutLengthMm=${"%.0f".format(java.util.Locale.US, totalCutLengthMm(result))}" +
+     " panelArea=${result.usedArea} offcutArea=${result.reusableOffcutArea}" +
+     " kerfAndScrapArea=${result.wasteArea}" +
+     " reusableOffcuts=${result.sheets.sumOf { it.offcuts.size }}" +
+     " elapsedMs=$elapsedMs"
+   )
+  }
+ }
+
 }

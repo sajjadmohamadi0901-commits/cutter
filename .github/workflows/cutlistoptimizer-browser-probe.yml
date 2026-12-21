@@ -21,6 +21,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Inspect CutList Optimizer public web app
         run: node scripts/cutlistoptimizer-probe.mjs
+      - name: Run five ordered 100-panel CutList Optimizer comparisons
+        run: node scripts/cutlistoptimizer-five-run-benchmark.mjs
       - name: Upload browser probe
         if: always()
         uses: actions/upload-artifact@v4
