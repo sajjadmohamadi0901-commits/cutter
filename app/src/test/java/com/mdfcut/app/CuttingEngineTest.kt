@@ -808,9 +808,10 @@ class CuttingEngineTest {
  }
 
  @Test fun oneSheetModeMarksOnlyTheSelectedInventorySheetAsConsumed() {
+  // Inventory stores visible Width × Length; the engine consumes Length × Width.
   val inventory = listOf(
-   StoredOffcut(id = "stock-a", widthMm = 1000, heightMm = 500),
-   StoredOffcut(id = "stock-b", widthMm = 1000, heightMm = 500)
+   StoredOffcut(id = "stock-a", widthMm = 500, heightMm = 1000),
+   StoredOffcut(id = "stock-b", widthMm = 500, heightMm = 1000)
   )
   val result = optimizeFromInventory(
    inventory = inventory,
