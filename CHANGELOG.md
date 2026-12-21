@@ -1,4 +1,12 @@
 # Changelog
+## 0.16.2 — Improve stock-aware layout search and CutList-style diagram output
+- Expand jobs up to 500 panels to 224 deterministic candidates: four complete passes across 14 part orderings and all four guillotine split strategies, without changing the 100-candidate cap for larger jobs.
+- Add two stock-aware part orderings: tightest feasible stock-fit slack first and aspect-ratio proximity to the stock sheet; precompute their sort keys to avoid repeated work during sorting.
+- Keep the large-job budget at 100 while retaining 80 legacy score pairs and 20 saw-path-aware pairs.
+- Match the reference diagram's muted six-colour palette and navy-blue dashed edge-banding marks across the Compose preview, PDF and SVG. Use the corresponding blue BANDING layer in DXF.
+- Add a tight-kerf adjacency regression, pixel-level emulator verification of blue banding, a 100-million-quantity early-rejection test, and a timed 5,000-panel maximum-input test.
+- Increase Android versionCode to 57 and versionName to 0.16.2.
+
 ## 0.16.1 — Include saw-path scoring in the large-job search budget
 - Keep large jobs at 100 candidate evaluations while replacing 20 legacy score pairs with 20 complementary pairs that place local saw-path length in the primary and secondary scoring positions.
 - Sample 80 legacy pairs across the full 10×10 feature grid with a coprime stride, keeping all ten primary and secondary features represented.
