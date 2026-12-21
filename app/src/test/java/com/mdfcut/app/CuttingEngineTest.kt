@@ -373,12 +373,28 @@ class CuttingEngineTest {
   assertEquals(null, shortestSawPathPrefersVerticalFirst(1000, 500, 600, 100))
  }
 
- @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
-  val smallJobModes = placementScoringModesFor(100)
-  assertEquals(144, smallJobModes.size)
-  assertEquals((0 until 100).toList(), smallJobModes.take(100))
-  assertEquals(100, smallJobModes.toSet().size)
-  assertEquals(144, placementScoringModesFor(500).size)
+ @Test fun sawAwarePlacementMetricsMatchTheGeneratedLocalCuts() {
+  assertEquals(2, localSawPathCutCount(1000, 500, 300, 200))
+  assertEquals(800, localSawPathLengthMm(1000, 500, 300, 200, 3, 2))
+  assertEquals(1200, localSawPathLengthMm(1000, 500, 300, 200, 3, 1))
+  assertEquals(800, localSawPathLengthMm(1000, 500, 300, 200, 3, 3))
+  assertEquals(800, localSawPathLengthMm(1000, 500, 300, 200, 3, 0))
+  assertEquals(1, localSawPathCutCount(1000, 500, 1000, 200))
+  assertEquals(1000, localSawPathLengthMm(1000, 500, 1000, 200, 3, 2))
+  assertEquals(1, localSawPathCutCount(1000, 500, 300, 500))
+  assertEquals(500, localSawPathLengthMm(1000, 500, 300, 500, 3, 1))
+  assertEquals(0, localSawPathCutCount(1000, 500, 1000, 500))
+  assertEquals(0, localSawPathLengthMm(1000, 500, 1000, 500, 3, 2))
+ }
+
+ @Test fun placementSearchAddsSawAwareCandidatesWithoutDroppingVerifiedModes() {
+  val modes = placementScoringModesFor(100)
+  assertEquals(188, modes.size)
+  assertEquals((0 until 100).toList(), modes.take(100))
+  assertEquals((0 until 144).map { it % 100 }, modes.take(144))
+  assertEquals((100..143).toList(), modes.drop(144))
+  assertEquals((0..143).toSet(), modes.toSet())
+  assertEquals(188, placementScoringModesFor(500).size)
   assertEquals(100, placementScoringModesFor(501).size)
   assertEquals(100, placementScoringModesFor(1000).size)
   assertEquals(100, placementScoringModesFor(5000).size)

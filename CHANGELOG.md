@@ -1,4 +1,11 @@
 # Changelog
+## 0.16.0 — Add saw-aware placement scoring while retaining the verified search
+- Preserve the exact 144-candidate schedule that produced the stable 164,462 mm five-order benchmark.
+- Add 44 deterministic objectives that score the actual local cut count and saw-path length for the split direction selected by each candidate.
+- Use the same documented split rule for scoring local travel, without changing the existing guillotine cut sequence generator.
+- Add unit tests for local path lengths, cut counts, candidate coverage and the 100-panel permutation invariant.
+- Increase Android versionCode to 55 and versionName to 0.16.0.
+
 ## 0.15.9 — Preserve verified short path while canonicalizing source order
 - Build the canonical part sequence from stable source label/name fields, then physical dimensions and cutting metadata; this makes the original and reversed source-order candidates reproducible after any input-row permutation.
 - Restore the verified 12-ordering × 4-split, 144-candidate schedule and retain a deterministic reverse-canonical candidate rather than the raw incoming row order.

@@ -169,15 +169,61 @@ internal fun shortestSawPathPrefersVerticalFirst(
  }
 }
 
+internal fun localSawPathCutCount(rectWidth: Int, rectHeight: Int, placedWidth: Int, placedHeight: Int): Int =
+ (if (rectWidth > placedWidth) 1 else 0) + (if (rectHeight > placedHeight) 1 else 0)
+
+internal fun shouldCutVerticalFirst(
+ rectWidth: Int, rectHeight: Int, placedWidth: Int, placedHeight: Int,
+ kerf: Int, cutOrientationPreference: Int
+): Boolean {
+ require(rectWidth > 0 && rectHeight > 0 && placedWidth > 0 && placedHeight > 0)
+ require(placedWidth <= rectWidth && placedHeight <= rectHeight && kerf >= 0)
+ require(cutOrientationPreference in 0..3)
+ val remainingWidth = rectWidth - placedWidth - kerf
+ val remainingHeight = rectHeight - placedHeight - kerf
+ fun areaBalancedFallback(): Boolean =
+  remainingWidth > 0 &&
+   (remainingHeight <= 0 ||
+    remainingWidth.toLong() * rectHeight >= rectWidth.toLong() * remainingHeight)
+ return when (cutOrientationPreference) {
+  1 -> false
+  2 -> true
+  3 -> shortestSawPathPrefersVerticalFirst(rectWidth, rectHeight, placedWidth, placedHeight)
+   ?: areaBalancedFallback()
+  else -> areaBalancedFallback()
+ }
+}
+
+internal fun localSawPathLengthMm(
+ rectWidth: Int, rectHeight: Int, placedWidth: Int, placedHeight: Int,
+ kerf: Int, cutOrientationPreference: Int
+): Int {
+ require(rectWidth > 0 && rectHeight > 0 && placedWidth > 0 && placedHeight > 0)
+ require(placedWidth <= rectWidth && placedHeight <= rectHeight && kerf >= 0)
+ val gapWidth = rectWidth - placedWidth
+ val gapHeight = rectHeight - placedHeight
+ return when {
+  gapWidth == 0 && gapHeight == 0 -> 0
+  gapWidth == 0 -> rectWidth
+  gapHeight == 0 -> rectHeight
+  shouldCutVerticalFirst(rectWidth, rectHeight, placedWidth, placedHeight, kerf, cutOrientationPreference) ->
+   rectHeight + placedWidth
+  else -> rectWidth + placedHeight
+ }
+}
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
- * Use a 144-candidate search for ordinary jobs, covering every ordering / split pair
- * at least three times. Larger jobs retain the 100-candidate cap to bound latency.
+ * Preserve the verified 144-candidate schedule for jobs up to 500 panels, then append
+ * 44 objectives for local saw-pass count and local saw-path length. Large jobs retain
+ * the original 100-candidate cap to bound latency.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
- val candidateCount = if (totalPieces <= 500L) 144 else 100
- return List(candidateCount) { index -> index % 100 }
+ if (totalPieces > 500L) return (0 until 100).toList()
+ val verifiedCandidates = List(144) { index -> index % 100 }
+ val sawAwareCandidates = (100..143).toList()
+ return verifiedCandidates + sawAwareCandidates
 }
 
 /* Coprime with all supported ordering / split products (up to 12 orderings × 4 directions). */
@@ -197,13 +243,12 @@ internal fun placementOrderingAndSplitFor(
 }
 
 /**
- * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
- * operator has no cut-direction preference, four split strategies including the locally
- * shortest saw path. Twelve ordering families are derived from a canonical source-label/name
- * sequence, so the tested original and reverse row patterns remain available without making
- * the result depend on incoming row order. Small and medium jobs receive broader search
- * coverage; larger jobs retain a bounded 100-candidate search. The selected plan is heuristic,
- * not a proof of global optimality.
+ * Deterministic guillotine optimizer. It evaluates twelve canonical part orderings and four
+ * split strategies. Jobs up to 500 panels retain the verified 144-candidate schedule and add
+ * 44 saw-aware placement objectives that score local cut count and actual local saw travel.
+ * The canonical order keeps every candidate independent of incoming row order. Larger jobs
+ * retain a bounded 100-candidate search. The selected plan is heuristic, not a proof of global
+ * optimality.
  */
 object CuttingEngine {
  fun optimize(
@@ -294,8 +339,8 @@ object CuttingEngine {
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
   // shortest-local-saw-path split. Explicit user preferences remain unchanged.
-  // The 144-candidate budget gives at least three passes over up to 12 orderings × 4
-  // splits for jobs up to 500 panels; larger jobs keep the 100-candidate latency cap.
+  // The first 144 candidates remain compatible with the verified search; 44 extra
+  // candidates explicitly score local cut count and local saw travel.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
   val scoringModes = placementScoringModesFor(totalPieces)
@@ -353,7 +398,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..99) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..143) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -387,7 +432,7 @@ object CuttingEngine {
      val validW = gw == 0 || (gw >= kerf && gw - kerf >= options.minimumTrimDimensionMm)
      val validH = gh == 0 || (gh >= kerf && gh - kerf >= options.minimumTrimDimensionMm)
      if (w <= r.w && h <= r.h && validW && validH) {
-      val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
+      val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH, options.cutOrientationPreference, kerf)
       val rotationPenalty = if (options.minimizeRotations && rot) {
        2_000_000_000_000_000_000L
       } else 0L
@@ -422,7 +467,7 @@ object CuttingEngine {
     }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
-     val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
+     val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH, options.cutOrientationPreference, kerf)
      val rotationPenalty = if (options.minimizeRotations && rotatedCandidate) {
       2_000_000_000_000_000_000L
      } else 0L
@@ -490,7 +535,9 @@ object CuttingEngine {
   width: Int,
   height: Int,
   usableW: Int,
-  usableH: Int
+  usableH: Int,
+  cutOrientationPreference: Int,
+  kerf: Int
  ): Long {
   val gapW = rect.w - width
   val gapH = rect.h - height
@@ -520,10 +567,22 @@ object CuttingEngine {
    1_000_000L - normalized(rectArea, sheetArea),
    normalized(gapW.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
-   normalized(shapeMismatch, rectArea * 2L)
+   normalized(shapeMismatch, rectArea * 2L),
+   normalized(localSawPathCutCount(rect.w, rect.h, width, height).toLong(), 2L),
+   normalized(
+    localSawPathLengthMm(rect.w, rect.h, width, height, kerf, cutOrientationPreference).toLong(),
+    (usableW.toLong() + usableH).coerceAtLeast(1L)
+   )
   )
-  val primary = features[mode / 10]
-  val secondary = features[mode % 10]
+  // Modes 0..99 preserve the original 10×10 objective matrix.
+  // Modes 100..143 add local cut-count and saw-path length as primary / secondary objectives.
+  val (primary, secondary) = when (mode) {
+   in 0..99 -> features[mode / 10] to features[mode % 10]
+   in 100..111 -> features[11] to features[mode - 100]
+   in 112..123 -> features[10] to features[mode - 112]
+   in 124..133 -> features[mode - 124] to features[11]
+   else -> features[mode - 134] to features[10]
+  }
   return primary * 1_000_001L + secondary
  }
 
