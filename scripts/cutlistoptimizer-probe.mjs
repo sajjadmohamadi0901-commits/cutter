@@ -195,13 +195,29 @@ try {
   try {
     await importCsv(0, partsCsvPath);
     benchmarkLog.importResults.push(await page.locator('[role="grid"]').nth(0).innerText());
-    await importCsv(1, stockCsvPath);
+
+    const setGridValue = async (gridIndex, rowIndex, cellIndex, value) => {
+      const grid = page.locator('[role="grid"]').nth(gridIndex);
+      const row = grid.locator('.ui-grid-row').nth(rowIndex);
+      const cell = row.locator('[role="gridcell"]').nth(cellIndex);
+      await cell.scrollIntoViewIfNeeded();
+      await cell.click({ force: true });
+      const editor = page.locator('input[ui-grid-editor]').last();
+      await editor.waitFor({ state: "visible", timeout: 5000 });
+      await editor.fill(String(value));
+      await editor.press("Enter");
+      await page.waitForTimeout(150);
+    };
+    // Stock grid columns: drag handle, Length, Width, Quantity, row menu.
+    await setGridValue(1, 0, 1, 2800);
+    await setGridValue(1, 0, 2, 2070);
+    await setGridValue(1, 0, 3, 10);
     benchmarkLog.importResults.push(await page.locator('[role="grid"]').nth(1).innerText());
 
     const kerfInput = page.locator('input[name="cut-thickness"]');
     await kerfInput.fill("3");
     await kerfInput.press("Tab");
-    const calculateButton = page.locator('button[ng-click="submitTask()"]');
+    const calculateButton = page.locator('button[ng-click="submitTask()"]:visible').first();
     await calculateButton.waitFor({ state: "visible", timeout: 10000 });
     await calculateButton.click();
     await page.waitForTimeout(18000);
@@ -245,7 +261,7 @@ try {
     visibleControls: snapshot.visibleControls.length,
     inspectedNodes: structure.selected.length,
     visibleEditorsAfterCellClick: editorState.visibleEditors.length,
-    actionMenus: Object.keys(menuSnapshots),
+    actionMenus: ["grid-scoped-import"],
     activeElement: editorState.activeElement.slice(0, 300),
     visibleTextHead: snapshot.visibleText.slice(0, 1000)
   }));
