@@ -56,7 +56,14 @@ class PublicCutListTaskBenchmarkTest {
         val unplacedCount = result.unplaced.sumOf { it.quantity }
         assertEquals("No panel may disappear in the public reference task.", 8, placedCount + unplacedCount)
         assertEquals("All eight panels fit in the public reference stock inventory.", 0, unplacedCount)
-        assertTrue(result.sheets.isNotEmpty())
+        assertEquals("MDFCUT must not use more sheets than the public reference.", 3, result.sheets.size)
+        assertEquals("MDFCUT must not need more cuts than the public reference.", 9, totalCutCount(result))
+        assertEquals(8_968_000L, result.usedArea)
+        assertEquals(1_232_000L, result.totalArea - result.usedArea)
+        assertTrue(
+            "Saw travel must not exceed the public reference's 14960 mm.",
+            totalCutLengthMm(result) <= 14_960.0
+        )
 
         result.sheets.forEach { sheet ->
             sheet.placements.forEachIndexed { index, placement ->
