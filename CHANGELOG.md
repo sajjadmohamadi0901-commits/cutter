@@ -1,6 +1,7 @@
 # Changelog
 ## 0.16.0 — Add local saw-path-aware placement scoring
 - Preserve all 100 established placement-score pairs and append 21 pairs that use the actual incremental saw travel for each candidate placement and cut direction.
+- Under the default least-waste priority, compare total saw-path length before cut count after sheet count and total unused area; the separate fewest-cuts priority remains cut-count-first.
 - Preserve all 144 established search candidates exactly, then add 48 saw-path-aware candidates (one per ordering/split pair) for a 192-candidate small-job search; retain the 100-candidate cap for larger jobs. The five input-order benchmark may improve on, but must not regress beyond, the verified 164,462 mm result.
 - Add unit tests for local two-cut path calculation, score-pair compatibility and expanded candidate coverage.
 - Increase Android versionCode to 55 and versionName to 0.16.0.

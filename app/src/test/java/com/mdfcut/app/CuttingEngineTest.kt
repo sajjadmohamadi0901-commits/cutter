@@ -137,11 +137,11 @@ class CuttingEngineTest {
   assertTrue("A plan leaving a panel unplaced must always lose.", comparator.compare(square, incomplete) < 0)
  }
 
- @Test fun leastWasteComparatorPrefersFewerCutsBeforeOffcutShapeOnAreaTies() {
+ @Test fun leastWasteComparatorUsesCutCountBeforeOffcutShapeAfterPathTies() {
   val part = Part(592, "Panel", 700, 700, 1, false)
-  fun candidate(offcut: Offcut, cutCount: Int): CuttingResult {
-   val cuts = List(cutCount) { number ->
-    CutStep(number + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 700.0, part.name)
+  fun candidate(offcut: Offcut, cutLengths: List<Double>): CuttingResult {
+   val cuts = cutLengths.mapIndexed { index, length ->
+    CutStep(index + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, length, part.name)
    }
    val sheet = SheetResult(
     index = 1,
@@ -154,10 +154,11 @@ class CuttingEngineTest {
    )
    return CuttingResult(listOf(sheet), emptyList(), 3)
   }
-  val squareWithMoreCuts = candidate(Offcut(700, 0, 300, 300), 4)
-  val narrowWithFewerCuts = candidate(Offcut(700, 0, 100, 900), 2)
+  val squareWithMoreCuts = candidate(Offcut(700, 0, 300, 300), listOf(350.0, 350.0, 350.0, 350.0))
+  val narrowWithFewerCuts = candidate(Offcut(700, 0, 100, 900), listOf(700.0, 700.0))
+  assertEquals(totalCutLengthMm(squareWithMoreCuts), totalCutLengthMm(narrowWithFewerCuts), 0.0)
   assertTrue(
-   "Cut count is the tie-break before offcut shape once unused and scrap areas tie.",
+   "Cut count breaks a saw-path tie before offcut shape.",
    materialEfficiencyComparator().compare(narrowWithFewerCuts, squareWithMoreCuts) < 0
   )
  }
@@ -333,6 +334,42 @@ class CuttingEngineTest {
   assertTrue(
    "The least-waste priority should use fewer cuts before MDFCut's scrap classification when total unused stock ties.",
    materialEfficiencyComparator().compare(fewerCutsMoreScrap, moreCutsLessScrap) < 0
+  )
+ }
+
+ @Test fun leastWasteComparatorPrefersShorterSawPathBeforeCutCount() {
+  val part = Part(595, "Panel", 700, 700, 1, false)
+  fun candidate(cuts: List<CutStep>): CuttingResult {
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(Offcut(700, 0, 300, 300))
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val fewerCutsLongerPath = candidate(
+   listOf(CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, 900.0, part.name))
+  )
+  val moreCutsShorterPath = candidate(
+   listOf(
+    CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, 400.0, part.name),
+    CutStep(2, CutAxis.HORIZONTAL, 0.0, 0.0, 400.0, 0.0, part.name)
+   )
+  )
+  assertEquals(totalUnusedStockArea(fewerCutsLongerPath), totalUnusedStockArea(moreCutsShorterPath))
+  assertTrue(totalCutCount(fewerCutsLongerPath) < totalCutCount(moreCutsShorterPath))
+  assertTrue(totalCutLengthMm(fewerCutsLongerPath) > totalCutLengthMm(moreCutsShorterPath))
+  assertTrue(
+   "The default least-waste objective should prefer a shorter saw path over one fewer cut.",
+   materialEfficiencyComparator().compare(moreCutsShorterPath, fewerCutsLongerPath) < 0
+  )
+  assertTrue(
+   "The dedicated fewest-cuts priority must still select the one-cut candidate.",
+   cuttingResultComparator(1).compare(fewerCutsLongerPath, moreCutsShorterPath) < 0
   )
  }
 

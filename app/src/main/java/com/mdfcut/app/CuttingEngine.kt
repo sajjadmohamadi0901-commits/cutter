@@ -107,13 +107,13 @@ internal fun totalCutLengthMm(result: CuttingResult): Double =
   }
  }
 
-/** Least-unused-stock-area objective after accounting for every source panel. Cut count precedes MDFCut's internal scrap classification. */
+/** Least-unused-stock-area objective; shorter saw travel precedes cut count when stock use ties. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
   .thenBy { totalUnusedStockArea(it) }
-  .thenBy { totalCutCount(it) }
   .thenBy { totalCutLengthMm(it) }
+  .thenBy { totalCutCount(it) }
   .thenBy { it.wasteArea }
   .thenByDescending { reusableOffcutQuality(it) }
 
