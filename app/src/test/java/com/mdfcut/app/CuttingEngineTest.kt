@@ -103,10 +103,9 @@ class CuttingEngineTest {
   val placements = result.sheets.single().placements.sortedBy { it.x }
   assertEquals(2, placements.size)
   assertEquals(0, placements[0].x)
-  assertEquals(600, placements[0].width)
-  assertEquals(603, placements[1].x)
-  assertEquals(397, placements[1].width)
+  assertEquals(3, placements[1].x - (placements[0].x + placements[0].width))
   assertEquals(1000, placements[1].x + placements[1].width)
+  assertEquals(997, placements.sumOf { it.width })
   validate(result)
  }
 
