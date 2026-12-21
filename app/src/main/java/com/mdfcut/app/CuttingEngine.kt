@@ -205,13 +205,14 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
- * Use a 144-candidate search for ordinary jobs, covering every ordering / split pair
- * at least three times. Larger jobs retain the 100-candidate cap to bound latency.
+ * Preserve the established 144-candidate search exactly, then add one saw-path-aware
+ * candidate for each ordering / split pair. Larger jobs retain the 100-candidate cap.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
- val candidateCount = if (totalPieces <= 500L) 144 else 100
- // Visit every legacy and saw-path-aware score pair before repeating the first modes.
- return List(candidateCount) { index -> index % 121 }
+ if (totalPieces > 500L) return List(100) { it }
+ val legacyCandidates = List(144) { index -> index % 100 }
+ val sawPathCandidates = List(48) { index -> 100 + (index % 21) }
+ return legacyCandidates + sawPathCandidates
 }
 
 /* Coprime with all supported ordering / split products (up to 12 orderings × 4 directions). */
@@ -328,8 +329,9 @@ object CuttingEngine {
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
   // shortest-local-saw-path split. Explicit user preferences remain unchanged.
-  // The 144-candidate budget gives at least three passes over up to 12 orderings × 4
-  // splits for jobs up to 500 panels; larger jobs keep the 100-candidate latency cap.
+  // The 192-candidate budget preserves three established passes over 12 orderings × 4
+  // splits and adds one saw-path-aware pass for jobs up to 500 panels; larger jobs keep
+  // the 100-candidate latency cap.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
   val scoringModes = placementScoringModesFor(totalPieces)

@@ -390,13 +390,18 @@ class CuttingEngineTest {
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
-  assertEquals(144, smallJobModes.size)
-  assertEquals((0 until 121).toList(), smallJobModes.take(121))
+  assertEquals(192, smallJobModes.size)
+  assertEquals((0 until 144).map { it % 100 }, smallJobModes.take(144))
+  assertEquals((0 until 48).map { 100 + (it % 21) }, smallJobModes.drop(144))
   assertEquals(121, smallJobModes.toSet().size)
-  assertEquals(144, placementScoringModesFor(500).size)
+  assertEquals(192, placementScoringModesFor(500).size)
   assertEquals(100, placementScoringModesFor(501).size)
   assertEquals(100, placementScoringModesFor(1000).size)
   assertEquals(100, placementScoringModesFor(5000).size)
+
+  val firstRound = (0 until 48).map { placementOrderingAndSplitFor(it, 12, 4) }
+  val newRound = (144 until 192).map { placementOrderingAndSplitFor(it, 12, 4) }
+  assertEquals("The new saw-path round must visit each ordering/split pair once.", firstRound, newRound)
  }
 
  @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {

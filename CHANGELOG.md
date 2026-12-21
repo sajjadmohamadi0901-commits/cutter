@@ -1,7 +1,7 @@
 # Changelog
 ## 0.16.0 — Add local saw-path-aware placement scoring
 - Preserve all 100 established placement-score pairs and append 21 pairs that use the actual incremental saw travel for each candidate placement and cut direction.
-- Keep the canonical 12-ordering × 4-split search and 144-candidate budget for jobs up to 500 panels; the five input-order benchmark may improve on, but must not regress beyond, the verified 164,462 mm result.
+- Preserve all 144 established search candidates exactly, then add 48 saw-path-aware candidates (one per ordering/split pair) for a 192-candidate small-job search; retain the 100-candidate cap for larger jobs. The five input-order benchmark may improve on, but must not regress beyond, the verified 164,462 mm result.
 - Add unit tests for local two-cut path calculation, score-pair compatibility and expanded candidate coverage.
 - Increase Android versionCode to 55 and versionName to 0.16.0.
 
