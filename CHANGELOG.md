@@ -1,3 +1,9 @@
+## 0.16.6 — Align unplaced-part diagnostics with minimum-trim rules
+- Pass the active minimum trim dimension into inventory diagnostics so the reason shown for an unplaced panel uses the same post-kerf remainder rule as the cutting engine.
+- Add exact boundary tests for a 2790 × 80 mm panel on 2800 × 2070 mm stock: a 7 mm remainder is accepted at a 7 mm threshold and rejected at an 8 mm threshold.
+- Keep the existing compact interface and cutting search strategy unchanged.
+- Increase Android versionCode to 61 and versionName to 0.16.6.
+
 ## 0.16.5 — 2026-12-22\n- Add an end-to-end regression test for 2790 × 80 mm panels against inventory sheets in both visible Width × Length orientations, including the allowed 90° rotation case.\n- Preserve the 0.16.4 stock-axis conversion and optimizer behavior; this release adds verification rather than changing the user interface.\n\n# Changelog
 ## 0.16.4 — Fix stock-axis conversion and long narrow panel fit
 - Correct the inventory-to-cutting coordinate mapping: the inventory table stores Width × Length, while the optimizer operates in Length × Width axes. Rectangular stock sheets are now passed to the engine in the same orientation used by the part table.
