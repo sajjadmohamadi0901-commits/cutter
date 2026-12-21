@@ -2141,6 +2141,7 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         part = part,
                                         inventory = offcuts,
                                         kerfMm = output.kerf,
+                                        minimumTrimDimensionMm = MeasurementUnits.toMillimetres(minimumTrimValue, unitSystem, fractionDenominator) ?: 0,
                                         edgeTrim = SheetEdgeTrim(
                                             top = MeasurementUnits.toMillimetres(edgeTrimTop, unitSystem, fractionDenominator) ?: 0,
                                             right = MeasurementUnits.toMillimetres(edgeTrimRight, unitSystem, fractionDenominator) ?: 0,
