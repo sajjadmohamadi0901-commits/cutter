@@ -182,11 +182,33 @@ try {
     const importButton = page.locator(".ui-grid-menu-item").filter({
       hasText: "Import from CSV or Excel"
     }).last();
-    const chooserPromise = page.waitForEvent("filechooser", { timeout: 8000 });
     await importButton.click({ timeout: 8000 });
-    const chooser = await chooserPromise;
-    await chooser.setFiles(csvPath);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
+    const fileInputs = page.locator('input[type="file"]');
+    const fileInputCount = await fileInputs.count();
+    benchmarkLog.importUi = benchmarkLog.importUi || [];
+    benchmarkLog.importUi.push({
+      gridIndex,
+      fileInputCount,
+      bodyTextAfterImportClick: (await page.locator("body").innerText().catch(() => "")).slice(0, 2500),
+      visibleInputs: await page.locator("input").evaluateAll(nodes => nodes.map(el => ({
+        type: el.type || "",
+        accept: el.accept || "",
+        name: el.name || "",
+        visible: (() => {
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+        })(),
+        html: el.outerHTML.slice(0, 500)
+      })))
+    });
+    await page.screenshot({ path: path.join(benchmarkDir, `import-dialog-${gridIndex}.png`), fullPage: true });
+    if (fileInputCount === 0) {
+      throw new Error(`No file input appeared after clicking Import from CSV or Excel for grid ${gridIndex}.`);
+    }
+    await fileInputs.last().setInputFiles(csvPath);
+    await page.waitForTimeout(2000);
   };
 
   const benchmarkLog = {
