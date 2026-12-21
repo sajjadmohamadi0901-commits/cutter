@@ -93,8 +93,8 @@ class CuttingEngineTest {
    }
   }
 
-  val orderingCount = 12
-  val splitCount = 3
+  val orderingCount = 14
+  val splitCount = 4
   val pairCount = orderingCount * splitCount
   for (primaryObjective in 0 until 10) {
    val pairIndices = (primaryObjective * 10 until (primaryObjective + 1) * 10).map { strategyIndex ->
