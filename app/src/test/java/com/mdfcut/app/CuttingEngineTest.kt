@@ -547,7 +547,11 @@ class CuttingEngineTest {
   assertEquals(100, parts.size)
   assertEquals(100, parts.map { "${it.width}x${it.height}" }.toSet().size)
   assertEquals(100, parts.sumOf { it.quantity })
-  val result = CuttingEngine.optimize(2800, 2070, 3, parts, CuttingOptions(optimizationPriority = 0))
+  val result = CuttingEngine.optimize(
+   2800, 2070, 3, parts,
+   CuttingOptions(optimizationPriority = 0),
+   maxSheets = 10
+  )
   val placed = result.sheets.sumOf { it.placements.size }
   val unplaced = result.unplaced.sumOf { it.quantity }
   assertEquals("Every input panel must be accounted for.", 100, placed + unplaced)
