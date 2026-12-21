@@ -43,7 +43,7 @@ class CutListSettingsBehaviorTest {
     }
 
 
-    @Test fun 279By8CentimetrePanelFitsA280By207CentimetreSheetWithoutRotation() {
+    @Test fun panel279By8CentimetresFitsA280By207CentimetreSheetWithoutRotation() {
         val panelLengthMm = requireNotNull(MeasurementUnits.toMillimetres("279", MeasurementUnits.CM))
         val panelWidthMm = requireNotNull(MeasurementUnits.toMillimetres("8", MeasurementUnits.CM))
         val stockWidthMm = requireNotNull(MeasurementUnits.toMillimetres("207", MeasurementUnits.CM))
