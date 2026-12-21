@@ -205,8 +205,8 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
- * Preserve the established 144-candidate search exactly, then add one saw-path-aware
- * candidate for each ordering / split pair. Larger jobs retain the 100-candidate cap.
+ * Search 224 score candidates for up to 500 panels and 100 for larger jobs.
+ * The small-job pool covers four passes across 14 orderings and four split directions.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
  if (totalPieces > 500L) {
@@ -338,6 +338,26 @@ object CuttingEngine {
   // Different deterministic orderings matter for guillotine packing: the first split
   // changes the free rectangles available to every later part. Every tie is resolved
   // with the same canonical row rank; no candidate uses the caller's incoming order.
+  val stockFitSlackById = canonicalInput.associate { part ->
+   val fits = listOfNotNull(
+    if (part.width <= usableStockW && part.height <= usableStockH) {
+     (usableStockW - part.width).toLong() + (usableStockH - part.height)
+    } else null,
+    if (part.canRotate && part.height <= usableStockW && part.width <= usableStockH) {
+     (usableStockW - part.height).toLong() + (usableStockH - part.width)
+    } else null
+   )
+   part.id to (fits.minOrNull() ?: Long.MAX_VALUE)
+  }
+  val stockAspectRatio = usableStockW.toDouble() / usableStockH.coerceAtLeast(1)
+  val stockAspectDifferenceById = canonicalInput.associate { part ->
+   val direct = kotlin.math.abs(part.width.toDouble() / part.height.coerceAtLeast(1) - stockAspectRatio)
+   val rotated = if (part.canRotate) {
+    kotlin.math.abs(part.height.toDouble() / part.width.coerceAtLeast(1) - stockAspectRatio)
+   } else Double.POSITIVE_INFINITY
+   part.id to minOf(direct, rotated)
+  }
+
   val orderings = listOf(
    canonicalInput.sortedWith(byArea),
    canonicalInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
@@ -353,26 +373,12 @@ object CuttingEngine {
    canonicalInput.asReversed(),
    // Tightest stock-fit slack first: useful panels that nearly span the stock
    // are placed before flexible pieces consume the critical free rectangles.
-   canonicalInput.sortedWith(compareBy<Part> { part ->
-    val fits = mutableListOf<Long>()
-    if (part.width <= usableStockW && part.height <= usableStockH) {
-     fits += (usableStockW - part.width).toLong() + (usableStockH - part.height)
-    }
-    if (part.canRotate && part.height <= usableStockW && part.width <= usableStockH) {
-     fits += (usableStockW - part.height).toLong() + (usableStockH - part.width)
-    }
-    fits.minOrNull() ?: Long.MAX_VALUE
-   }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
+   canonicalInput.sortedWith(compareBy<Part> { stockFitSlackById.getValue(it.id) }
+    .thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
    // Match panel aspect ratio to the stock sheet aspect ratio in either
    // permitted orientation so similar shapes can share long free rectangles.
-   canonicalInput.sortedWith(compareBy<Part> { part ->
-    val stockRatio = usableStockW.toDouble() / usableStockH.coerceAtLeast(1)
-    val direct = kotlin.math.abs(part.width.toDouble() / part.height.coerceAtLeast(1) - stockRatio)
-    val rotated = if (part.canRotate) {
-     kotlin.math.abs(part.height.toDouble() / part.width.coerceAtLeast(1) - stockRatio)
-    } else Double.POSITIVE_INFINITY
-    minOf(direct, rotated)
-   }.thenByDescending { area(it) }.thenBy { canonicalRank(it) })
+   canonicalInput.sortedWith(compareBy<Part> { stockAspectDifferenceById.getValue(it.id) }
+    .thenByDescending { area(it) }.thenBy { canonicalRank(it) })
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
