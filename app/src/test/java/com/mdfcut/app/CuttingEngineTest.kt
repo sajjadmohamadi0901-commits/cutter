@@ -49,7 +49,33 @@ class CuttingEngineTest {
   }
  }
 
- @Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
+   @Test fun stockFitBoundaryCasesRespectKerfAndBothAllowedOrientations() {
+   data class FitCase(val width: Int, val height: Int, val canRotate: Boolean, val expectedToFit: Boolean)
+   val cases = listOf(
+    FitCase(2790, 80, false, true),
+    FitCase(2797, 80, false, true),
+    FitCase(2800, 80, false, true),
+    FitCase(80, 2790, true, true),
+    FitCase(2798, 80, false, false),
+    FitCase(2801, 80, true, false)
+   )
+   cases.forEachIndexed { index, case ->
+    val result = CuttingEngine.optimize(
+     2800, 2070, 3,
+     listOf(Part(9800L + index, "Boundary ${case.width}x${case.height}", case.width, case.height, 1, case.canRotate))
+    )
+    val placed = result.sheets.sumOf { it.placements.size }
+    assertEquals(
+     "Fit result for ${case.width}x${case.height}, rotation=${case.canRotate}",
+     case.expectedToFit,
+     placed == 1
+    )
+    assertEquals(1, placed + result.unplaced.sumOf { it.quantity })
+    validate(result)
+   }
+  }
+
+@Test fun rejectsMoreThanFiveThousandPhysicalPartsBeforeExpansion() {
   assertThrows(IllegalArgumentException::class.java) {
    CuttingEngine.optimize(1000, 1000, 3, listOf(Part(1, "Large order", 10, 10, 5001)))
   }
