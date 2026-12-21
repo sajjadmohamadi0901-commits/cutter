@@ -109,10 +109,20 @@ internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
   .thenBy { totalCutCount(it) }
   .thenBy { totalUnusedStockArea(it) }
 
+/** Count distinct source rows represented in a candidate layout. */
+internal fun distinctPlacedPartRows(result: CuttingResult): Int =
+ result.sheets.asSequence()
+  .flatMap { sheet -> sheet.placements.asSequence() }
+  .map { placement -> placement.part.id }
+  .distinct()
+  .count()
+
 /** Fit all physical panels first, then prefer more distinct part rows and more placed area. */
 internal fun fitAllPartsComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
+  .thenByDescending { distinctPlacedPartRows(it) }
+  .thenByDescending { totalPlacedPanelArea(it) }
   .thenByDescending { reusableOffcutQuality(it) }
   .thenByDescending { it.reusableOffcutArea }
   .thenBy { it.wasteArea }
