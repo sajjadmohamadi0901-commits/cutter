@@ -99,13 +99,13 @@ internal fun totalUnusedStockArea(result: CuttingResult): Long =
 internal fun totalCutCount(result: CuttingResult): Int =
  result.sheets.sumOf { it.cutSteps.size }
 
-/** CutList-style least-unused-area objective, after every source panel is accounted for. */
+/** Least-unused-stock-area objective after accounting for every source panel. Cut count precedes MDFCut's internal scrap classification. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
   .thenBy { totalUnusedStockArea(it) }
-  .thenBy { it.wasteArea }
   .thenBy { totalCutCount(it) }
+  .thenBy { it.wasteArea }
   .thenByDescending { reusableOffcutQuality(it) }
 
 /** Count distinct source rows represented in a candidate layout. */

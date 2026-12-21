@@ -1,4 +1,10 @@
 # Changelog
+## 0.15.4 — Prefer fewer cuts before internal scrap tie-breaks
+- Align the least-waste comparator with the visible stock-area objective: after all panels and sheet count, compare total unused stock area, then cut count, before MDFCut's internal kerf/scrap classification.
+- Add a regression case where a lower-cut layout has slightly more internally classified scrap but the same total unused stock area.
+- Keep the independent fewer-cuts and smaller-stock priorities unchanged.
+- Increase Android versionCode to 49 and versionName to 0.15.4.
+
 ## 0.15.3 — Balanced sampling across the 100-layout search
 - Replace adjacent ordering/split scheduling with a coprime stride so each ten-score primary objective samples the available ordering/direction combinations across the full search space.
 - Preserve the 100-layout runtime budget and guarantee that the first full cycle visits every available ordering/split pair for supported job sizes.

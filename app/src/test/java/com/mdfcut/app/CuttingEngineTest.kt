@@ -306,6 +306,35 @@ class CuttingEngineTest {
  }
 
 
+ @Test fun leastWasteComparatorPrefersFewerCutsBeforeInternalScrapOnUnusedAreaTies() {
+  val part = Part(593, "Panel", 700, 700, 1, false)
+  fun candidate(offcut: Offcut, cutCount: Int): CuttingResult {
+   val cuts = List(cutCount) { number ->
+    CutStep(number + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 700.0, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+
+  val moreCutsLessScrap = candidate(Offcut(700, 0, 300, 300), 4)
+  val fewerCutsMoreScrap = candidate(Offcut(700, 0, 200, 300), 2)
+  assertEquals(totalUnusedStockArea(moreCutsLessScrap), totalUnusedStockArea(fewerCutsMoreScrap))
+  assertTrue(fewerCutsMoreScrap.wasteArea > moreCutsLessScrap.wasteArea)
+  assertTrue(totalCutCount(fewerCutsMoreScrap) < totalCutCount(moreCutsLessScrap))
+  assertTrue(
+   "The least-waste priority should use fewer cuts before MDFCut's scrap classification when total unused stock ties.",
+   materialEfficiencyComparator().compare(fewerCutsMoreScrap, moreCutsLessScrap) < 0
+  )
+ }
+
  @Test fun placementSearchEvaluatesOneHundredDistinctStrategiesForEveryJobSize() {
   val expected = (0 until 100).toList()
   assertEquals(expected, placementScoringModesFor(1))
