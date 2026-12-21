@@ -623,6 +623,7 @@ class CuttingEngineTest {
    2440 to 1830,
    2800 to 2070
   )
+  var datasetsCompleted = 0
   var totalPanels = 0
   var totalPlaced = 0
   var totalUnplaced = 0
@@ -675,13 +676,14 @@ class CuttingEngineTest {
    )
    validate(result)
 
+   datasetsCompleted++
    totalPanels += expectedPanels
    totalPlaced += placedPanels
    totalUnplaced += unplacedPanels
    totalSheets += result.sheets.size
   }
 
-  assertEquals(100, 100)
+  assertEquals(100, datasetsCompleted)
   assertTrue(totalPanels >= 1_000)
   assertEquals(totalPanels, totalPlaced + totalUnplaced)
   println(
