@@ -1,4 +1,11 @@
 # Changelog
+## 0.15.3 — Balanced sampling across the 100-layout search
+- Replace adjacent ordering/split scheduling with a coprime stride so each ten-score primary objective samples the available ordering/direction combinations across the full search space.
+- Preserve the 100-layout runtime budget and guarantee that the first full cycle visits every available ordering/split pair for supported job sizes.
+- Add regression coverage for full-cycle coverage and even distribution within each primary scoring group.
+- Keep geometry validation, kerf, rotation, grain, edge trim, minimum trim, and all optimization priorities unchanged.
+- Increase Android versionCode to 48 and versionName to 0.15.3.
+
 ## 0.15.2 — Complete 100-strategy search coverage and waste-first ranking
 - Fix the candidate schedule so the 100-run search covers every distinct part-ordering and available guillotine split-direction pair instead of repeatedly coupling each ordering to only one split direction.
 - Refine the least-waste comparator to minimize total unused stock area first, then unrecoverable kerf/scrap area, then cut count, and use reusable-offcut shape as a later tie-breaker.

@@ -76,6 +76,41 @@ class CuttingEngineTest {
   assertEquals((0 until 3).toSet(), firstRound.map { it.second }.toSet())
  }
 
+ @Test fun samplingStrideCoversAvailablePairsAndDistributesEachScoringGroup() {
+  for (orderingCount in 1..12) {
+   for (splitCount in listOf(1, 3)) {
+    val pairCount = orderingCount * splitCount
+    val visited = (0 until pairCount).map { strategyIndex ->
+     val (ordering, split) = placementOrderingAndSplitFor(strategyIndex, orderingCount, splitCount)
+     ordering * splitCount + split
+    }
+    assertEquals(
+     "The first pairCount strategies must visit every available ordering/split pair.",
+     pairCount,
+     visited.toSet().size
+    )
+   }
+  }
+
+  val orderingCount = 12
+  val splitCount = 3
+  val pairCount = orderingCount * splitCount
+  for (primaryObjective in 0 until 10) {
+   val pairIndices = (primaryObjective * 10 until (primaryObjective + 1) * 10).map { strategyIndex ->
+    val (ordering, split) = placementOrderingAndSplitFor(strategyIndex, orderingCount, splitCount)
+    ordering * splitCount + split
+   }
+   assertEquals("Each primary objective must sample ten distinct pairs.", 10, pairIndices.toSet().size)
+   val sorted = pairIndices.sorted()
+   val gaps = sorted.zipWithNext { left, right -> right - left } +
+    listOf(pairCount - sorted.last() + sorted.first())
+   assertTrue(
+    "Each scoring group should spread across the 36-pair search space; gaps=$gaps",
+    gaps.maxOrNull()!! <= 7
+   )
+  }
+ }
+
  @Test fun reusableOffcutQualityBreaksTiesOnlyAfterEveryPanelIsPlaced() {
   fun candidate(offcut: Offcut, unplaced: List<Part> = emptyList()): CuttingResult {
    val part = Part(590, "Panel", 700, 700, 1, false)

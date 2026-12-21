@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.15.2
+## Current version — 0.15.3
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -19,7 +19,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Options and settings
 - Choose one of four optimization priorities: least wasted area, fewer cuts, smaller stock sheets first, or MDFCut's fit-all-parts mode (maximize placed quantity, then distinct part rows and placed panel area). These map to the public CutList priority concepts; reusable-offcut quality is a later tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
-- The optimizer evaluates 100 deterministic placement-score combinations, scheduled across every distinct part ordering and every permitted guillotine split direction. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
+- The optimizer evaluates 100 deterministic placement-score combinations, scheduled across every distinct part ordering and every permitted guillotine split direction. A coprime-stride schedule spreads each primary fit objective across the ordering/direction space instead of giving early score groups adjacent combinations. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.

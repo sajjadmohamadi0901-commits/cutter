@@ -149,6 +149,9 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 /** One hundred distinct primary/secondary heuristic combinations are evaluated per job. */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = (0 until 100).toList()
 
+/* Coprime with every possible ordering/split count (up to 12 orderings × 3 directions). */
+private const val ORDERING_SPLIT_SAMPLING_STRIDE = 13
+
 /** Map each candidate round-robin across every part-ordering / split-direction pair. */
 internal fun placementOrderingAndSplitFor(
  strategyIndex: Int,
@@ -158,7 +161,7 @@ internal fun placementOrderingAndSplitFor(
  require(strategyIndex >= 0) { "Strategy index cannot be negative." }
  require(orderingCount > 0 && splitCount > 0) { "Ordering and split counts must be positive." }
  val pairCount = orderingCount * splitCount
- val pairIndex = strategyIndex % pairCount
+ val pairIndex = (strategyIndex * ORDERING_SPLIT_SAMPLING_STRIDE) % pairCount
  return (pairIndex / splitCount) to (pairIndex % splitCount)
 }
 
