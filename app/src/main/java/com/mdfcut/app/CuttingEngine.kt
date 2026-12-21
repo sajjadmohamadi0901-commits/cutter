@@ -209,7 +209,16 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
  * candidate for each ordering / split pair. Larger jobs retain the 100-candidate cap.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
- if (totalPieces > 500L) return List(100) { it }
+ if (totalPieces > 500L) {
+  // Keep the large-job budget at 100 candidates while reserving one fifth for
+  // saw-path-aware scoring. A coprime stride samples the legacy 10×10 feature
+  // grid evenly: all primary and secondary features remain represented.
+  val legacyCandidates = List(80) { index -> (index * 13) % 100 }
+  val sawPathCandidates = List(20) { index ->
+   if (index < 10) 100 + index else 110 + (index - 10)
+  }
+  return legacyCandidates + sawPathCandidates
+ }
  val legacyCandidates = List(144) { index -> index % 100 }
  val sawPathCandidates = List(48) { index -> 100 + (index % 21) }
  return legacyCandidates + sawPathCandidates
