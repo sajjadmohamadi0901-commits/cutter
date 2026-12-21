@@ -103,11 +103,10 @@ internal fun totalCutCount(result: CuttingResult): Int =
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
-  .thenByDescending { reusableOffcutQuality(it) }
-  .thenByDescending { it.reusableOffcutArea }
+  .thenBy { totalUnusedStockArea(it) }
   .thenBy { it.wasteArea }
   .thenBy { totalCutCount(it) }
-  .thenBy { totalUnusedStockArea(it) }
+  .thenByDescending { reusableOffcutQuality(it) }
 
 /** Count distinct source rows represented in a candidate layout. */
 internal fun distinctPlacedPartRows(result: CuttingResult): Int =
@@ -149,6 +148,19 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /** One hundred distinct primary/secondary heuristic combinations are evaluated per job. */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> = (0 until 100).toList()
+
+/** Map each candidate round-robin across every part-ordering / split-direction pair. */
+internal fun placementOrderingAndSplitFor(
+ strategyIndex: Int,
+ orderingCount: Int,
+ splitCount: Int
+): Pair<Int, Int> {
+ require(strategyIndex >= 0) { "Strategy index cannot be negative." }
+ require(orderingCount > 0 && splitCount > 0) { "Ordering and split counts must be positive." }
+ val pairCount = orderingCount * splitCount
+ val pairIndex = strategyIndex % pairCount
+ return (pairIndex / splitCount) to (pairIndex % splitCount)
+}
 
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
@@ -244,8 +256,9 @@ object CuttingEngine {
   }
   onProgress?.invoke(0)
   for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
-   val orderIndex = strategyIndex % orderings.size
-   val splitIndex = strategyIndex % splitStrategies.size
+   val (orderIndex, splitIndex) = placementOrderingAndSplitFor(
+    strategyIndex, orderings.size, splitStrategies.size
+   )
    val strategyOptions = options.copy(cutOrientationPreference = splitStrategies[splitIndex])
    val candidate = optimizeSingleOrder(
     stockW,
