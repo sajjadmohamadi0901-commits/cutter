@@ -17,6 +17,7 @@ internal fun diagnoseUnplacedPart(
     part: Part,
     inventory: List<StoredOffcut>,
     kerfMm: Int,
+    minimumTrimDimensionMm: Int = 0,
     edgeTrim: SheetEdgeTrim = SheetEdgeTrim(),
     considerMaterials: Boolean = false,
     considerGrainDirection: Boolean = false,
@@ -46,12 +47,15 @@ internal fun diagnoseUnplacedPart(
         val usableHeight = dimensions.heightMm.toLong() - edgeTrim.top - edgeTrim.bottom
         if (usableWidth <= 0L || usableHeight <= 0L) return false
 
+        fun hasValidRemainder(remainder: Long): Boolean =
+            remainder == 0L ||
+                (remainder >= kerfMm && remainder - kerfMm >= minimumTrimDimensionMm)
+
         fun fitsOrientation(width: Int, height: Int): Boolean {
             if (width.toLong() > usableWidth || height.toLong() > usableHeight) return false
             val remainingWidth = usableWidth - width
             val remainingHeight = usableHeight - height
-            return (remainingWidth == 0L || remainingWidth >= kerfMm) &&
-                (remainingHeight == 0L || remainingHeight >= kerfMm)
+            return hasValidRemainder(remainingWidth) && hasValidRemainder(remainingHeight)
         }
 
         return fitsOrientation(part.width, part.height) ||
