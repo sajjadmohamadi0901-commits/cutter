@@ -1,14 +1,10 @@
 package com.mdfcut.app
 
 /**
- * Stock rows store their displayed Width in widthMm and displayed Length in heightMm.
- * The cutting engine's X axis follows displayed Length, so this adapter intentionally
- * swaps the geometric X/Y sizes when a remnant returns to the inventory table.
- */
-/**
- * Inventory stores the visible table columns (Width, Length), while the
- * cutting engine's X/Y axes follow the part table's Length/Width order.
- * Convert at the inventory boundary so fit checks and actual placement agree.
+ * Inventory rows store the visible table columns (Width, Length). The cutting
+ * engine uses the part table's Length/Width as its X/Y axes, so inventory
+ * dimensions are swapped once at the boundary for both fit checks and placement.
+ * Offcuts use the inverse mapping when returned to the inventory table.
  */
 internal data class CuttingSheetDimensions(val widthMm: Int, val heightMm: Int)
 
