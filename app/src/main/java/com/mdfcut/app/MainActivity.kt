@@ -1312,9 +1312,9 @@ private fun MdfCutScreen(store: LocalProjectStore) {
                                         .any { it.isNotBlank() }
                                     if (hasBanding) {
                                         Canvas(Modifier.size(width = 18.dp, height = 11.dp)) {
-                                            val edgeColor = Color(0xFFE08A36)
-                                            val edgeStroke = 1.dp.toPx()
-                                            val edgeDash = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.5.dp.toPx()))
+                                            val edgeColor = Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB)
+                                            val edgeStroke = 1.2.dp.toPx()
+                                            val edgeDash = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))
                                             val l = 1.dp.toPx()
                                             val t = 1.dp.toPx()
                                             val rr = size.width - l
@@ -3751,7 +3751,7 @@ internal fun SheetPreview(
                     ).any(String::isNotBlank)
                 }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(0xFFE08A36), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.1.dp.toPx(), 1.4.dp.toPx()))) }
+                    Canvas(Modifier.width(13.dp).height(3.dp)) { drawLine(Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))) }
                     Text("نوار PVC", fontSize = 9.sp, color = Color(0xFF9A632B))
                 }
                 Spacer(Modifier.width(7.dp))
@@ -4031,10 +4031,10 @@ internal fun SheetPreview(
                         val turns = (if (placement.rotated) 1 else 0) + (if (rotated90) 1 else 0)
                         val bands = rotateEdgeBandingForSheetDisplay(placement.part, turns)
                         val bandStroke = (min(rectSize.width, rectSize.height) * 0.012f)
-                            .coerceIn(0.8.dp.toPx(), 1.2.dp.toPx())
+                            .coerceIn(1.0.dp.toPx(), 1.4.dp.toPx())
                         val inset = bandStroke * 1.2f
-                        val bandColor = Color(0xFFE08A36)
-                        val bandPathEffect = PathEffect.dashPathEffect(floatArrayOf(1.2.dp.toPx(), 1.8.dp.toPx()))
+                        val bandColor = Color(CutListVisualStyle.EDGE_BANDING_COLOR_ARGB)
+                        val bandPathEffect = PathEffect.dashPathEffect(floatArrayOf(2.3.dp.toPx(), 1.7.dp.toPx()))
                         if (bands.top.isNotBlank()) {
                             drawLine(
                                 bandColor,
