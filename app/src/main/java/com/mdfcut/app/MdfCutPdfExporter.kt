@@ -35,9 +35,9 @@ object MdfCutPdfExporter {
     private const val PAGE_H = 842
     private const val MARGIN = 34f
     private val colors = intArrayOf(
-        Color.rgb(214, 234, 245), Color.rgb(205, 232, 213),
-        Color.rgb(255, 229, 191), Color.rgb(226, 215, 242),
-        Color.rgb(245, 213, 213)
+        Color.rgb(240, 213, 212), Color.rgb(213, 231, 240),
+        Color.rgb(241, 232, 207), Color.rgb(228, 221, 240),
+        Color.rgb(220, 233, 217), Color.rgb(240, 223, 205)
     )
 
     fun shareReport(
@@ -346,17 +346,18 @@ object MdfCutPdfExporter {
                 )
             }
         }
-        sheet.placements.forEachIndexed { index, placement ->
+        sheet.placements.forEach { placement ->
             val rect = RectF(ox + placement.x * scale, oy + placement.y * scale, ox + (placement.x + placement.width) * scale, oy + (placement.y + placement.height) * scale)
-            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index % colors.size] })
+            val colorIndex = Math.floorMod(placement.part.id, colors.size.toLong()).toInt()
+            canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[colorIndex] })
             canvas.drawRect(rect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; style = Paint.Style.STROKE; strokeWidth = 1f })
 
             val bands = rotateEdgeBandingForSheetDisplay(placement.part, if (placement.rotated) 1 else 0)
             val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(224, 138, 54)
-                strokeWidth = (min(rect.width(), rect.height()) * 0.012f).coerceIn(0.8f, 1.2f)
+                color = Color.rgb(53, 69, 138)
+                strokeWidth = (min(rect.width(), rect.height()) * 0.014f).coerceIn(1.0f, 1.5f)
                 strokeCap = Paint.Cap.SQUARE
-                pathEffect = DashPathEffect(floatArrayOf(2.2f, 2.8f), 0f)
+                pathEffect = DashPathEffect(floatArrayOf(4.0f, 2.8f), 0f)
             }
             val inset = bandPaint.strokeWidth * 0.6f
             if (bands.top.isNotBlank()) canvas.drawLine(rect.left + inset, rect.top + inset, rect.right - inset, rect.top + inset, bandPaint)
