@@ -122,6 +122,15 @@ class SheetPreviewRenderingTest {
 
         // Save the real Compose rendering from the emulator so the preview can be reviewed.
         val screenshot = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val bandingPixels = countPixelsNearColor(
+            screenshot,
+            CutListVisualStyle.EDGE_BANDING_COLOR_ARGB.toInt(),
+            tolerance = 24
+        )
+        assertTrue(
+            "The preview must visibly draw the reference-style blue dashed banding edges; pixels=$bandingPixels",
+            bandingPixels > 10
+        )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val screenshotFile = File(context.filesDir, "mdfcut-sheet-preview.png")
         println("MDFCUT_SCREENSHOT_PACKAGE=${context.packageName}")
@@ -393,4 +402,21 @@ class SheetPreviewRenderingTest {
         assertEquals(1, clicks.get())
     }
 
+    private fun countPixelsNearColor(bitmap: Bitmap, targetColor: Int, tolerance: Int): Int {
+        val targetRed = android.graphics.Color.red(targetColor)
+        val targetGreen = android.graphics.Color.green(targetColor)
+        val targetBlue = android.graphics.Color.blue(targetColor)
+        var count = 0
+        for (y in 0 until bitmap.height) {
+            for (x in 0 until bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                if (
+                    kotlin.math.abs(android.graphics.Color.red(pixel) - targetRed) <= tolerance &&
+                    kotlin.math.abs(android.graphics.Color.green(pixel) - targetGreen) <= tolerance &&
+                    kotlin.math.abs(android.graphics.Color.blue(pixel) - targetBlue) <= tolerance
+                ) count++
+            }
+        }
+        return count
+    }
 }
