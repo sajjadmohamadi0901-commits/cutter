@@ -220,11 +220,25 @@ try {
     const calculateButton = page.locator('button[ng-click="submitTask()"]:visible').first();
     await calculateButton.waitFor({ state: "visible", timeout: 10000 });
     await calculateButton.click();
-    await page.waitForTimeout(18000);
+    benchmarkLog.optimizationProgressSnapshots = [];
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await page.waitForTimeout(3000);
+      const currentText = await page.locator("body").innerText().catch(() => "");
+      const progressMatch = currentText.match(/Improving the layout\\s*(\\d+)%/i);
+      const progress = progressMatch ? Number(progressMatch[1]) : null;
+      benchmarkLog.optimizationProgressSnapshots.push({
+        elapsedSeconds: (attempt + 1) * 3,
+        progressPercent: progress,
+        textHead: currentText.slice(0, 350)
+      });
+      if (progress === null || progress >= 100) break;
+    }
 
     benchmarkLog.calculated = true;
     benchmarkLog.finalUrl = page.url();
     benchmarkLog.visibleText = await page.locator("body").innerText().catch(() => "");
+    benchmarkLog.finalOptimizationProgress = benchmarkLog.optimizationProgressSnapshots.at(-1)?.progressPercent ?? null;
+    benchmarkLog.optimizationReached100 = benchmarkLog.finalOptimizationProgress === 100;
     benchmarkLog.visibleText = benchmarkLog.visibleText.slice(0, 20000);
     benchmarkLog.visibleTextAfterCalculate = await page.evaluate(() => {
       const visible = el => {
