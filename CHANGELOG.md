@@ -1,4 +1,11 @@
 # Changelog
+## 0.16.3 — Add black-box reference fingerprint suite
+- Add eight controlled CSV datasets for row-order sensitivity, kerf-boundary fit, rotation, offcut geometry, grouped-versus-expanded quantities, and mixed aspect ratios.
+- Add a repeatable test harness that records sheets, placed/unplaced parts, cuts, total saw travel, waste, reusable offcuts, and a normalized physical-layout signature for every probe.
+- Verify that reversing source rows and grouping identical quantities do not change MDFCut's physical layout when the actual panels are equivalent.
+- Keep the production search budget, geometry rules, and user-facing options unchanged while collecting reference-comparison evidence.
+- Increase Android versionCode to 58 and versionName to 0.16.3.
+
 ## 0.16.2 — Improve stock-aware layout search and CutList-style diagram output
 - Expand jobs up to 500 panels to 224 deterministic candidates: four complete passes across 14 part orderings and all four guillotine split strategies, without changing the 100-candidate cap for larger jobs.
 - Add two stock-aware part orderings: tightest feasible stock-fit slack first and aspect-ratio proximity to the stock sheet; precompute their sort keys to avoid repeated work during sorting.
