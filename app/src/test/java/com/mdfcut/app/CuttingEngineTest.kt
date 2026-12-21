@@ -336,13 +336,16 @@ class CuttingEngineTest {
   )
  }
 
- @Test fun leastWasteComparatorUsesTotalCutLengthAfterCutCountTies() {
+ @Test fun leastWasteComparatorPrefersShorterSawPathBeforeCutCount() {
   val part = Part(594, "Panel", 700, 700, 1, false)
-  fun candidate(cutSegmentLengthMm: Double): CuttingResult {
-   val cuts = listOf(
-    CutStep(1, CutAxis.VERTICAL, 0.0, 0.0, 0.0, cutSegmentLengthMm, part.name),
-    CutStep(2, CutAxis.HORIZONTAL, 0.0, 0.0, cutSegmentLengthMm, 0.0, part.name)
-   )
+  fun candidate(cutLines: List<Pair<CutAxis, Double>>): CuttingResult {
+   val cuts = cutLines.mapIndexed { index, (axis, length) ->
+    if (axis == CutAxis.VERTICAL) {
+     CutStep(index + 1, axis, 0.0, 0.0, 0.0, length, part.name)
+    } else {
+     CutStep(index + 1, axis, 0.0, 0.0, length, 0.0, part.name)
+    }
+   }
    val sheet = SheetResult(
     index = 1,
     placements = listOf(Placement(part, 0, 0, 700, 700, false)),
@@ -355,17 +358,20 @@ class CuttingEngineTest {
    return CuttingResult(listOf(sheet), emptyList(), 3)
   }
 
-  val shorterPath = candidate(500.0)
-  val longerPath = candidate(700.0)
-  assertEquals(totalUnusedStockArea(shorterPath), totalUnusedStockArea(longerPath))
-  assertEquals(totalCutCount(shorterPath), totalCutCount(longerPath))
-  assertEquals(shorterPath.wasteArea, longerPath.wasteArea)
-  assertTrue(totalCutLengthMm(shorterPath) < totalCutLengthMm(longerPath))
+  val threeShortCuts = candidate(listOf(
+   CutAxis.VERTICAL to 100.0,
+   CutAxis.HORIZONTAL to 100.0,
+   CutAxis.VERTICAL to 100.0
+  ))
+  val oneLongCut = candidate(listOf(CutAxis.VERTICAL to 400.0))
+  assertEquals(totalUnusedStockArea(threeShortCuts), totalUnusedStockArea(oneLongCut))
+  assertTrue(totalCutCount(threeShortCuts) > totalCutCount(oneLongCut))
+  assertTrue(totalCutLengthMm(threeShortCuts) < totalCutLengthMm(oneLongCut))
   assertTrue(
-   "When sheet use and cut count tie, the plan with shorter total saw path should win.",
-   materialEfficiencyComparator().compare(shorterPath, longerPath) < 0
+   "The least-waste priority should prefer shorter total saw travel even when it requires one more cut.",
+   materialEfficiencyComparator().compare(threeShortCuts, oneLongCut) < 0
   )
- }
+ } 
 
  @Test fun automaticShortestPathSplitChoosesTheShorterSawTravel() {
   assertEquals(true, shortestSawPathPrefersVerticalFirst(1000, 500, 300, 200))

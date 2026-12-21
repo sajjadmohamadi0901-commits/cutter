@@ -112,8 +112,8 @@ internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
  compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
   .thenBy { it.sheets.size }
   .thenBy { totalUnusedStockArea(it) }
-  .thenBy { totalCutCount(it) }
   .thenBy { totalCutLengthMm(it) }
+  .thenBy { totalCutCount(it) }
   .thenBy { it.wasteArea }
   .thenByDescending { reusableOffcutQuality(it) }
 

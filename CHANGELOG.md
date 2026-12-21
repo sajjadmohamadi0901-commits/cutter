@@ -3,6 +3,7 @@
 - Preserve the exact 144-candidate schedule that produced the stable 164,462 mm five-order benchmark.
 - Add 44 deterministic objectives that score the actual local cut count and saw-path length for the split direction selected by each candidate.
 - Use the same documented split rule for scoring local travel, without changing the existing guillotine cut sequence generator.
+- In the default least-waste priority, rank total saw-path length before cut count after equal panel placement, sheet count and unused stock area; preserve the separate fewer-cuts priority.
 - Add unit tests for local path lengths, cut counts, candidate coverage and the 100-panel permutation invariant.
 - Increase Android versionCode to 55 and versionName to 0.16.0.
 
