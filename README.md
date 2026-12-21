@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.14.8
+## Current version — 0.15.2
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -19,7 +19,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 ### Options and settings
 - Choose one of four optimization priorities: least wasted area, fewer cuts, smaller stock sheets first, or MDFCut's fit-all-parts mode (maximize placed quantity, then distinct part rows and placed panel area). These map to the public CutList priority concepts; reusable-offcut quality is a later tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
-- The optimizer evaluates multiple deterministic part orderings, all available guillotine split directions and several independent placement scores (short-side fit, area fit, long-side fit, bottom-left, edge contact and balanced remainders). Search depth scales with order size to keep large jobs responsive.
+- The optimizer evaluates 100 deterministic placement-score combinations, scheduled across every distinct part ordering and every permitted guillotine split direction. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.
@@ -30,7 +30,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Banding can be typed directly in a row and is assigned to all four edges; the part-details dialog retains independent per-edge banding control.
 - Cutting-diagram labels remain readable when zooming because text size scales with the view. The A+/A− controls also scale panel dimensions, part names, offcut labels, cut-order numbers and outer sheet dimensions independently of zoom.
 - The interface uses a blue accent and compact option controls; measurement choices are limited to Generic, millimetres and centimetres.
-- The default least-waste search accounts for every panel first, then minimizes unused stock area and unrecoverable waste; the selected priority changes the tie-break order. The engine returns one best plan containing all required sheet layouts, not a list of intermediate candidates.
+- The default least-waste search accounts for every panel first, then minimizes total unused stock area and unrecoverable kerf/scrap area, followed by fewer cuts and reusable-offcut shape. The engine returns one best plan containing all required sheet layouts, not a list of intermediate candidates.
 - After calculation, a dedicated results workspace replaces the input form. Sheet navigation stays at the top while the large cutting map fills the available area; statistics, cut sequence, unplaced panels, image, print, SVG, DXF, Excel and offcut actions remain available from a compact bottom strip.
 - Panel dimensions printed inside sheet diagrams always use centimetres with at most one decimal place; unnecessary trailing zeroes are omitted from displayed measurements (for example, 279.00 becomes 279 and 40.20 becomes 40.2). Dimensions for each panel are shown together on one line (for example, 40×20). Outer sheet dimensions and exported reports retain their existing formatting.
 - Cutting calculations run on a background dispatcher, keeping the interface responsive during longer searches and showing an in-progress indicator.
