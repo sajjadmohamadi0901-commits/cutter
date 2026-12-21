@@ -68,6 +68,14 @@ class CuttingEngineTest {
   assertTrue(placementScoringModesFor(2500).contains(6))
  }
 
+ @Test fun oneHundredScoringRunsCoverEveryOrderingAndSplitCombination() {
+  val pairs = (0 until 100).map { placementOrderingAndSplitFor(it, 12, 3) }
+  val firstRound = pairs.take(36)
+  assertEquals("The first round must visit every ordering/split pair.", 36, firstRound.toSet().size)
+  assertEquals((0 until 12).toSet(), firstRound.map { it.first }.toSet())
+  assertEquals((0 until 3).toSet(), firstRound.map { it.second }.toSet())
+ }
+
  @Test fun reusableOffcutQualityBreaksTiesOnlyAfterEveryPanelIsPlaced() {
   fun candidate(offcut: Offcut, unplaced: List<Part> = emptyList()): CuttingResult {
    val part = Part(590, "Panel", 700, 700, 1, false)
@@ -91,6 +99,31 @@ class CuttingEngineTest {
   val comparator = materialEfficiencyComparator()
   assertTrue("A square remnant is more reusable than an equal-area strip.", comparator.compare(square, narrow) < 0)
   assertTrue("A plan leaving a panel unplaced must always lose.", comparator.compare(square, incomplete) < 0)
+ }
+
+ @Test fun leastWasteComparatorPrefersFewerCutsBeforeOffcutShapeOnAreaTies() {
+  val part = Part(592, "Panel", 700, 700, 1, false)
+  fun candidate(offcut: Offcut, cutCount: Int): CuttingResult {
+   val cuts = List(cutCount) { number ->
+    CutStep(number + 1, CutAxis.VERTICAL, 700.0, 0.0, 700.0, 700.0, part.name)
+   }
+   val sheet = SheetResult(
+    index = 1,
+    placements = listOf(Placement(part, 0, 0, 700, 700, false)),
+    sheetWidth = 1000,
+    sheetHeight = 1000,
+    usedArea = 490_000L,
+    cutSteps = cuts,
+    offcuts = listOf(offcut)
+   )
+   return CuttingResult(listOf(sheet), emptyList(), 3)
+  }
+  val squareWithMoreCuts = candidate(Offcut(700, 0, 300, 300), 4)
+  val narrowWithFewerCuts = candidate(Offcut(700, 0, 100, 900), 2)
+  assertTrue(
+   "Cut count is the tie-break before offcut shape once unused and scrap areas tie.",
+   materialEfficiencyComparator().compare(narrowWithFewerCuts, squareWithMoreCuts) < 0
+  )
  }
 
  @Test fun largestFreeSpaceFirstSearchKeepsEveryPanelAndValidGeometry() {
