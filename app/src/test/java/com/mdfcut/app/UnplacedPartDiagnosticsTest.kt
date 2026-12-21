@@ -119,6 +119,31 @@ class UnplacedPartDiagnosticsTest {
     }
 
     @Test
+    fun minimumTrimDimensionMatchesTheOptimizerAfterKerf() {
+        val inventory = listOf(stock(width = 1000, height = 1000))
+        val panel = part(width = 990, height = 500, canRotate = false)
+
+        assertEquals(
+            UnplacedPartReason.INSUFFICIENT_STOCK,
+            diagnoseUnplacedPart(
+                panel,
+                inventory,
+                kerfMm = 3,
+                minimumTrimDimensionMm = 7
+            )
+        )
+        assertEquals(
+            UnplacedPartReason.DOES_NOT_FIT,
+            diagnoseUnplacedPart(
+                panel,
+                inventory,
+                kerfMm = 3,
+                minimumTrimDimensionMm = 8
+            )
+        )
+    }
+
+    @Test
     fun singleSheetLimitAndInventoryExhaustionAreDistinguished() {
         val inventory = listOf(stock())
         assertEquals(
@@ -144,6 +169,26 @@ class UnplacedPartDiagnosticsTest {
         assertEquals(
             UnplacedPartReason.INSUFFICIENT_STOCK,
             diagnoseUnplacedPart(panel, lengthwiseInventory, kerfMm = 3)
+        )
+        // The 2800 mm stock axis leaves 10 mm; after the 3 mm kerf,
+        // the reusable remainder is exactly 7 mm.
+        assertEquals(
+            UnplacedPartReason.INSUFFICIENT_STOCK,
+            diagnoseUnplacedPart(
+                panel,
+                lengthwiseInventory,
+                kerfMm = 3,
+                minimumTrimDimensionMm = 7
+            )
+        )
+        assertEquals(
+            UnplacedPartReason.DOES_NOT_FIT,
+            diagnoseUnplacedPart(
+                panel,
+                lengthwiseInventory,
+                kerfMm = 3,
+                minimumTrimDimensionMm = 8
+            )
         )
 
         val crosswiseInventory = listOf(stock(width = 2800, height = 2070))
