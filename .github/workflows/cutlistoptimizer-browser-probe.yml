@@ -26,6 +26,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CutList-Optimizer-browser-probe
-          path: artifacts/cutlistoptimizer-probe/
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 7
