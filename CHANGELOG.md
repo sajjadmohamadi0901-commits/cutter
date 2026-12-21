@@ -1,4 +1,12 @@
 # Changelog
+## 0.16.4 — Fix stock-axis conversion and long narrow panel fit
+- Correct the inventory-to-cutting coordinate mapping: the inventory table stores Width × Length, while the optimizer operates in Length × Width axes. Rectangular stock sheets are now passed to the engine in the same orientation used by the part table.
+- Reuse the same stock-axis adapter in unplaced-part fit diagnostics so the explanation and the actual optimizer agree.
+- Add a regression for a 279 × 8 cm panel on a 280 × 207 cm stock sheet with 3 mm kerf and rotation disabled; it must fit without rotation.
+- Add a kerf/rotation boundary matrix covering 2790 mm, exact sheet-edge fit, a 3 mm kerf remainder, a remainder smaller than kerf, and an allowed 90° rotation.
+- Keep the current simple interface and diagram styling unchanged; this release changes the optimizer's stock geometry mapping and tests only.
+- Increase Android versionCode to 59 and versionName to 0.16.4.
+
 ## 0.16.3 — Add black-box reference fingerprint suite
 - Add eight controlled CSV datasets for row-order sensitivity, kerf-boundary fit, rotation, offcut geometry, grouped-versus-expanded quantities, and mixed aspect ratios.
 - Add a repeatable test harness that records sheets, placed/unplaced parts, cuts, total saw travel, waste, reusable offcuts, and a normalized physical-layout signature for every probe.
