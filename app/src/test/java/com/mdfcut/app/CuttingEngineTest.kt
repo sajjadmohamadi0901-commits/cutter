@@ -557,10 +557,22 @@ class CuttingEngineTest {
   assertEquals("Every input panel must be accounted for.", 100, placed + unplaced)
   assertEquals("The 100 reference panels should fit on ten stock sheets.", 0, unplaced)
   validate(result)
+  val offcutArea = result.reusableOffcutArea
+  val panelPercent = if (result.totalArea == 0L) 0.0 else 100.0 * result.usedArea / result.totalArea
+  val offcutPercent = if (result.totalArea == 0L) 0.0 else 100.0 * offcutArea / result.totalArea
+  val cutLengthMm = result.sheets.sumOf { sheet ->
+   sheet.cutSteps.sumOf { step ->
+    kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
+   }
+  }
   println(
    "MDFCUT_BENCHMARK_100 sheets=${result.sheets.size} placed=$placed unplaced=$unplaced" +
     " cuts=${result.sheets.sumOf { it.cutSteps.size }}" +
+    " cutLengthMm=${"%.0f".format(java.util.Locale.US, cutLengthMm)}" +
+    " panelArea=${result.usedArea} panelPercent=${"%.2f".format(java.util.Locale.US, panelPercent)}" +
+    " offcutArea=$offcutArea offcutPercent=${"%.2f".format(java.util.Locale.US, offcutPercent)}" +
     " reusableOffcuts=${result.sheets.sumOf { it.offcuts.size }}" +
+    " kerfAndScrapArea=${result.wasteArea}" +
     " wastePercent=${"%.2f".format(java.util.Locale.US, result.wastePercent)}"
   )
  }
