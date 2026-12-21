@@ -41,14 +41,14 @@ for (const variant of variants) {
 }
 
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-// Reuse one browser context so static assets and consent state are cached between runs.
-const context = await browser.newContext({
-  viewport: { width: 1600, height: 1400 },
-  acceptDownloads: true
-});
 const results = [];
 try {
   for (const [runIndex, variant] of variants.entries()) {
+    // Each attempt gets a fresh browser context so the previous result cannot leak into it.
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+      acceptDownloads: true
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on("console", message => {
@@ -177,7 +177,9 @@ try {
       }).catch(() => {});
     } finally {
       await page.close().catch(() => {});
-      await new Promise(resolve => setTimeout(resolve, 2500));
+      await context.close().catch(() => {});
+      // Cool down between fresh contexts to avoid hammering the public site's static assets.
+      await new Promise(resolve => setTimeout(resolve, 5000));
     }
 
     results.push(result);
@@ -197,7 +199,6 @@ try {
     }));
   }
 } finally {
-  await context.close().catch(() => {});
   await browser.close();
 }
 
