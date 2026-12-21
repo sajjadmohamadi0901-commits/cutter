@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.16.2
+## Current version — 0.16.3
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -20,6 +20,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Choose one of four optimization priorities: least wasted area, fewer cuts, smaller stock sheets first, or MDFCut's fit-all-parts mode (maximize placed quantity, then distinct part rows and placed panel area). These map to the public CutList priority concepts; reusable-offcut quality is a later tie-breaker.
 - Optional rotation minimization retains the original panel orientation whenever it still fits.
 - The optimizer evaluates up to 224 deterministic placement-score candidates for jobs up to 500 panels and retains a strict 100-candidate budget for larger jobs. Fourteen ordering families include the established area/side/shape orderings plus two stock-aware strategies: tightest feasible stock-fit slack first and panel aspect-ratio proximity to the stock sheet. The 224 small-job candidates complete four passes across 14 orderings × four guillotine split strategies; the final pass includes saw-path-aware scoring. Large jobs use 80 evenly sampled legacy feature pairs and 20 saw-path-aware pairs, covering all ten legacy primary and secondary features. The canonical source order and generated candidate set are independent of the order in which input rows are entered. Every candidate uses the same kerf, rotation, grain, edge-trim and minimum-trim rules; the best candidate is selected using the active priority. Search remains heuristic, not a proof of global optimality.
+- A black-box reference probe suite contains eight small, controlled CSV cutlists. Automated tests log the physical layout signature, sheets, placed/unplaced pieces, cuts, total saw travel, waste and reusable offcuts, and verify row-order and grouped-quantity equivalence. The same CSVs can be loaded into CutList Optimizer under identical stock and cutting settings to compare behavior without guessing the hidden implementation.
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.
