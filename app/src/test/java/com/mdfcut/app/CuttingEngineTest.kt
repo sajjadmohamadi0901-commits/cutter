@@ -373,11 +373,26 @@ class CuttingEngineTest {
   assertEquals(null, shortestSawPathPrefersVerticalFirst(1000, 500, 600, 100))
  }
 
+ @Test fun localSawPathScoreUsesTheActualTwoCutTravelLengths() {
+  assertEquals(800L, localSawPathLengthMm(1000, 500, 300, 200, true))
+  assertEquals(1200L, localSawPathLengthMm(1000, 500, 300, 200, false))
+  assertEquals(500L, localSawPathLengthMm(1000, 500, 300, 500, true))
+  assertEquals(0L, localSawPathLengthMm(1000, 500, 1000, 500, false))
+ }
+
+ @Test fun sawPathScoreModesPreserveAllLegacyPairsAndAddNewPairs() {
+  assertEquals(0 to 0, placementScoreFeaturePair(0))
+  assertEquals(9 to 9, placementScoreFeaturePair(99))
+  assertEquals(10 to 0, placementScoreFeaturePair(100))
+  assertEquals(0 to 10, placementScoreFeaturePair(110))
+  assertEquals(10 to 10, placementScoreFeaturePair(120))
+ }
+
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
   assertEquals(144, smallJobModes.size)
-  assertEquals((0 until 100).toList(), smallJobModes.take(100))
-  assertEquals(100, smallJobModes.toSet().size)
+  assertEquals((0 until 121).toList(), smallJobModes.take(121))
+  assertEquals(121, smallJobModes.toSet().size)
   assertEquals(144, placementScoringModesFor(500).size)
   assertEquals(100, placementScoringModesFor(501).size)
   assertEquals(100, placementScoringModesFor(1000).size)
@@ -910,11 +925,9 @@ class CuttingEngineTest {
     0.0
    )
   }
-  assertEquals(
-   "The canonical source-order search must retain the verified 164,462 mm benchmark plan.",
-   164462.0,
-   totalCutLengthMm(canonicalResult),
-   0.0
+  assertTrue(
+   "The saw-path-aware search must not regress from the verified 164,462 mm benchmark plan.",
+   totalCutLengthMm(canonicalResult) <= 164462.0
   )
  }
 

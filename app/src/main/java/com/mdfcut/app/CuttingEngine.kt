@@ -169,6 +169,39 @@ internal fun shortestSawPathPrefersVerticalFirst(
  }
 }
 
+/** Actual incremental saw travel for one guillotine placement and its selected split order. */
+internal fun localSawPathLengthMm(
+ rectWidth: Int,
+ rectHeight: Int,
+ placedWidth: Int,
+ placedHeight: Int,
+ verticalFirst: Boolean
+): Long {
+ val gapW = rectWidth - placedWidth
+ val gapH = rectHeight - placedHeight
+ return when {
+  gapW > 0 && gapH > 0 -> if (verticalFirst) {
+   rectHeight.toLong() + placedWidth
+  } else {
+   rectWidth.toLong() + placedHeight
+  }
+  gapW > 0 -> rectHeight.toLong()
+  gapH > 0 -> rectWidth.toLong()
+  else -> 0L
+ }
+}
+
+/** Retain the established 100 score pairs and append 21 pairs that include saw-path cost. */
+internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
+ require(mode in 0..120) { "Placement score mode is outside the supported range." }
+ if (mode < 100) return (mode / 10) to (mode % 10)
+ return when (mode) {
+  in 100..109 -> 10 to (mode - 100)
+  in 110..119 -> (mode - 110) to 10
+  else -> 10 to 10
+ }
+}
+
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
@@ -177,7 +210,8 @@ private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
  val candidateCount = if (totalPieces <= 500L) 144 else 100
- return List(candidateCount) { index -> index % 100 }
+ // Visit every legacy and saw-path-aware score pair before repeating the first modes.
+ return List(candidateCount) { index -> index % 121 }
 }
 
 /* Coprime with all supported ordering / split products (up to 12 orderings × 4 directions). */
@@ -353,7 +387,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..99) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..120) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -387,7 +421,10 @@ object CuttingEngine {
      val validW = gw == 0 || (gw >= kerf && gw - kerf >= options.minimumTrimDimensionMm)
      val validH = gh == 0 || (gh >= kerf && gh - kerf >= options.minimumTrimDimensionMm)
      if (w <= r.w && h <= r.h && validW && validH) {
-      val fitScore = placementScore(placementScoringMode, r, w, h, usableW, usableH)
+      val fitScore = placementScore(
+       placementScoringMode, r, w, h, usableW, usableH,
+       options.cutOrientationPreference, kerf
+      )
       val rotationPenalty = if (options.minimizeRotations && rot) {
        2_000_000_000_000_000_000L
       } else 0L
@@ -422,7 +459,10 @@ object CuttingEngine {
     }
     val initialFreeRect = FreeRect(0, 0, usableW, usableH)
     fun fitScore(width: Int, height: Int, rotatedCandidate: Boolean): Long {
-     val base = placementScore(placementScoringMode, initialFreeRect, width, height, usableW, usableH)
+     val base = placementScore(
+      placementScoringMode, initialFreeRect, width, height, usableW, usableH,
+      options.cutOrientationPreference, kerf
+     )
      val rotationPenalty = if (options.minimizeRotations && rotatedCandidate) {
       2_000_000_000_000_000_000L
      } else 0L
@@ -490,7 +530,9 @@ object CuttingEngine {
   width: Int,
   height: Int,
   usableW: Int,
-  usableH: Int
+  usableH: Int,
+  cutOrientationPreference: Int,
+  kerf: Int
  ): Long {
   val gapW = rect.w - width
   val gapH = rect.h - height
@@ -501,7 +543,7 @@ object CuttingEngine {
    (if (rect.y == 0) width else 0) +
    (if (rect.x + width == usableW) height else 0) +
    (if (rect.y + height == usableH) width else 0)
-  // Modes 0..99 are 10 primary fit objectives x 10 secondary tie-breakers.
+  // Modes 0..99 retain the original 10×10 pairs; modes 100..120 add saw-path pairs.
   // Every feature is normalized to 0..1,000,000 so lexicographic priority is stable
   // and the score remains far below the separate rotation penalty.
   fun normalized(value: Long, maximum: Long): Long =
@@ -510,6 +552,18 @@ object CuttingEngine {
   val rectArea = rect.w.toLong() * rect.h
   val sheetArea = usableW.toLong() * usableH
   val shapeMismatch = kotlin.math.abs(gapW.toLong() * height - gapH.toLong() * width)
+  val remainingW = gapW - kerf
+  val remainingH = gapH - kerf
+  val defaultVerticalFirst = remainingW > 0 &&
+   (remainingH <= 0 || remainingW.toLong() * rect.h >= rect.w.toLong() * remainingH)
+  val verticalFirst = when (cutOrientationPreference) {
+   1 -> false
+   2 -> true
+   3 -> shortestSawPathPrefersVerticalFirst(rect.w, rect.h, width, height)
+    ?: defaultVerticalFirst
+   else -> defaultVerticalFirst
+  }
+  val localSawPath = localSawPathLengthMm(rect.w, rect.h, width, height, verticalFirst)
   val features = longArrayOf(
    normalized(shortSide.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(longSide.toLong(), maxOf(usableW, usableH).toLong()),
@@ -520,10 +574,12 @@ object CuttingEngine {
    1_000_000L - normalized(rectArea, sheetArea),
    normalized(gapW.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
-   normalized(shapeMismatch, rectArea * 2L)
+   normalized(shapeMismatch, rectArea * 2L),
+   normalized(localSawPath, (usableW.toLong() + usableH).coerceAtLeast(1L))
   )
-  val primary = features[mode / 10]
-  val secondary = features[mode % 10]
+  val (primaryFeature, secondaryFeature) = placementScoreFeaturePair(mode)
+  val primary = features[primaryFeature]
+  val secondary = features[secondaryFeature]
   return primary * 1_000_001L + secondary
  }
 

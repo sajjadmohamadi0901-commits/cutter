@@ -1,4 +1,10 @@
 # Changelog
+## 0.16.0 — Add local saw-path-aware placement scoring
+- Preserve all 100 established placement-score pairs and append 21 pairs that use the actual incremental saw travel for each candidate placement and cut direction.
+- Keep the canonical 12-ordering × 4-split search and 144-candidate budget for jobs up to 500 panels; the five input-order benchmark may improve on, but must not regress beyond, the verified 164,462 mm result.
+- Add unit tests for local two-cut path calculation, score-pair compatibility and expanded candidate coverage.
+- Increase Android versionCode to 55 and versionName to 0.16.0.
+
 ## 0.15.9 — Preserve verified short path while canonicalizing source order
 - Build the canonical part sequence from stable source label/name fields, then physical dimensions and cutting metadata; this makes the original and reversed source-order candidates reproducible after any input-row permutation.
 - Restore the verified 12-ordering × 4-split, 144-candidate schedule and retain a deterministic reverse-canonical candidate rather than the raw incoming row order.
