@@ -1074,4 +1074,43 @@ class CuttingEngineTest {
   )
  }
 
-}
+
+ @Test fun inventoryStockAxisAdapterPlaces279By8PanelInBothVisibleStockOrientations() {
+  val part = Part(27908, "279 x 8 panel", 2790, 80, 1, false)
+
+  // Visible inventory columns Width=2070, Length=2800 become engine X=2800, Y=2070.
+  val lengthwiseStock = StoredOffcut(
+   id = "stock-279x8-lengthwise",
+   widthMm = 2070,
+   heightMm = 2800
+  )
+  val lengthwiseResult = optimizeFromInventory(
+   inventory = listOf(lengthwiseStock),
+   parts = listOf(part),
+   kerfMm = 3,
+   onlyOneSheet = false
+  )
+  assertEquals("2790 x 80 mm must fit on a 2800 x 2070 mm sheet.", 1,
+   lengthwiseResult.sheets.sumOf { it.placements.size })
+  assertTrue(lengthwiseResult.unplaced.isEmpty())
+  validate(lengthwiseResult)
+
+  // Reversing the visible stock axes must still work when the part may rotate.
+  val crosswiseStock = StoredOffcut(
+   id = "stock-279x8-crosswise",
+   widthMm = 2800,
+   heightMm = 2070
+  )
+  val rotatablePart = part.copy(id = 27909, canRotate = true)
+  val crosswiseResult = optimizeFromInventory(
+   inventory = listOf(crosswiseStock),
+   parts = listOf(rotatablePart),
+   kerfMm = 3,
+   onlyOneSheet = false
+  )
+  assertEquals("A rotatable 2790 x 80 mm panel must fit after the stock axes are reversed.", 1,
+   crosswiseResult.sheets.sumOf { it.placements.size })
+  assertTrue(crosswiseResult.unplaced.isEmpty())
+  validate(crosswiseResult)
+ }
+\n}\n
