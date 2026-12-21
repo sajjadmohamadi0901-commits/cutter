@@ -226,12 +226,16 @@ try {
       const currentText = await page.locator("body").innerText().catch(() => "");
       const progressMatch = currentText.match(/Improving the layout\\s*(\\d+)%/i);
       const progress = progressMatch ? Number(progressMatch[1]) : null;
+      const improving = /Improving the layout/i.test(currentText);
+      const summaryIndex = currentText.indexOf("Summary");
       benchmarkLog.optimizationProgressSnapshots.push({
         elapsedSeconds: (attempt + 1) * 3,
         progressPercent: progress,
-        textHead: currentText.slice(0, 350)
+        improving,
+        summaryExcerpt: summaryIndex >= 0 ? currentText.slice(summaryIndex, summaryIndex + 430) : "",
+        textHead: currentText.slice(0, 250)
       });
-      if (progress === null || progress >= 100) break;
+      if (progress >= 100 || !improving) break;
     }
 
     benchmarkLog.calculated = true;
@@ -239,6 +243,8 @@ try {
     benchmarkLog.visibleText = await page.locator("body").innerText().catch(() => "");
     benchmarkLog.finalOptimizationProgress = benchmarkLog.optimizationProgressSnapshots.at(-1)?.progressPercent ?? null;
     benchmarkLog.optimizationReached100 = benchmarkLog.finalOptimizationProgress === 100;
+    benchmarkLog.optimizationWaitElapsedSeconds = benchmarkLog.optimizationProgressSnapshots.at(-1)?.elapsedSeconds ?? 0;
+    benchmarkLog.optimizationStillRunningAtCapture = benchmarkLog.optimizationProgressSnapshots.at(-1)?.improving ?? false;
     benchmarkLog.visibleText = benchmarkLog.visibleText.slice(0, 20000);
     benchmarkLog.visibleTextAfterCalculate = await page.evaluate(() => {
       const visible = el => {
