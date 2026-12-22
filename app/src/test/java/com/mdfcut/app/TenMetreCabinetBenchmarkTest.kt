@@ -48,6 +48,121 @@ class TenMetreCabinetBenchmarkTest {
         }
     }
 
+    @Test
+    fun compareEveryOptimizationPriorityAndCutOrientationForCabinetJobs() {
+        jobs.forEach { job ->
+            val csv = requireNotNull(javaClass.getResourceAsStream(job.resource)) {
+                "Missing cabinet benchmark: " + job.resource
+            }.bufferedReader().use { it.readText() }
+            val rows = CsvExchange.decode(csv).drop(1)
+            val parts = rows.map { row ->
+                val length = row[0].toInt()
+                val width = row[1].toInt()
+                Part(
+                    id = length.toLong() * 1_000_000L + width,
+                    name = job.key + "-" + length + "x" + width,
+                    width = length,
+                    height = width,
+                    quantity = row[2].toInt(),
+                    canRotate = true,
+                    material = "MDF",
+                    thicknessMm = 18
+                )
+            }
+            val stock = (1..20).map { index ->
+                StoredOffcut(
+                    id = job.key + "-strategy-stock-" + index,
+                    widthMm = 2100,
+                    heightMm = 2800,
+                    material = "MDF",
+                    thicknessMm = 18,
+                    grainDirection = "UNKNOWN",
+                    label = "280 x 210 cm"
+                )
+            }
+
+            val results = mutableListOf<Pair<String, CuttingResult>>()
+            for (priority in 0..3) {
+                for (orientation in 0..2) {
+                    val key = "priority=" + priority + ",orientation=" + orientation + ",rotate=true"
+                    val result = optimizeFromInventory(
+                        inventory = stock.map { it.copy(id = job.key + "-" + key + "-" + it.id) },
+                        parts = parts,
+                        kerfMm = 3,
+                        onlyOneSheet = false,
+                        optimizationPriority = priority,
+                        cuttingOptions = CuttingOptions(
+                            cutOrientationPreference = orientation,
+                            optimizationPriority = priority
+                        ),
+                        considerMaterials = false,
+                        considerGrainDirection = false,
+                        considerThickness = false
+                    )
+                    assertEquals(job.key + " " + key + " physical panel accounting", job.expectedPanels,
+                        result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+                    assertTrue(job.key + " " + key + " should not leave a panel with 20 sheets",
+                        result.unplaced.isEmpty())
+                    validateGeometry(job.key + " " + key, result)
+                    results += key to result
+                    println(
+                        "MDFCUT_CABINET_STRATEGY job=" + job.key +
+                            " " + key +
+                            " sheets=" + result.sheets.size +
+                            " panels=" + result.sheets.sumOf { it.placements.size } +
+                            " cuts=" + totalCutCount(result) +
+                            " cutLengthMm=" + "%.0f".format(Locale.US, totalCutLengthMm(result)) +
+                            " unusedStockAreaMm2=" + totalUnusedStockArea(result) +
+                            " wasteAreaMm2=" + result.wasteArea
+                    )
+                }
+            }
+
+            val noRotation = optimizeFromInventory(
+                inventory = stock.map { it.copy(id = job.key + "-no-rotation-" + it.id) },
+                parts = parts.map { it.copy(canRotate = false) },
+                kerfMm = 3,
+                onlyOneSheet = false,
+                optimizationPriority = 0,
+                cuttingOptions = CuttingOptions(cutOrientationPreference = 0, optimizationPriority = 0),
+                considerMaterials = false,
+                considerGrainDirection = false,
+                considerThickness = false
+            )
+            assertEquals(job.expectedPanels,
+                noRotation.sheets.sumOf { it.placements.size } + noRotation.unplaced.sumOf { it.quantity })
+            assertTrue(job.key + " no-rotation strategy must place all benchmark panels", noRotation.unplaced.isEmpty())
+            validateGeometry(job.key + " no rotation", noRotation)
+            println(
+                "MDFCUT_CABINET_STRATEGY job=" + job.key +
+                    " priority=0,orientation=0,rotate=false" +
+                    " sheets=" + noRotation.sheets.size +
+                    " panels=" + noRotation.sheets.sumOf { it.placements.size } +
+                    " cuts=" + totalCutCount(noRotation) +
+                    " cutLengthMm=" + "%.0f".format(Locale.US, totalCutLengthMm(noRotation)) +
+                    " unusedStockAreaMm2=" + totalUnusedStockArea(noRotation) +
+                    " wasteAreaMm2=" + noRotation.wasteArea
+            )
+
+            val bestByStockCount = (results + listOf("priority=0,orientation=0,rotate=false" to noRotation))
+                .minWithOrNull(
+                    compareBy<Pair<String, CuttingResult>> { it.second.sheets.size }
+                        .thenBy { totalUnusedStockArea(it.second) }
+                        .thenBy { it.second.wasteArea }
+                        .thenBy { totalCutLengthMm(it.second) }
+                        .thenBy { totalCutCount(it.second) }
+                )!!
+            println(
+                "MDFCUT_CABINET_STRATEGY_BEST job=" + job.key +
+                    " strategy=" + bestByStockCount.first +
+                    " sheets=" + bestByStockCount.second.sheets.size +
+                    " cuts=" + totalCutCount(bestByStockCount.second) +
+                    " cutLengthMm=" + "%.0f".format(Locale.US, totalCutLengthMm(bestByStockCount.second)) +
+                    " wasteAreaMm2=" + bestByStockCount.second.wasteArea
+            )
+        }
+    }
+
     private fun runJob(job: Job, reverseRows: Boolean = false): String {
         val csv = requireNotNull(javaClass.getResourceAsStream(job.resource)) {
             "Missing cabinet benchmark: " + job.resource
