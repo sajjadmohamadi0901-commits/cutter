@@ -132,7 +132,8 @@ class SheetPreviewRenderingTest {
             bandingPixels > 10
         )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val screenshotFile = File(context.filesDir, "mdfcut-sheet-preview.png")
+        val screenshotDirectory = requireNotNull(context.getExternalFilesDir(null)) { "App-specific external storage is unavailable." }
+        val screenshotFile = File(screenshotDirectory, "mdfcut-sheet-preview.png")
         println("MDFCUT_SCREENSHOT_PACKAGE=${context.packageName}")
         FileOutputStream(screenshotFile).use { output ->
             check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output)) {
