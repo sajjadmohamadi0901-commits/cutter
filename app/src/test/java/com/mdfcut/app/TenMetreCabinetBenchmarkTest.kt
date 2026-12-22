@@ -145,6 +145,41 @@ class TenMetreCabinetBenchmarkTest {
                     " wasteAreaMm2=" + noRotation.wasteArea
             )
 
+            val minimizeRotationPreference = optimizeFromInventory(
+                inventory = stock.map { it.copy(id = job.key + "-minimize-rotation-" + it.id) },
+                parts = parts,
+                kerfMm = 3,
+                onlyOneSheet = false,
+                optimizationPriority = 0,
+                cuttingOptions = CuttingOptions(
+                    cutOrientationPreference = 0,
+                    optimizationPriority = 0,
+                    minimizeRotations = true
+                ),
+                considerMaterials = false,
+                considerGrainDirection = false,
+                considerThickness = false
+            )
+            assertEquals(job.expectedPanels,
+                minimizeRotationPreference.sheets.sumOf { it.placements.size } +
+                    minimizeRotationPreference.unplaced.sumOf { it.quantity })
+            assertTrue(job.key + " minimize-rotation preference cannot consume more than 20 sheets",
+                minimizeRotationPreference.sheets.size <= 20)
+            validateGeometry(job.key + " minimize rotations", minimizeRotationPreference)
+            val minimizeRotationKey = "priority=0,orientation=0,minimizeRotations=true"
+            results += minimizeRotationKey to minimizeRotationPreference
+            println(
+                "MDFCUT_CABINET_STRATEGY job=" + job.key +
+                    " " + minimizeRotationKey +
+                    " sheets=" + minimizeRotationPreference.sheets.size +
+                    " panels=" + minimizeRotationPreference.sheets.sumOf { it.placements.size } +
+                    " unplaced=" + minimizeRotationPreference.unplaced.sumOf { it.quantity } +
+                    " cuts=" + totalCutCount(minimizeRotationPreference) +
+                    " cutLengthMm=" + "%.0f".format(Locale.US, totalCutLengthMm(minimizeRotationPreference)) +
+                    " unusedStockAreaMm2=" + totalUnusedStockArea(minimizeRotationPreference) +
+                    " wasteAreaMm2=" + minimizeRotationPreference.wasteArea
+            )
+
             val bestByStockCount = (results + listOf("priority=0,orientation=0,rotate=false" to noRotation))
                 .minWithOrNull(
                     compareBy<Pair<String, CuttingResult>> { it.second.unplaced.sumOf { part -> part.quantity } }
