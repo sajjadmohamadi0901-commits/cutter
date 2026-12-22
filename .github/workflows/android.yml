@@ -59,8 +59,9 @@ jobs:
           script: |
             gradle connectedDebugAndroidTest
             mkdir -p app/build/outputs
-            adb exec-out run-as com.mdfcut.app cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png
-            test -s app/build/outputs/mdfcut-sheet-preview.png
+            adb pull /sdcard/Android/data/com.mdfcut.app/files/mdfcut-sheet-preview.png app/build/outputs/mdfcut-sheet-preview.png
+            test "$(stat -c%s app/build/outputs/mdfcut-sheet-preview.png)" -gt 1000
+            file app/build/outputs/mdfcut-sheet-preview.png | grep -q "PNG image data"
       - name: Upload rendered sheet preview screenshot
         if: always()
         uses: actions/upload-artifact@v4
