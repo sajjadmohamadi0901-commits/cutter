@@ -31,13 +31,13 @@ class TenMetreCabinetBenchmarkTest {
     )
 
     @Test
-    fun tenMetresBaseCabinets() = runJob(jobs[0])
+    fun tenMetresBaseCabinets() { runJob(jobs[0]) }
 
     @Test
-    fun tenMetresUpperCabinets() = runJob(jobs[1])
+    fun tenMetresUpperCabinets() { runJob(jobs[1]) }
 
     @Test
-    fun tenMetresWardrobe() = runJob(jobs[2])
+    fun tenMetresWardrobe() { runJob(jobs[2]) }
 
     @Test
     fun reversingPartRowsDoesNotChangeAnyOfTheThreePlans() {
