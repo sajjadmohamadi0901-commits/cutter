@@ -3458,6 +3458,11 @@ internal fun optimizeFromInventory(
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
     val priority = optimizationPriority.coerceIn(0, 3)
+    fun sawPathLength(sheet: SheetResult): Double = sheet.cutSteps.sumOf { cut ->
+        val dx = cut.x2Mm - cut.x1Mm
+        val dy = cut.y2Mm - cut.y1Mm
+        sqrt(dx * dx + dy * dy)
+    }
     val maximumRounds = batches.sumOf { it.quantity }.coerceAtLeast(1)
     var completedRounds = 0
     var lastReportedProgress = 0
@@ -3526,6 +3531,7 @@ internal fun optimizeFromInventory(
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
+                    .thenBy { sawPathLength(it.sheet) }
                     .thenBy { it.sheet.sheetArea }
             )
             2 -> candidates.minWithOrNull(
@@ -3533,6 +3539,7 @@ internal fun optimizeFromInventory(
                     .thenBy { it.sheet.sheetArea }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
+                    .thenBy { sawPathLength(it.sheet) }
                     .thenBy { it.sheet.cutSteps.size }
             )
             3 -> candidates.minWithOrNull(
@@ -3549,6 +3556,7 @@ internal fun optimizeFromInventory(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
+                    .thenBy { sawPathLength(it.sheet) }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.sheetArea }
             )
