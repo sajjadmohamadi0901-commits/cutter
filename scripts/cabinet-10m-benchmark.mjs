@@ -13,7 +13,7 @@ const jobs = [
   { key: "wardrobe-10m", file: "benchmark/cabinet_10m_wardrobe.csv", expectedPanels: 90 }
 ];
 const stock = { lengthMm: 2800, widthMm: 2100, quantity: 20, material: "MDF", thicknessMm: 18 };
-const kerfMm = 3;
+const kerfMm = 3; // Same kerf as the matching MDFCut unit-test benchmark.
 
 function readRows(file) {
   const lines = fs.readFileSync(file, "utf8").trim().split(/\r?\n/);
