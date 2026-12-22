@@ -5,6 +5,7 @@ on:
     paths:
       - "scripts/cutlistoptimizer-five-run-benchmark.mjs"
       - "benchmark/cutlistoptimizer_100_parts.csv"
+      - "benchmark/cutlistoptimizer_100_stock.csv"
   workflow_dispatch:
 permissions:
   contents: read
