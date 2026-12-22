@@ -60,7 +60,7 @@ try {
       run: runIndex + 1,
       inputOrder: variant.name,
       parts: sourceRows.length,
-      stock: { lengthMm: 2800, widthMm: 2070, quantity: 10 },
+      stock: { lengthMm: 2800, widthMm: 2100, quantity: 3 },
       kerfMm: 3,
       fitOnOneSheet: false,
       calculated: false,
@@ -112,8 +112,8 @@ try {
         await page.waitForTimeout(120);
       };
       await setGridValue(1, 0, 1, 2800);
-      await setGridValue(1, 0, 2, 2070);
-      await setGridValue(1, 0, 3, 10);
+      await setGridValue(1, 0, 2, 2100);
+      await setGridValue(1, 0, 3, 3);
 
       const kerfInput = page.locator('input[name="cut-thickness"]');
       await kerfInput.fill("3");
@@ -210,7 +210,7 @@ const finalReport = {
   successfulRuns: successful,
   allUseSame100Panels: true,
   onlyInputOrderChanges: true,
-  fixedStock: { lengthMm: 2800, widthMm: 2070, quantity: 10 },
+  fixedStock: { lengthMm: 2800, widthMm: 2100, quantity: 3 },
   kerfMm: 3,
   runs: results.map(({ run, inputOrder, calculated, error, finalProgress, summary, waitElapsedSeconds }) => ({
     run, inputOrder, calculated, error: error ?? null, finalProgress: finalProgress ?? null,
