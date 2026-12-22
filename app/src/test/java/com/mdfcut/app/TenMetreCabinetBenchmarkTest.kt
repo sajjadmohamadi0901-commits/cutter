@@ -1,0 +1,189 @@
+package com.mdfcut.app
+
+import java.security.MessageDigest
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Workshop-style carcass benchmarks for three separate 10,000 mm runs:
+ * base cabinets, upper cabinets and a 10,000 mm wardrobe run.
+ *
+ * All panels are 18 mm MDF. Stock: 20 sheets, each 2800 x 2100 mm.
+ * Kerf: 3 mm. Rotation allowed, grain/material/thickness matching off.
+ *
+ * This is a declared comparison model, not a final manufacturing drawing:
+ * backs, doors, drawer fronts, plinths, legs, countertop and hardware are excluded.
+ */
+class TenMetreCabinetBenchmarkTest {
+    private data class Job(
+        val key: String,
+        val resource: String,
+        val expectedPanels: Int
+    )
+
+    private val jobs = listOf(
+        Job("base-10m", "/cabinet-10m-base.csv", 70),
+        Job("upper-10m", "/cabinet-10m-upper.csv", 70),
+        Job("wardrobe-10m", "/cabinet-10m-wardrobe.csv", 90)
+    )
+
+    @Test
+    fun tenMetresBaseCabinets() = runJob(jobs[0])
+
+    @Test
+    fun tenMetresUpperCabinets() = runJob(jobs[1])
+
+    @Test
+    fun tenMetresWardrobe() = runJob(jobs[2])
+
+    @Test
+    fun allThreeTenMetreJobsRemainConsistentAndPlaceSomePanels() {
+        jobs.forEach(::runJob)
+    }
+
+    private fun runJob(job: Job) {
+        val csv = requireNotNull(javaClass.getResourceAsStream(job.resource)) {
+            "Missing cabinet benchmark: " + job.resource
+        }.bufferedReader().use { it.readText() }
+        val rows = CsvExchange.decode(csv)
+        assertTrue("CSV must include header and at least one panel row.", rows.size > 1)
+        assertEquals(listOf("Length", "Width", "Quantity"), rows.first().take(3))
+
+        val parts = rows.drop(1).mapIndexed { index, row ->
+            val length = row[0].toInt()
+            val width = row[1].toInt()
+            val quantity = row[2].toInt()
+            assertTrue(length > 0 && width > 0 && quantity > 0)
+            Part(
+                id = index + 1L,
+                name = job.key + "-part-" + (index + 1),
+                width = length,
+                height = width,
+                quantity = quantity,
+                canRotate = true,
+                material = "MDF",
+                thicknessMm = 18
+            )
+        }
+        assertEquals(job.key + " physical panel count", job.expectedPanels, parts.sumOf { it.quantity })
+
+        // Inventory table uses Width x Length. StockGeometry maps this
+        // to the optimizer's Length x Width axes: 2800 x 2100 mm.
+        val stock = (1..20).map { index ->
+            StoredOffcut(
+                id = job.key + "-stock-" + index,
+                widthMm = 2100,
+                heightMm = 2800,
+                material = "MDF",
+                thicknessMm = 18,
+                grainDirection = "UNKNOWN",
+                label = "280 x 210 cm / 18mm"
+            )
+        }
+
+        val startedAt = System.nanoTime()
+        val result = optimizeFromInventory(
+            inventory = stock,
+            parts = parts,
+            kerfMm = 3,
+            onlyOneSheet = false,
+            optimizationPriority = 0,
+            cuttingOptions = CuttingOptions(
+                cutOrientationPreference = 0,
+                optimizationPriority = 0
+            ),
+            considerMaterials = false,
+            considerGrainDirection = false,
+            considerThickness = false
+        )
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+        val placed = result.sheets.sumOf { it.placements.size }
+        val unplaced = result.unplaced.sumOf { it.quantity }
+
+        assertTrue(job.key + " must place at least one panel", placed > 0)
+        assertTrue(job.key + " cannot consume more stock than available", result.sheets.size <= stock.size)
+        assertEquals(job.key + " must account for every physical panel", job.expectedPanels, placed + unplaced)
+        assertTrue(job.key + " stock orientation must be correct", result.sheets.all {
+            it.sheetWidth == 2800 && it.sheetHeight == 2100
+        })
+        assertEquals(
+            job.key + " cannot consume a physical stock sheet twice",
+            result.sheets.size,
+            result.sheets.mapNotNull { it.sourceStockId }.distinct().size
+        )
+        assertTrue(job.key + " must retain source stock IDs", result.sheets.all {
+            !it.sourceStockId.isNullOrBlank()
+        })
+
+        validateGeometry(job.key, result)
+        val signature = geometrySignature(result)
+        println(
+            "MDFCUT_CABINET_10M_BENCHMARK job=" + job.key +
+                " panels=" + job.expectedPanels +
+                " placed=" + placed +
+                " unplaced=" + unplaced +
+                " placementPercent=" + "%.2f".format(Locale.US, 100.0 * placed / job.expectedPanels) +
+                " sheets=" + result.sheets.size +
+                " stock=2800x2100mm stockAvailable=20 kerf=3mm material=18mm-MDF" +
+                " cuts=" + totalCutCount(result) +
+                " cutLengthMm=" + "%.0f".format(Locale.US, totalCutLengthMm(result)) +
+                " panelAreaMm2=" + totalPlacedPanelArea(result) +
+                " unusedStockAreaMm2=" + totalUnusedStockArea(result) +
+                " wasteAreaMm2=" + result.wasteArea +
+                " reusableOffcutAreaMm2=" + result.reusableOffcutArea +
+                " signatureSha256=" + signature +
+                " elapsedMs=" + elapsedMs
+        )
+    }
+
+    private fun validateGeometry(job: String, result: CuttingResult) {
+        result.sheets.forEach { sheet ->
+            sheet.placements.forEachIndexed { index, placement ->
+                assertTrue(job + ": negative panel coordinate", placement.x >= 0 && placement.y >= 0)
+                assertTrue(job + ": panel exceeds sheet width", placement.x + placement.width <= sheet.sheetWidth)
+                assertTrue(job + ": panel exceeds sheet height", placement.y + placement.height <= sheet.sheetHeight)
+                for (otherIndex in 0 until index) {
+                    val other = sheet.placements[otherIndex]
+                    val overlaps = placement.x < other.x + other.width &&
+                        placement.x + placement.width > other.x &&
+                        placement.y < other.y + other.height &&
+                        placement.y + placement.height > other.y
+                    assertFalse(job + ": overlapping panels on sheet " + sheet.index, overlaps)
+                }
+            }
+            sheet.offcuts.forEach { offcut ->
+                assertTrue(job + ": invalid offcut", offcut.x >= 0 && offcut.y >= 0 && offcut.width > 0 && offcut.height > 0)
+                assertTrue(job + ": offcut exceeds sheet width", offcut.x + offcut.width <= sheet.sheetWidth)
+                assertTrue(job + ": offcut exceeds sheet height", offcut.y + offcut.height <= sheet.sheetHeight)
+                sheet.placements.forEach { placement ->
+                    val overlaps = offcut.x < placement.x + placement.width &&
+                        offcut.x + offcut.width > placement.x &&
+                        offcut.y < placement.y + placement.height &&
+                        offcut.y + offcut.height > placement.y
+                    assertFalse(job + ": offcut overlaps a panel on sheet " + sheet.index, overlaps)
+                }
+            }
+        }
+    }
+
+    private fun geometrySignature(result: CuttingResult): String {
+        val canonical = result.sheets.map { sheet ->
+            sheet.placements.map { placement ->
+                listOf(
+                    placement.part.name,
+                    placement.x.toString(),
+                    placement.y.toString(),
+                    placement.width.toString(),
+                    placement.height.toString(),
+                    placement.rotated.toString()
+                ).joinToString(",")
+            }.sorted().joinToString(";")
+        }.joinToString("||")
+        return MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+}
