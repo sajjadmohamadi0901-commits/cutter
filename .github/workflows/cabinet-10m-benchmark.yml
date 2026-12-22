@@ -1,0 +1,37 @@
+name: 10m cabinet optimizer comparison
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "scripts/cabinet-10m-benchmark.mjs"
+      - "benchmark/cabinet_10m_*.csv"
+      - "benchmark/cabinet_10m_stock.csv"
+      - "app/src/test/resources/cabinet-10m-*.csv"
+      - "app/src/test/java/com/mdfcut/app/TenMetreCabinetBenchmarkTest.kt"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare-public-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run base, upper and wardrobe jobs against public CutList Optimizer UI
+        run: node scripts/cabinet-10m-benchmark.mjs
+      - name: Upload screenshots and comparison records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MDFCut-10m-cabinet-CutList-comparison
+          path: artifacts/cabinet-10m-comparison/
+          if-no-files-found: warn
+          retention-days: 14
