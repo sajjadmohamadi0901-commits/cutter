@@ -68,6 +68,12 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - Local project and offcut writes are committed before the app reports success; a malformed individual stored row no longer hides all other valid projects or remnants.
 - Server-side calculation is intentionally not provided in this offline edition.
 
+### 10-metre cabinetry comparison benchmark
+- Three separate 18 mm MDF cabinet jobs model 10 m of base cabinets (720 × 560 mm carcass), 10 m of upper cabinets (1100 × 330 mm carcass), and 10 m of wardrobe units (2400 × 580 mm carcass). The base/upper projects each contain 14 modules (600/700/800 mm widths) and 70 panels; the wardrobe project contains ten 1000 mm modules and 90 panels.
+- Each comparison uses 20 stock sheets of 2800 × 2100 mm and a 3 mm kerf. The same CSV datasets are run through MDFCut and, where the public web UI is reachable, the visible CutList Optimizer interface. Original and reversed row order are tested separately.
+- Results log placed/unplaced parts, sheet count, cut count, total saw travel, used/waste/offcut area, layout signature and elapsed time; geometry checks reject overlaps or out-of-bounds placements.
+- These are reproducible carcass-only benchmark assumptions, not final shop drawings. Door fronts, backs, drawers, plinths, legs, countertops and hardware are excluded pending a dimensioned manufacturing plan. See [the Persian benchmark assumptions](docs/CABINET_10M_BENCHMARK_FA.md).
+
 ## Build and tests
 Requirements: JDK 17, Android SDK 35 and Gradle 8.9.
 ```bash
