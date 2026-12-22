@@ -3550,6 +3550,7 @@ internal fun optimizeFromInventory(
                     .thenByDescending { it.sheet.usedArea }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
+                    .thenBy { sawPathLength(it.sheet) }
                     .thenBy { it.sheet.cutSteps.size }
             )
             else -> candidates.minWithOrNull(
