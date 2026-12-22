@@ -69,6 +69,7 @@ class ThreeSheetHundredPartBenchmarkTest {
         val unplaced = result.unplaced.sumOf { it.quantity }
 
         assertTrue("The optimizer must not consume more than the three available sheets.", result.sheets.size <= 3)
+        assertTrue("At least one panel must fit on the available stock.", placed > 0)
         assertEquals("Every one of the 100 physical panels must be placed or reported unplaced.", 100, placed + unplaced)
         assertTrue("Every consumed sheet must be 2800 x 2100 mm.", result.sheets.all {
             it.sheetWidth == 2800 && it.sheetHeight == 2100
