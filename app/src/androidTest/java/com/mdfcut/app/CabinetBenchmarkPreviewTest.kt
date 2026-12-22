@@ -124,7 +124,7 @@ class CabinetBenchmarkPreviewTest {
                         decimalPlaces = 1,
                         showDimensions = true,
                         filledPanels = true,
-                        showCutOrder = false,
+                        showCutOrder = true,
                         showBandingMarkers = true,
                         allowFullScreen = false
                     )
