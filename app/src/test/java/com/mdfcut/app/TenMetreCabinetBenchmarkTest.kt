@@ -40,11 +40,15 @@ class TenMetreCabinetBenchmarkTest {
     fun tenMetresWardrobe() = runJob(jobs[2])
 
     @Test
-    fun allThreeTenMetreJobsRemainConsistentAndPlaceSomePanels() {
-        jobs.forEach(::runJob)
+    fun reversingPartRowsDoesNotChangeAnyOfTheThreePlans() {
+        jobs.forEach { job ->
+            val original = runJob(job, reverseRows = false)
+            val reversed = runJob(job, reverseRows = true)
+            assertEquals(job.key + " must not depend on CSV row order", original, reversed)
+        }
     }
 
-    private fun runJob(job: Job) {
+    private fun runJob(job: Job, reverseRows: Boolean = false): String {
         val csv = requireNotNull(javaClass.getResourceAsStream(job.resource)) {
             "Missing cabinet benchmark: " + job.resource
         }.bufferedReader().use { it.readText() }
@@ -52,14 +56,15 @@ class TenMetreCabinetBenchmarkTest {
         assertTrue("CSV must include header and at least one panel row.", rows.size > 1)
         assertEquals(listOf("Length", "Width", "Quantity"), rows.first().take(3))
 
-        val parts = rows.drop(1).mapIndexed { index, row ->
+        val sourceRows = if (reverseRows) rows.drop(1).asReversed() else rows.drop(1)
+        val parts = sourceRows.map { row ->
             val length = row[0].toInt()
             val width = row[1].toInt()
             val quantity = row[2].toInt()
             assertTrue(length > 0 && width > 0 && quantity > 0)
             Part(
-                id = index + 1L,
-                name = job.key + "-part-" + (index + 1),
+                id = length.toLong() * 1_000_000L + width,
+                name = job.key + "-" + length + "x" + width,
                 width = length,
                 height = width,
                 quantity = quantity,
@@ -135,8 +140,10 @@ class TenMetreCabinetBenchmarkTest {
                 " wasteAreaMm2=" + result.wasteArea +
                 " reusableOffcutAreaMm2=" + result.reusableOffcutArea +
                 " signatureSha256=" + signature +
-                " elapsedMs=" + elapsedMs
+                " elapsedMs=" + elapsedMs +
+                " inputOrder=" + (if (reverseRows) "reversed" else "original")
         )
+        return signature
     }
 
     private fun validateGeometry(job: String, result: CuttingResult) {
