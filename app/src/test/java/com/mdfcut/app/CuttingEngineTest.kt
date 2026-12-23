@@ -822,6 +822,32 @@ class CuttingEngineTest {
   }
  }
 
+
+ @Test fun inventorySequenceLeavesTheBestReusableOffcutOnTheFinalSheet() {
+  val narrowStock = StoredOffcut(id = "narrow-final", widthMm = 1000, heightMm = 700)
+  val broadStock = StoredOffcut(id = "broad-final", widthMm = 800, heightMm = 875)
+  val parts = listOf(Part(9104, "Matched panel", 600, 500, 2, canRotate = false))
+
+  listOf(
+   listOf(narrowStock, broadStock),
+   listOf(broadStock, narrowStock)
+  ).forEach { stockOrder ->
+   val result = optimizeFromInventory(
+    inventory = stockOrder,
+    parts = parts,
+    kerfMm = 3,
+    onlyOneSheet = false,
+    optimizationPriority = 0
+   )
+   assertEquals(2, result.sheets.size)
+   assertEquals(listOf("narrow-final", "broad-final"), result.sheets.map { it.sourceStockId })
+   assertEquals(listOf(1, 1), result.sheets.map { it.placements.size })
+   assertTrue(result.unplaced.isEmpty())
+   assertEquals(297600L, reusableOffcutQuality(CuttingResult(listOf(result.sheets.last()), emptyList(), 3)).largestAreaMm2)
+   validate(result)
+  }
+ }
+
  @Test fun benchmarkOneHundredUniquePanelsFromSharedCutListOptimizerCsv() {
   val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
    "Missing shared 100-panel benchmark CSV."
