@@ -252,6 +252,7 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
   in 134..146 -> (mode - 134) to 11
   in 147..159 -> 12 to (mode - 147)
   in 160..172 -> (mode - 160) to 12
+  else -> error("Validated score mode is not mapped.")
  }
 }
 
@@ -559,7 +560,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..174) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..172) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
