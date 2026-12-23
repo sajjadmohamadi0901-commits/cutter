@@ -4,7 +4,7 @@
 - Rank split strategies using the active optimization priority, then concentrate the final 48 remnant-aware candidates on the best baseline split while still covering all three supplemental orderings.
 - Keep the total 272-candidate budget for jobs up to 500 panels and the strict 100-candidate budget for larger jobs; explicit user cut-direction preferences remain unchanged.
 - Add deterministic tests for best-split selection, tie-breaking, supplemental ordering coverage and unchanged baseline split coverage.
-- Correct the public CutList browser benchmark to use 10 sheets for the 100-panel dataset, and accept the displayed current layout after the observation window when the reference app continues its optional improvement search.
+- Add an MDFCut 10-sheet/100-panel inventory benchmark using the exact public CutList dataset, sheet dimensions and kerf; verify all panels are placed and reversing input rows preserves the same physical layout.\n- Update the public CutList probe to report visible layout snapshots separately from full search completion, so a 97%-progress snapshot is not mislabeled as a completed calculation.
 - Preserve the compact table UI and all existing cutting geometry, inventory, kerf, trim, rotation, grain and export behavior.
 - Set Android versionName to 2.02 and versionCode to 202.
 
