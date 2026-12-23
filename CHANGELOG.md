@@ -1,5 +1,12 @@
 # Changelog
-## 0.16.0 — Add saw-aware placement scoring while retaining the verified search
+## 0.16.1 — Add bounded lookahead to multi-stock selection
+- Compare the best next-sheet continuation for the two strongest first-sheet candidates instead of making every inventory choice greedily in isolation.
+- Recalculate the choice after each physical sheet is selected, while preserving exact stock-row IDs, material/thickness/grain filters, and the existing one-sheet-only behavior.
+- Bound lookahead to jobs of up to 500 panels and inventories of up to eight distinct stock batches to control calculation time.
+- Add regressions for a two-sheet completion choice, mixed-size inventory consumption, and the 279×8 mm thin-panel case.
+- Increase Android versionCode to 56 and versionName to 0.16.1.
+
+# 0.16.0 — Add saw-aware placement scoring while retaining the verified search
 - Preserve the exact 144-candidate schedule that produced the stable 164,462 mm five-order benchmark.
 - Add 44 deterministic objectives that score the actual local cut count and saw-path length for the split direction selected by each candidate.
 - Use the same documented split rule for scoring local travel, without changing the existing guillotine cut sequence generator.
