@@ -194,6 +194,88 @@ internal fun inventorySheetSelectionComparator(priority: Int): Comparator<SheetR
    .thenBy { it.sheetArea }
 }
 
+/** One physical inventory sheet retaining its exact identity during sequence simulation. */
+internal data class SequentialStockSheet(
+ val stockId: String,
+ val batchIndex: Int,
+ val sheetAreaMm2: Long,
+ val longestSideMm: Int
+)
+
+/**
+ * Generate a bounded set of deterministic physical-sheet orders rather than
+ * trying every permutation: entered order, largest-first, smallest-first and
+ * longest-side-first.
+ */
+internal fun sequentialStockSheetOrders(
+ sheets: List<SequentialStockSheet>
+): List<List<SequentialStockSheet>> {
+ val orders = listOf(
+  sheets,
+  sheets.sortedWith(compareByDescending<SequentialStockSheet> { it.sheetAreaMm2 }.thenBy { it.stockId }),
+  sheets.sortedWith(compareBy<SequentialStockSheet> { it.sheetAreaMm2 }.thenBy { it.stockId }),
+  sheets.sortedWith(
+   compareByDescending<SequentialStockSheet> { it.longestSideMm }
+    .thenByDescending { it.sheetAreaMm2 }
+    .thenBy { it.stockId }
+  )
+ )
+ return orders.distinctBy { order -> order.joinToString("|") { it.stockId } }
+}
+
+/** On the final sheet, keep the largest reusable rectangular remainder possible. */
+internal fun finalInventorySheetComparator(): Comparator<SheetResult> =
+ compareByDescending<SheetResult> { it.offcutArea }
+  .thenByDescending { reusableOffcutQuality(it) }
+  .thenBy { it.sheetArea }
+  .thenBy { it.wasteArea }
+  .thenBy { totalCutLengthMm(it) }
+  .thenBy { totalCutCount(it) }
+
+private fun sequentialPrefixUnusedArea(result: CuttingResult): Long =
+ result.sheets.dropLast(1).sumOf { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+
+private fun sequentialFinalOffcutArea(result: CuttingResult): Long =
+ result.sheets.lastOrNull()?.offcutArea ?: 0L
+
+private fun sequentialFirstSheetPanelCount(result: CuttingResult): Int =
+ result.sheets.firstOrNull()?.placements?.size ?: 0
+
+/** Compare completed sequential plans: fill early sheets, then preserve useful final-sheet offcut. */
+internal fun sequentialInventoryResultComparator(priority: Int): Comparator<CuttingResult> {
+ val base = compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
+ val finalSheetQuality = compareByDescending<CuttingResult> { sequentialFinalOffcutArea(it) }
+  .thenByDescending { result -> result.sheets.lastOrNull()?.let { reusableOffcutQuality(it) } ?: ReusableOffcutQuality(0L, 0) }
+  .thenBy { it.sheets.lastOrNull()?.sheetArea ?: 0L }
+ return when (priority) {
+  1 -> base
+   .thenBy { totalCutCount(it) }
+   .thenBy { it.sheets.size }
+   .thenByDescending { sequentialFirstSheetPanelCount(it) }
+   .thenBy { sequentialPrefixUnusedArea(it) }
+   .then(finalSheetQuality)
+   .thenBy { it.wasteArea }
+  2 -> base
+   .thenBy { it.sheets.sumOf { sheet -> sheet.sheetArea } }
+   .thenBy { it.sheets.size }
+   .thenByDescending { sequentialFirstSheetPanelCount(it) }
+   .thenBy { sequentialPrefixUnusedArea(it) }
+   .then(finalSheetQuality)
+   .thenBy { totalCutCount(it) }
+  3 -> fitAllPartsComparator()
+   .thenByDescending { sequentialFirstSheetPanelCount(it) }
+   .then(finalSheetQuality)
+  else -> base
+   .thenBy { it.sheets.size }
+   .thenByDescending { sequentialFirstSheetPanelCount(it) }
+   .thenBy { sequentialPrefixUnusedArea(it) }
+   .then(finalSheetQuality)
+   .thenBy { totalCutLengthMm(it) }
+   .thenBy { totalCutCount(it) }
+   .thenBy { it.wasteArea }
+ }
+}
+
 /** Return the shorter local guillotine split, or null when both cut orders tie. */
 internal fun shortestSawPathPrefersVerticalFirst(
  rectWidth: Int,

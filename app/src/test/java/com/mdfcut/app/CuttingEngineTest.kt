@@ -1029,4 +1029,150 @@ class CuttingEngineTest {
   assertTrue(inventorySheetSelectionComparator(2).compare(smaller, larger) < 0)
  }
 
+
+ @Test fun sequentialStockOrderingsCoverEnteredLargestSmallestAndLongestSideOrders() {
+  val stocks = listOf(
+   SequentialStockSheet("medium", 0, 500_000L, 1000),
+   SequentialStockSheet("small", 1, 200_000L, 500),
+   SequentialStockSheet("large", 2, 900_000L, 1200)
+  )
+  val orders = sequentialStockSheetOrders(stocks)
+  assertEquals(4, orders.size)
+  assertEquals(listOf("medium", "small", "large"), orders[0].map { it.stockId })
+  assertEquals(listOf("large", "medium", "small"), orders[1].map { it.stockId })
+  assertEquals(listOf("small", "medium", "large"), orders[2].map { it.stockId })
+  assertEquals(listOf("large", "medium", "small"), orders[3].map { it.stockId })
+ }
+
+ @Test fun finalSheetComparatorPrefersTheLargestReusableOffcut() {
+  val panel = Part(1501, "Final panel", 500, 500, 1, canRotate = false)
+  fun sheet(width: Int, height: Int, offcut: Offcut) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, 500, 500, false)),
+   sheetWidth = width,
+   sheetHeight = height,
+   usedArea = 250_000L,
+   cutSteps = emptyList(),
+   offcuts = listOf(offcut)
+  )
+  val smallerOffcut = sheet(700, 600, Offcut(500, 0, 200, 600))
+  val largerOffcut = sheet(1000, 800, Offcut(500, 0, 500, 800))
+  assertTrue(largerOffcut.offcutArea > smallerOffcut.offcutArea)
+  assertTrue(finalInventorySheetComparator().compare(largerOffcut, smallerOffcut) < 0)
+
+  val square = sheet(700, 600, Offcut(400, 0, 300, 400))
+  val strip = sheet(700, 600, Offcut(550, 0, 150, 800))
+  assertEquals(square.sheetArea, strip.sheetArea)
+  assertTrue(finalInventorySheetComparator().compare(square, strip) < 0)
+ }
+
+ @Test fun sequentialInventoryUsesTwoFilledSheetsAndLeavesBestRemnantOnLast() {
+  val inventory = listOf(
+   StoredOffcut(id = "first-small", widthMm = 700, heightMm = 600),
+   StoredOffcut(id = "last-large", widthMm = 1000, heightMm = 800)
+  )
+  val parts = listOf(
+   Part(1510, "Large panel", 800, 700, 1, canRotate = false),
+   Part(1511, "Medium panel", 450, 400, 1, canRotate = false),
+   Part(1512, "Small panel", 250, 300, 1, canRotate = false)
+  )
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false
+  )
+
+  assertTrue(result.unplaced.isEmpty())
+  assertEquals(2, result.sheets.size)
+  assertEquals(2, result.sheets.first().placements.size)
+  assertEquals("last-large", result.sheets.last().sourceStockId)
+  assertEquals(setOf("first-small", "last-large"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
+  validate(result)
+ }
+
+ @Test fun oneHundredMixedSizePvcAndGrainPanelsAreAccountedForAcrossRandomStockOrder() {
+  val random = Random(20261224)
+  val parts = List(100) { index ->
+   val dimensions = when (index % 10) {
+    0 -> 100 to 8
+    1 -> random.nextInt(80, 181) to random.nextInt(500, 1001)
+    2 -> random.nextInt(700, 1101) to random.nextInt(120, 301)
+    3 -> random.nextInt(500, 901) to random.nextInt(400, 801)
+    else -> random.nextInt(120, 751) to random.nextInt(100, 601)
+   }
+   val grain = when (index % 3) {
+    1 -> "VERTICAL"
+    2 -> "HORIZONTAL"
+    else -> "NONE"
+   }
+   Part(
+    id = 20_000L + index,
+    name = "Mixed panel " + (index + 1),
+    width = dimensions.first,
+    height = dimensions.second,
+    quantity = 1,
+    canRotate = random.nextBoolean(),
+    label = "P" + (index + 1),
+    material = "MDF",
+    grainDirection = grain,
+    edgeTop = if (index % 2 == 0) "PVC" else "",
+    edgeLeft = if (index % 3 == 0) "PVC" else "",
+    edgeBottom = if (index % 4 == 0) "PVC" else "",
+    edgeRight = if (index % 5 == 0) "PVC" else "",
+    edgeBandingConfigured = true,
+    thicknessMm = 16
+   )
+  }
+  val inventory = listOf(
+   StoredOffcut(id = "v-large-a", widthMm = 2800, heightMm = 2070, grainDirection = "VERTICAL"),
+   StoredOffcut(id = "v-large-b", widthMm = 2800, heightMm = 2070, grainDirection = "VERTICAL"),
+   StoredOffcut(id = "h-large-a", widthMm = 2800, heightMm = 2070, grainDirection = "HORIZONTAL"),
+   StoredOffcut(id = "h-large-b", widthMm = 2800, heightMm = 2070, grainDirection = "HORIZONTAL"),
+   StoredOffcut(id = "v-medium-a", widthMm = 2440, heightMm = 1830, grainDirection = "VERTICAL"),
+   StoredOffcut(id = "v-medium-b", widthMm = 2440, heightMm = 1830, grainDirection = "VERTICAL"),
+   StoredOffcut(id = "h-medium-a", widthMm = 2440, heightMm = 1830, grainDirection = "HORIZONTAL"),
+   StoredOffcut(id = "h-medium-b", widthMm = 2440, heightMm = 1830, grainDirection = "HORIZONTAL"),
+   StoredOffcut(id = "unknown-small-a", widthMm = 1830, heightMm = 1220, grainDirection = "UNKNOWN"),
+   StoredOffcut(id = "unknown-small-b", widthMm = 1830, heightMm = 1220, grainDirection = "UNKNOWN")
+  )
+  val progress = mutableListOf<Int>()
+
+  val result = optimizeFromInventory(
+   inventory = inventory.shuffled(random),
+   parts = parts,
+   kerfMm = 3,
+   onlyOneSheet = false,
+   optimizationPriority = 0,
+   considerMaterials = true,
+   considerGrainDirection = true,
+   considerThickness = true,
+   onProgress = { progress += it }
+  )
+
+  val placed = result.sheets.flatMap { it.placements }
+  val unplaced = result.unplaced.sumOf { it.quantity }
+  assertEquals("All 100 physical panels must be accounted for.", 100, placed.size + unplaced)
+  assertTrue("The mixed inventory must place a substantial majority of the workload.", placed.size >= 90)
+  assertEquals(placed.size, placed.map { it.part.id }.toSet().size)
+  assertTrue(result.sheets.mapNotNull { it.sourceStockId }.toSet().size == result.sheets.size)
+  assertTrue(result.sheets.all { it.sourceStockId in inventory.map { stock -> stock.id } })
+  assertTrue(result.sheets.all { cuttingSheetGeometryIssues(it).isEmpty() })
+  val sourceById = parts.associateBy { it.id }
+  placed.forEach { placement ->
+   val source = requireNotNull(sourceById[placement.part.id])
+   assertEquals(source.edgeTop, placement.part.edgeTop)
+   assertEquals(source.edgeLeft, placement.part.edgeLeft)
+   assertEquals(source.edgeBottom, placement.part.edgeBottom)
+   assertEquals(source.edgeRight, placement.part.edgeRight)
+  }
+  assertTrue(placed.any { it.part.edgeTop == "PVC" || it.part.edgeLeft == "PVC" ||
+   it.part.edgeBottom == "PVC" || it.part.edgeRight == "PVC" })
+  assertTrue(progress.isNotEmpty())
+  assertEquals(100, progress.last())
+  assertTrue(progress.zipWithNext().all { (previous, next) -> next >= previous })
+  validate(result)
+ }
+
 }

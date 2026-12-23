@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.16.1
+## Current version — 0.16.2
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -23,7 +23,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.
-- Inventory sheet selection evaluates the next single-sheet layout for every compatible stock batch after each consumed sheet. Least-waste ranking compares placed quantity, total unused stock area, actual saw-path length, cut count, unrecoverable scrap and reusable-offcut shape in that order; fit-all-parts ranking also protects coverage of distinct part rows and placed panel area. Smaller-stock priority continues to choose the smallest sheet that can place the same number of panels.
+- Inventory optimization simulates four deterministic sequential stock orders: entered order, largest-first, smallest-first and longest-side-first. In each order, the current physical sheet is filled with as many remaining panels as possible before moving to the next. When all remaining panels can fit on one available sheet, that sheet is reserved for last; the final-sheet comparison maximizes reusable offcut area, then prefers the largest and squarer reusable remainder. Completed sequences are compared by the active optimization priority. Single-sheet mode remains a single-sheet comparison.
 - Every selected cutting plan is checked for panel/offcut overlap, trim-boundary violations, panel-rotation consistency, used-area consistency, trim-area consistency and cut-line geometry. Rectangle overlap checks use a sweep line with compressed Y intervals.
 - Unplaced panels show a reason: stock compatibility mismatch, size/trim/kerf restriction, single-sheet mode or insufficient compatible inventory.
 - The part-entry grid displays at least five vertically stacked editable rows, automatically adds a blank row when the last row is completed, and keeps dimensions, quantity, banding, label, optional material and grain controls inside the screen width in right-to-left column order, matching CutList Optimizer; empty input cells show no leftover placeholder words; numeric values are right-aligned while digit strings retain normal numeric order; quantity starts blank and keyboard Next moves between input fields.
