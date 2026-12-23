@@ -216,7 +216,8 @@ internal fun sampleInventoryLookaheadBatchIndices(
  if (maximumCandidates == 1) return listOf(sorted[sorted.size / 2].batchIndex)
  val selected = linkedSetOf<Int>()
  for (slot in 0 until maximumCandidates) {
-  val index = slot * (sorted.size - 1) / (maximumCandidates - 1)
+  val index = if (slot == maximumCandidates - 1) sorted.lastIndex
+  else slot * sorted.size / (maximumCandidates - 1)
   selected += sorted[index].batchIndex
  }
  return selected.toList()

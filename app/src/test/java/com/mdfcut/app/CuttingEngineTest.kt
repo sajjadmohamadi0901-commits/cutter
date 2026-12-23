@@ -1098,4 +1098,32 @@ class CuttingEngineTest {
   }
  }
 
+
+ @Test fun mixedStockLookaheadAccountsForAllPanelsAndConsumesDistinctPhysicalSheets() {
+  val inventory = listOf(
+   StoredOffcut(id = "mixed-large", widthMm = 1000, heightMm = 500),
+   StoredOffcut(id = "mixed-medium", widthMm = 800, heightMm = 500),
+   StoredOffcut(id = "mixed-small", widthMm = 700, heightMm = 500)
+  )
+  val parts = listOf(
+   Part(1401, "Wide", 500, 500, 1, canRotate = false),
+   Part(1402, "Medium", 400, 500, 1, canRotate = false),
+   Part(1403, "Narrow", 250, 500, 1, canRotate = false)
+  )
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 0,
+   onlyOneSheet = false
+  )
+
+  val placed = result.sheets.sumOf { it.placements.size }
+  val unplaced = result.unplaced.sumOf { it.quantity }
+  assertEquals(3, placed + unplaced)
+  assertTrue(result.sheets.isNotEmpty())
+  assertTrue(result.sheets.mapNotNull { it.sourceStockId }.toSet().size == result.sheets.size)
+  assertTrue(result.sheets.all { cuttingSheetGeometryIssues(it).isEmpty() })
+ }
+
 }

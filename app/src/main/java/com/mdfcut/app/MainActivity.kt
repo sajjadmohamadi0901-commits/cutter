@@ -3590,7 +3590,8 @@ internal fun optimizeFromInventory(
                     bestSequence = sequence
                     selectedFirst = first
                 }
-                reportProgress((completedRounds + 0.95) / maximumRounds.toDouble())
+                val completedBranchFraction = (branchPosition + 1).toDouble() / shortlist.size.toDouble()
+                reportProgress((completedRounds + 0.65 + 0.30 * completedBranchFraction) / maximumRounds.toDouble())
             }
         } else {
             reportProgress((completedRounds + 0.95) / maximumRounds.toDouble())
