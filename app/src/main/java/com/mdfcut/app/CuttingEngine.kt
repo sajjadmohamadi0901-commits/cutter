@@ -191,6 +191,8 @@ internal fun localSawPathLengthMm(
  }
 }
 
+private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
+
 /**
  * Local quality of the largest reusable remnant produced by one guillotine placement.
  * This mirrors the final reusable-offcut comparator, but is available while choosing
