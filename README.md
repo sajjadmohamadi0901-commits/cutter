@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.16.0
+## Current version — 0.16.1
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.

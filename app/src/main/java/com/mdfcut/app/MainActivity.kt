@@ -3434,12 +3434,11 @@ internal fun optimizeFromInventory(
         val material: String,
         val grain: String,
         val thickness: Int,
-        val stockIds: MutableList<String>,
-        var quantity: Int
+        val stockIds: List<String>
     )
-    data class Candidate(val batchIndex: Int, val sheet: SheetResult, val remaining: List<Part>, val placedCount: Int)
 
-    val batches = inventory.filter { it.enabled }.groupBy { StockKey(it.widthMm, it.heightMm, it.material, it.grainDirection, it.thicknessMm) }
+    val batches = inventory.filter { it.enabled }
+        .groupBy { StockKey(it.widthMm, it.heightMm, it.material, it.grainDirection, it.thicknessMm) }
         .map { entry ->
             StockBatch(
                 entry.key.width,
@@ -3447,18 +3446,17 @@ internal fun optimizeFromInventory(
                 entry.key.material,
                 entry.key.grain,
                 entry.key.thickness,
-                entry.value.map { it.id }.toMutableList(),
-                entry.value.size
+                entry.value.map { it.id }
             )
         }
-        .toMutableList()
-
+    var stockCounts = batches.map { it.stockIds.size }
     var remaining = parts.filter { it.enabled }
     val chosenSheets = mutableListOf<SheetResult>()
     val priority = optimizationPriority.coerceIn(0, 3)
-    val maximumRounds = batches.sumOf { it.quantity }.coerceAtLeast(1)
+    val maximumRounds = stockCounts.sum().coerceAtLeast(1)
     var completedRounds = 0
     var lastReportedProgress = 0
+
     fun reportProgress(fraction: Double) {
         val percent = (fraction.coerceIn(0.0, 1.0) * 100.0)
             .toInt()
@@ -3468,102 +3466,129 @@ internal fun optimizeFromInventory(
             onProgress?.invoke(percent)
         }
     }
+
     onProgress?.invoke(0)
 
-    while (remaining.isNotEmpty()) {
-        val activeBatches = batches.withIndex().filter { it.value.quantity > 0 }
-        if (activeBatches.isEmpty()) break
-        val candidates = activeBatches.mapIndexedNotNull { candidatePosition, indexedBatch ->
-            val index = indexedBatch.index
-            val batch = indexedBatch.value
-            fun reportCandidateProgress(candidatePercent: Int) {
-                val withinRound = (candidatePosition + candidatePercent.coerceIn(0, 100) / 100.0) /
-                    activeBatches.size.toDouble()
-                reportProgress((completedRounds + withinRound) / maximumRounds.toDouble())
-            }
-            try {
-            if (batch.quantity <= 0) return@mapIndexedNotNull null
-            val eligibleParts = remaining.filter { part ->
-                val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
-                val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
-                    batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
-                val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
-                materialMatches && grainMatches && thicknessMatches
-            }.map { part ->
-                // When a part has a defined grain direction, rotating it by 90° would
-                // violate the matching stock grain even if its dimensions still fit.
-                if (considerGrainDirection && part.grainDirection != "NONE") part.copy(canRotate = false)
-                else part
-            }
-            if (eligibleParts.isEmpty()) return@mapIndexedNotNull null
-            val packed = runCatching {
-                CuttingEngine.optimize(
-                    batch.width,
-                    batch.height,
-                    kerfMm,
-                    eligibleParts,
-                    cuttingOptions.copy(optimizationPriority = priority),
-                    maxSheets = 1,
-                    onProgress = ::reportCandidateProgress
-                )
-            }.getOrNull() ?: return@mapIndexedNotNull null
-            val firstSheet = packed.sheets.firstOrNull() ?: return@mapIndexedNotNull null
-            val after = subtractPlacedParts(remaining, listOf(firstSheet))
-            val beforeCount = remaining.sumOf { it.quantity }
-            val afterCount = after.sumOf { it.quantity }
-            if (afterCount >= beforeCount) return@mapIndexedNotNull null
-            Candidate(index, firstSheet, after, beforeCount - afterCount)
-            } finally {
-                reportCandidateProgress(100)
-            }
+    while (remaining.isNotEmpty() && stockCounts.any { it > 0 }) {
+        // One-sheet requests stay greedy. Full jobs use a bounded two-sheet lookahead:
+        // every available stock type is checked for the first sheet, then the best few
+        // first-sheet choices are checked against the remaining inventory and panels.
+        val depth = if (onlyOneSheet) 1 else minOf(2, stockCounts.sum())
+        val beamWidth = when {
+            batches.size <= 4 -> batches.size.coerceAtLeast(1)
+            batches.size <= 12 -> 4
+            else -> 2
         }
+        val maximumSearchNodes = (depth * beamWidth).coerceAtLeast(1)
+        var expandedSearchNodes = 0
 
-        val best = when (priority) {
-            1 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { it.sheet.cutSteps.size }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.sheetArea }
-            )
-            2 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { it.sheet.sheetArea }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-            )
-            3 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenByDescending { candidate ->
-                        candidate.sheet.placements.map { it.part.id }.distinct().size
-                    }
-                    .thenByDescending { it.sheet.usedArea }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-            )
-            else -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-                    .thenBy { it.sheet.sheetArea }
-            )
-        } ?: break
-
-        val selectedBatch = batches[best.batchIndex]
-        val consumedStockId = selectedBatch.stockIds.removeAt(0)
-        chosenSheets += best.sheet.copy(
-            index = chosenSheets.size + 1,
-            material = selectedBatch.material,
-            grainDirection = selectedBatch.grain,
-            thicknessMm = selectedBatch.thickness,
-            sourceStockId = consumedStockId
+        val initial = InventorySearchNode(
+            remainingParts = remaining,
+            remainingStockCounts = stockCounts,
+            sheets = emptyList()
         )
-        selectedBatch.quantity--
+
+        val bestPlan = boundedInventoryLookahead(
+            initial = initial,
+            maxDepth = depth,
+            beamWidth = beamWidth,
+            comparator = inventorySearchComparator(priority),
+            fingerprint = { node ->
+                val partKey = node.remainingParts
+                    .sortedBy { it.id }
+                    .joinToString(",") { "\${it.id}:\${it.quantity}" }
+                "$partKey#\${node.remainingStockCounts.joinToString(",")}"
+            },
+            expand = { node ->
+                if (node.remainingParts.isEmpty()) {
+                    emptyList()
+                } else {
+                    val activeBatches = batches.indices.filter { node.remainingStockCounts[it] > 0 }
+                    val candidates = mutableListOf<InventorySearchNode>()
+
+                    activeBatches.forEachIndexed { candidatePosition, batchIndex ->
+                        val batch = batches[batchIndex]
+                        val remainingInBatch = node.remainingStockCounts[batchIndex]
+                        fun reportCandidateProgress(candidatePercent: Int) {
+                            val withinNode = (candidatePosition + candidatePercent.coerceIn(0, 100) / 100.0) /
+                                activeBatches.size.coerceAtLeast(1).toDouble()
+                            val searchFraction = (expandedSearchNodes + withinNode) / maximumSearchNodes.toDouble()
+                            reportProgress((completedRounds + searchFraction) / maximumRounds.toDouble())
+                        }
+
+                        try {
+                            val eligibleParts = node.remainingParts.filter { part ->
+                                val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
+                                val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
+                                    batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
+                                val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
+                                materialMatches && grainMatches && thicknessMatches
+                            }.map { part ->
+                                // A defined grain direction must not be rotated when grain matching is enabled.
+                                if (considerGrainDirection && part.grainDirection != "NONE") part.copy(canRotate = false)
+                                else part
+                            }
+
+                            if (eligibleParts.isNotEmpty()) {
+                                val packed = runCatching {
+                                    CuttingEngine.optimize(
+                                        batch.width,
+                                        batch.height,
+                                        kerfMm,
+                                        eligibleParts,
+                                        cuttingOptions.copy(optimizationPriority = priority),
+                                        maxSheets = 1,
+                                        onProgress = ::reportCandidateProgress
+                                    )
+                                }.getOrNull()
+
+                                val firstSheet = packed?.sheets?.firstOrNull()
+                                if (firstSheet != null) {
+                                    val after = subtractPlacedParts(node.remainingParts, listOf(firstSheet))
+                                    val beforeCount = node.remainingParts.sumOf { it.quantity }
+                                    val afterCount = after.sumOf { it.quantity }
+
+                                    if (afterCount < beforeCount) {
+                                        val consumedStockId = batch.stockIds[batch.stockIds.size - remainingInBatch]
+                                        val nextCounts = node.remainingStockCounts.toMutableList()
+                                        nextCounts[batchIndex]--
+
+                                        candidates += InventorySearchNode(
+                                            remainingParts = after,
+                                            remainingStockCounts = nextCounts,
+                                            sheets = node.sheets + firstSheet.copy(
+                                                index = node.sheets.size + 1,
+                                                material = batch.material,
+                                                grainDirection = batch.grain,
+                                                thicknessMm = batch.thickness,
+                                                sourceStockId = consumedStockId
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        } finally {
+                            reportCandidateProgress(100)
+                        }
+                    }
+
+                    expandedSearchNodes++
+                    candidates
+                }
+            }
+        )
+
+        val firstChosenSheet = bestPlan.sheets.firstOrNull() ?: break
+        val consumedStockId = firstChosenSheet.sourceStockId ?: break
+        val selectedBatchIndex = batches.indexOfFirst { consumedStockId in it.stockIds }
+        if (selectedBatchIndex < 0 || stockCounts[selectedBatchIndex] <= 0) break
+
+        stockCounts = stockCounts.toMutableList().also { it[selectedBatchIndex]-- }
+        chosenSheets += firstChosenSheet.copy(index = chosenSheets.size + 1)
+        remaining = subtractPlacedParts(remaining, listOf(firstChosenSheet))
         completedRounds++
-        remaining = best.remaining
+
+        reportProgress(completedRounds / maximumRounds.toDouble())
         if (onlyOneSheet) break
     }
 

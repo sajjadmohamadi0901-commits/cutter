@@ -1,0 +1,100 @@
+package com.mdfcut.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InventoryLookaheadTest {
+    private data class ToyPlan(
+        val remaining: Int,
+        val sheetsUsed: Int,
+        val firstChoice: String,
+        val path: String
+    )
+
+    @Test
+    fun lookaheadCanRejectTheGreedyFirstSheetToCompleteTheWholeJob() {
+        val initial = ToyPlan(remaining = 10, sheetsUsed = 0, firstChoice = "", path = "")
+        val greedyFirstStep = listOf(
+            ToyPlan(remaining = 4, sheetsUsed = 1, firstChoice = "A", path = "A"),
+            ToyPlan(remaining = 5, sheetsUsed = 1, firstChoice = "B", path = "B")
+        )
+        assertEquals("A", greedyFirstStep.minWith(compareBy<ToyPlan> { it.remaining }).firstChoice)
+
+        val chosen = boundedInventoryLookahead(
+            initial = initial,
+            maxDepth = 2,
+            beamWidth = 2,
+            comparator = compareBy<ToyPlan> { it.remaining }.thenBy { it.sheetsUsed },
+            fingerprint = { it.path },
+            expand = { plan ->
+                when (plan.path) {
+                    "" -> greedyFirstStep
+                    "A" -> emptyList()
+                    "B" -> listOf(
+                        ToyPlan(remaining = 0, sheetsUsed = 2, firstChoice = "B", path = "B>B2")
+                    )
+                    else -> emptyList()
+                }
+            }
+        )
+
+        assertEquals("B", chosen.firstChoice)
+        assertEquals(0, chosen.remaining)
+        assertEquals("B>B2", chosen.path)
+    }
+
+    @Test
+    fun lookaheadKeepsTheBestRepresentativeForDuplicateStates() {
+        val initial = ToyPlan(remaining = 10, sheetsUsed = 0, firstChoice = "", path = "root")
+        val chosen = boundedInventoryLookahead(
+            initial = initial,
+            maxDepth = 1,
+            beamWidth = 2,
+            comparator = compareBy<ToyPlan> { it.remaining }.thenBy { it.sheetsUsed },
+            fingerprint = { "same-state" },
+            expand = {
+                listOf(
+                    ToyPlan(remaining = 6, sheetsUsed = 1, firstChoice = "worse", path = "x"),
+                    ToyPlan(remaining = 3, sheetsUsed = 1, firstChoice = "better", path = "y")
+                )
+            }
+        )
+
+        assertEquals("better", chosen.firstChoice)
+        assertEquals(3, chosen.remaining)
+    }
+
+    @Test
+    fun inventoryComparatorFillsEarlierSheetsFirstWhenOverallProgressTies() {
+        val parts = (1L..10L).map { Part(it, "P$it", 10, 10, 1, false) }
+        fun sheet(index: Int, from: Int, to: Int): SheetResult {
+            val placements = (from..to).map { partIndex ->
+                val part = parts[partIndex - 1]
+                Placement(part, (partIndex - from) * 10, 0, 10, 10, false)
+            }
+            return SheetResult(
+                index = index,
+                placements = placements,
+                sheetWidth = 1000,
+                sheetHeight = 1000,
+                usedArea = placements.sumOf { it.width.toLong() * it.height },
+                cutSteps = emptyList(),
+                offcuts = emptyList()
+            )
+        }
+
+        val frontLoaded = InventorySearchNode(
+            remainingParts = emptyList(),
+            remainingStockCounts = listOf(0, 0),
+            sheets = listOf(sheet(1, 1, 6), sheet(2, 7, 10))
+        )
+        val evenlyLoaded = InventorySearchNode(
+            remainingParts = emptyList(),
+            remainingStockCounts = listOf(0, 0),
+            sheets = listOf(sheet(1, 1, 5), sheet(2, 6, 10))
+        )
+
+        assertTrue(inventorySearchComparator(0).compare(frontLoaded, evenlyLoaded) < 0)
+    }
+}
