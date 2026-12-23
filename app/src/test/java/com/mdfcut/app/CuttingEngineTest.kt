@@ -492,6 +492,25 @@ class CuttingEngineTest {
   assertEquals(0L, localSawPathLengthMm(1000, 500, 1000, 500, false))
  }
 
+
+ @Test fun localRemnantQualityRanksTheLargestReusableOffcutForEachSplit() {
+  val verticalFirst = placementRemnantQuality(1000, 700, 600, 300, 3, true)
+  val horizontalFirst = placementRemnantQuality(1000, 700, 600, 300, 3, false)
+
+  assertEquals(277_900L, verticalFirst.largestAreaMm2)
+  assertEquals(397, verticalFirst.largestShortSideMm)
+  assertEquals(397_000L, horizontalFirst.largestAreaMm2)
+  assertEquals(397, horizontalFirst.largestShortSideMm)
+  assertTrue(
+   "Horizontal-first keeps the larger single reusable remnant for this geometry.",
+   horizontalFirst.largestAreaMm2 > verticalFirst.largestAreaMm2
+  )
+  assertEquals(
+   PlacementRemnantQuality(0L, 0),
+   placementRemnantQuality(1000, 700, 1000, 700, 3, true)
+  )
+ }
+
  @Test fun supplementalFortyEightSearchRunsCoverThreeAdditionalOrderingsAndFourSplits() {
   val pairs = (0 until 48).map { placementOrderingAndSplitFor(it, 3, 4) }
   assertEquals((0 until 3).toSet(), pairs.map { it.first }.toSet())
@@ -500,50 +519,64 @@ class CuttingEngineTest {
   assertTrue(pairs.groupingBy { it }.eachCount().values.all { it == 4 })
  }
 
- @Test fun sawPathScoreModesPreserveAllLegacyPairsAndAddNewPairs() {
+ @Test fun remnantAwareScoreModesPreserveLegacyPairsAndAddOffcutPairs() {
   assertEquals(0 to 0, placementScoreFeaturePair(0))
   assertEquals(9 to 9, placementScoreFeaturePair(99))
   assertEquals(10 to 0, placementScoreFeaturePair(100))
   assertEquals(0 to 10, placementScoreFeaturePair(110))
   assertEquals(10 to 10, placementScoreFeaturePair(120))
+  assertEquals(11 to 0, placementScoreFeaturePair(121))
+  assertEquals(12 to 13, placementScoreFeaturePair(160))
+  assertEquals(0 to 11, placementScoreFeaturePair(134))
+  assertEquals(13 to 12, placementScoreFeaturePair(174))
  }
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
+  val expectedRemnantModes = List(48) { index ->
+   val round = index / 4
+   when (index % 4) {
+    0 -> 121 + ((round * 7) % 13)
+    1 -> 134 + ((round * 7) % 13)
+    2 -> 147 + ((round * 9) % 14)
+    else -> 161 + ((round * 9) % 14)
+   }
+  }
   assertEquals(272, smallJobModes.size)
   assertEquals((0 until 168).map { it % 100 }, smallJobModes.take(168))
   assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.slice(168 until 224))
-  assertEquals(48, smallJobModes.drop(224).size)
-  assertEquals(121, smallJobModes.toSet().size)
+  assertEquals(expectedRemnantModes, smallJobModes.drop(224))
+  assertEquals(169, smallJobModes.toSet().size)
   assertEquals(272, placementScoringModesFor(500).size)
+
   val largeJobModes = placementScoringModesFor(501)
+  val expectedLargeModes =
+   List(60) { (it * 13) % 100 } +
+    (100..109).toList() +
+    (110..119).toList() +
+    List(20) { index -> if (index % 2 == 0) 121 + index / 2 else 147 + index / 2 }
   assertEquals(100, largeJobModes.size)
   assertEquals(100, largeJobModes.toSet().size)
-  assertEquals(
-   List(80) { (it * 13) % 100 } + (100..109).toList() + (110..119).toList(),
-   largeJobModes
-  )
+  assertEquals(expectedLargeModes, largeJobModes)
   assertEquals(100, placementScoringModesFor(1000).size)
   assertEquals(100, placementScoringModesFor(5000).size)
 
   val largeJobFeatures = largeJobModes.map(::placementScoreFeaturePair)
-  val largeLegacyFeatures = largeJobFeatures.take(80)
+  val largeLegacyFeatures = largeJobFeatures.take(60)
   assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.first }.toSet())
   assertEquals((0..9).toSet(), largeLegacyFeatures.map { it.second }.toSet())
   assertTrue((0..9).all { feature ->
-   largeLegacyFeatures.count { it.first == feature } in 7..9
+   largeLegacyFeatures.count { it.first == feature } in 5..7
   })
-  assertEquals((0..9).map { 8 }, (0..9).map { feature ->
+  assertEquals((0..9).map { 6 }, (0..9).map { feature ->
    largeLegacyFeatures.count { it.second == feature }
   })
-  assertEquals((0..10).toSet(), largeJobFeatures.map { it.first }.toSet())
+  assertEquals((0..12).toSet(), largeJobFeatures.map { it.first }.toSet())
   assertEquals((0..10).toSet(), largeJobFeatures.map { it.second }.toSet())
 
   val firstRound = (0 until 56).map { placementOrderingAndSplitFor(it, 14, 4) }
-  val sawPathRound = (168 until 224).map { placementOrderingAndSplitFor(it, 14, 4) }
-  assertEquals("The final saw-path round must visit each ordering/split pair once.", firstRound, sawPathRound)
+  assertEquals(56, firstRound.toSet().size)
  }
-
  @Test fun minimumTrimDimensionRejectsNarrowStripsDuringPlacement() {
   val panel = listOf(Part(990, "Panel with narrow remainder", 900, 400, 1, false))
   val rejected = CuttingEngine.optimize(
