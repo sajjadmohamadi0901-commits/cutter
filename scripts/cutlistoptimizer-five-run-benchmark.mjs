@@ -222,7 +222,11 @@ const hasVisibleSummary = result =>
   result.httpStatus === 200 &&
   Boolean(result.summary?.sheetsUsed) &&
   Boolean(result.summary?.panels);
-const successful = results.filter(result => hasVisibleSummary(result) && !result.error && (result.calculated || result.currentLayoutAccepted)).length;
+// A rendered result summary is a usable black-box snapshot even when the
+// public app's optional improvement search has not reached its completion message.
+// Keep completion status separate so incomplete searches are never mislabeled.
+const successful = results.filter(result => hasVisibleSummary(result) && !result.error).length;
+const incompleteCalculations = results.filter(result => hasVisibleSummary(result) && !result.error && !result.calculated && !result.currentLayoutAccepted).length;
 const completedCalculations = results.filter(result => result.calculated && !result.error).length;
 const finalReport = {
   reference: "CutList Optimizer public web UI",
@@ -230,8 +234,9 @@ const finalReport = {
   runsCompleted: results.length,
   successfulRuns: successful,
   completedCalculations,
+  incompleteCalculations,
   acceptedCurrentLayouts: results.filter(result => result.currentLayoutAccepted && !result.error).length,
-  usableVisibleSummaries: results.filter(result => hasVisibleSummary(result) && !result.error).length,
+  usableVisibleSummaries: successful,
   allUseSame100Panels: true,
   onlyInputOrderChanges: true,
   fixedStock: { lengthMm: 2800, widthMm: 2100, quantity: 10 },
