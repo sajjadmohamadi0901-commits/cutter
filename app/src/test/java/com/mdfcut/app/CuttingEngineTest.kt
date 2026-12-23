@@ -691,6 +691,105 @@ class CuttingEngineTest {
 
 
 
+
+ @Test fun inventoryBeamFillsLargeSheetsFirstAndUsesTheSmallerSheetForTheFinalPanels() {
+  val inventory = listOf(
+   StoredOffcut(id = "large-a", widthMm = 2800, heightMm = 2070),
+   StoredOffcut(id = "large-b", widthMm = 2800, heightMm = 2070),
+   StoredOffcut(id = "small-last", widthMm = 1500, heightMm = 2070)
+  )
+  val parts = listOf(Part(9101, "Full-height panel", 1397, 2070, 5, canRotate = false))
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 3,
+   onlyOneSheet = false,
+   optimizationPriority = 0
+  )
+
+  assertEquals("The complete order must use exactly three physical sheets.", 3, result.sheets.size)
+  assertEquals(listOf(2, 2, 1), result.sheets.map { it.placements.size })
+  assertEquals(listOf(2800, 2800, 1500), result.sheets.map { it.sheetWidth })
+  assertEquals(listOf("large-a", "large-b", "small-last"), result.sheets.map { it.sourceStockId })
+  assertTrue("The final smaller sheet must be sufficient for the last panel.", result.unplaced.isEmpty())
+  assertEquals(5, result.sheets.sumOf { it.placements.size })
+  validate(result)
+ }
+
+ @Test fun inventoryBeamPreservesTheBestPartialPlanWhenTheAvailableStockCannotCompleteTheOrder() {
+  val inventory = listOf(
+   StoredOffcut(id = "only-large", widthMm = 2800, heightMm = 2070)
+  )
+  val parts = listOf(Part(9102, "Full-height panel", 1397, 2070, 5, canRotate = false))
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 3,
+   onlyOneSheet = false,
+   optimizationPriority = 0
+  )
+
+  assertEquals(1, result.sheets.size)
+  assertEquals("The available sheet should place both feasible panels.", 2, result.sheets.single().placements.size)
+  assertEquals(3, result.unplaced.sumOf { it.quantity })
+  assertEquals("only-large", result.sheets.single().sourceStockId)
+  assertEquals(5, result.sheets.sumOf { it.placements.size } + result.unplaced.sumOf { it.quantity })
+  validate(result)
+ }
+
+ @Test fun seededMixedInventorySearchKeepsPhysicalStockAndPanelAccountingConsistent() {
+  val random = Random(20261224)
+  repeat(6) { caseIndex ->
+   val inventory = listOf(
+    StoredOffcut(id = "smart-$caseIndex-a", widthMm = 1500, heightMm = 1000),
+    StoredOffcut(id = "smart-$caseIndex-b", widthMm = 1800, heightMm = 1200),
+    StoredOffcut(id = "smart-$caseIndex-c", widthMm = 2200, heightMm = 1200)
+   )
+   val parts = List(4) { row ->
+    Part(
+     id = 9200L + caseIndex * 10L + row,
+     name = "Mixed $caseIndex-$row",
+     width = random.nextInt(220, 901),
+     height = random.nextInt(180, 701),
+     quantity = random.nextInt(1, 3),
+     canRotate = random.nextBoolean()
+    )
+   }
+   val kerf = listOf(0, 3, 4)[caseIndex % 3]
+   val result = optimizeFromInventory(
+    inventory = inventory,
+    parts = parts,
+    kerfMm = kerf,
+    onlyOneSheet = false,
+    optimizationPriority = caseIndex % 4
+   )
+
+   val inputCounts = parts.associate { it.id to it.quantity }
+   val placedCounts = result.sheets.flatMap { it.placements }
+    .groupingBy { it.part.id }.eachCount()
+   val unplacedCounts = result.unplaced.associate { it.id to it.quantity }
+   inputCounts.forEach { (partId, quantity) ->
+    assertEquals(
+     "Every source row must be fully accounted for in dataset $caseIndex.",
+     quantity,
+     (placedCounts[partId] ?: 0) + (unplacedCounts[partId] ?: 0)
+    )
+   }
+   val consumedIds = result.sheets.mapNotNull { it.sourceStockId }
+   assertEquals("A physical stock sheet cannot be consumed twice.", consumedIds.size, consumedIds.toSet().size)
+   assertTrue("Only supplied stock IDs may be consumed.", consumedIds.all { id -> inventory.any { it.id == id } })
+   assertTrue("The optimizer cannot consume more sheets than the inventory holds.", result.sheets.size <= inventory.size)
+   result.sheets.forEach { sheet ->
+    val source = inventory.single { it.id == sheet.sourceStockId }
+    assertEquals(source.widthMm, sheet.sheetWidth)
+    assertEquals(source.heightMm, sheet.sheetHeight)
+   }
+   validate(result)
+  }
+ }
+
  @Test fun benchmarkOneHundredUniquePanelsFromSharedCutListOptimizerCsv() {
   val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
    "Missing shared 100-panel benchmark CSV."
