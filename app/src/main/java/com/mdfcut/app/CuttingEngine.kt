@@ -263,8 +263,8 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
 
 /**
  * Adaptive, bounded score schedule:
- * - Up to 500 panels: keep the established 224 evaluations and replace the
- *   former supplemental scores with 48 remnant-quality scores.
+ * - Up to 500 panels: keep the established 224 evaluations and use 48 supplemental
+ *   saw-path/remnant pairs to refine the strongest split strategy.
  * - Larger jobs: keep 100 evaluations, sampling 60 legacy, 20 saw-path and
  *   20 remnant-aware score pairs.
  */
@@ -278,16 +278,18 @@ internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
   return legacyCandidates + sawPathCandidates + remnantCandidates
  }
  // Preserve the first 224 candidate scores exactly so the known search baseline
- // remains represented; the additional 48 candidates focus on reusable remnants.
+ // remains represented; the additional 48 candidates balance saw path and reusable remnants.
  val legacyCandidates = List(168) { index -> index % 100 }
  val sawPathCandidates = List(56) { index -> 100 + (index % 21) }
+ // Balance saw-path-first scores with remnant-first scores. Every one of
+ // the three supplemental orderings receives four candidates from each group.
  val remnantCandidates = List(48) { index ->
-  val round = index / 4
-  when (index % 4) {
-   0 -> 121 + ((round * 7) % 13)
-   1 -> 134 + ((round * 7) % 13)
-   2 -> 147 + ((round * 9) % 13)
-   else -> 160 + ((round * 9) % 13)
+  val offset = index % 12
+  when (index / 12) {
+   0 -> if (offset < 10) 100 + offset else if (offset == 10) 120 else 170
+   1 -> 121 + offset
+   2 -> 147 + offset
+   else -> 134 + offset
   }
  }
  return legacyCandidates + sawPathCandidates + remnantCandidates
