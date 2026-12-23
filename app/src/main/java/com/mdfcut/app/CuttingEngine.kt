@@ -240,7 +240,7 @@ internal fun placementRemnantQuality(
  * largest reusable remnant by area and then by its short side.
  */
 internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
- require(mode in 0..174) { "Placement score mode is outside the supported range." }
+ require(mode in 0..172) { "Placement score mode is outside the supported range." }
  if (mode < 100) return (mode / 10) to (mode % 10)
  return when (mode) {
   in 100..109 -> 10 to (mode - 100)
@@ -248,8 +248,8 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
   120 -> 10 to 10
   in 121..133 -> 11 to (mode - 121)
   in 134..146 -> (mode - 134) to 11
-  in 147..160 -> 12 to (mode - 147)
-  else -> (mode - 161) to 12
+  in 147..159 -> 12 to (mode - 147)
+  in 160..172 -> (mode - 160) to 12
  }
 }
 
@@ -278,8 +278,8 @@ internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
   when (index % 4) {
    0 -> 121 + ((round * 7) % 13)
    1 -> 134 + ((round * 7) % 13)
-   2 -> 147 + ((round * 9) % 14)
-   else -> 161 + ((round * 9) % 14)
+   2 -> 147 + ((round * 9) % 13)
+   else -> 160 + ((round * 9) % 13)
   }
  }
  return legacyCandidates + sawPathCandidates + remnantCandidates
