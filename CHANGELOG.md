@@ -1,4 +1,12 @@
 # Changelog
+## 2.03 — Saw-path and reusable-remnant refinement
+- Keep the first 224 placement candidates and the adaptive best-split selection introduced in 2.02.
+- Rebalance the final 48 candidates to test both saw-path-first/remnant-second and remnant-first/saw-path-second feature pairs on the best baseline split.
+- Preserve three supplemental part orderings, all original kerf/trim/rotation/grain rules, the 272-candidate cap for jobs up to 500 panels and the strict 100-candidate cap for larger jobs.
+- Use the matched 100-panel/10-sheet CutList reference benchmark to compare sheet usage, cuts and total saw path; retain the 3-sheet inventory regression and 279 × 8 cm fit regression.
+- Keep the compact table-based interface unchanged.
+- Set Android versionName to 2.03 and versionCode to 203.
+
 ## 2.02 — Adaptive best-split refinement
 - Keep the 224-candidate baseline round across the established part orderings and every enabled split strategy.
 - Rank split strategies using the active optimization priority, then concentrate the final 48 remnant-aware candidates on the best baseline split while still covering all three supplemental orderings.
