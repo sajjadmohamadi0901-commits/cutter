@@ -452,6 +452,7 @@ object CuttingEngine {
    }
   }
   onProgress?.invoke(0)
+  // Supplemental candidate indices 224..271 distribute added orderings across all split strategies.
   val legacyCandidateCount = minOf(scoringModes.size, 224)
   for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
    val (orderIndex, splitIndex) = if (strategyIndex < legacyCandidateCount) {
