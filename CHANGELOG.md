@@ -1,3 +1,13 @@
+# Changelog
+## 2.00 — Adaptive optimizer candidate
+- Preserve the verified 224-candidate search schedule and add up to 48 deterministic candidates across constrained-orientation and repeated-row quantity orderings for jobs up to 500 panels.
+- Keep the bounded 100-candidate search for larger orders.
+- Retain kerf, edge trim, rotation, grain and material constraints, stock-axis correction, inventory identity and geometry validation.
+- Add repeatable five-order, random-layout, 1,000-panel and 10-metre cabinet benchmarks; reference comparison remains observational and is not treated as proof of global optimality.
+- Keep the user interface and existing simple table-based workflow unchanged.
+- Set Android versionName to 2.00 and versionCode to 200.
+- This is a test candidate on a development branch, not a published store release.
+
 ## 0.16.7 — Extend search ordering diversity without changing the UI
 - Keep the previously verified 224-candidate schedule unchanged.
 - Add up to 48 search candidates across constrained-orientation-first and repeated-row quantity orderings for jobs up to 500 physical panels.
@@ -6,7 +16,6 @@
 - Make emulator screenshot extraction best-effort after successful UI tests; missing optional screenshot files no longer fail a green instrumentation run.
 - Increase Android versionCode to 62 and versionName to 0.16.7.
 
-## 0.16.5 — 2026-12-22\n- Add an end-to-end regression test for 2790 × 80 mm panels against inventory sheets in both visible Width × Length orientations, including the allowed 90° rotation case.\n- Preserve the 0.16.4 stock-axis conversion and optimizer behavior; this release adds verification rather than changing the user interface.\n\n# Changelog
 ## 0.16.4 — Fix stock-axis conversion and long narrow panel fit
 - Correct the inventory-to-cutting coordinate mapping: the inventory table stores Width × Length, while the optimizer operates in Length × Width axes. Rectangular stock sheets are now passed to the engine in the same orientation used by the part table.
 - Reuse the same stock-axis adapter in unplaced-part fit diagnostics so the explanation and the actual optimizer agree.
