@@ -3,7 +3,7 @@
 - Replace purely greedy stock selection with a deterministic two-sheet beam lookahead; evaluate every available stock batch for the first sheet, then test the strongest few choices against the remaining pieces and stock.
 - Prefer complete placement and fewer consumed sheets first, then front-load panel placement on earlier sheets; retain the selected optimization priority for waste, cut count, smaller stock, or fit-all ranking.
 - Preserve material, grain, thickness, kerf, trim, rotation, source-stock IDs, progress reporting, and the one-sheet analysis mode.
-- Add regression tests proving that lookahead can reject a locally greedy first sheet when another sequence completes the job, deduplicates repeated states, fills earlier sheets first on ties, and locates a 279×8 mm panel in mixed-size stock inventory.
+- Add regression tests proving that lookahead can reject a locally greedy first sheet when another sequence completes the job, deduplicates repeated states, fills earlier sheets first on ties, locates a 279×8 mm panel in mixed-size stock inventory, and reserves versatile stock for a panel that needs it.
 - Increase Android versionCode to 56 and versionName to 0.16.1.
 
 ## 0.16.0 — Add saw-aware placement scoring while retaining the verified search

@@ -116,4 +116,39 @@ class InventoryLookaheadTest {
         assertEquals(279, result.sheets.single().placements.single().width)
         assertEquals(8, result.sheets.single().placements.single().height)
     }
+
+    @Test
+    fun lookaheadReservesVersatileStockForThePanelThatNeedsIt() {
+        val stock = listOf(
+            StoredOffcut(id = "versatile", widthMm = 200, heightMm = 100),
+            StoredOffcut(id = "specialized", widthMm = 300, heightMm = 80)
+        )
+        val panels = listOf(
+            Part(1, "Common panel", 200, 80, 1, false),
+            Part(2, "Tall panel", 180, 85, 1, false)
+        )
+
+        val greedy = optimizeFromInventory(
+            inventory = stock,
+            parts = panels,
+            kerfMm = 3,
+            onlyOneSheet = true
+        )
+        assertEquals("versatile", greedy.sheets.single().sourceStockId)
+        assertEquals(1, greedy.unplaced.sumOf { it.quantity })
+
+        val planned = optimizeFromInventory(
+            inventory = stock,
+            parts = panels,
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+
+        assertTrue(planned.unplaced.isEmpty())
+        assertEquals(2, planned.sheets.size)
+        assertEquals("specialized", planned.sheets[0].sourceStockId)
+        assertEquals("versatile", planned.sheets[1].sourceStockId)
+        assertEquals(1L, planned.sheets[0].placements.single().part.id)
+        assertEquals(2L, planned.sheets[1].placements.single().part.id)
+    }
 }
