@@ -1,4 +1,12 @@
 # Changelog
+## 0.16.3 — Stabilize inventory order and benchmark 100 panels across mixed stock
+- Canonicalize stock-batch order by sheet area, dimensions and stock metadata; sort physical stock IDs so shuffled inventory rows cannot alter tied choices.
+- Correct inventory-search progress accounting for the full bounded beam tree rather than a depth × width estimate.
+- Add a 100-unique-panel benchmark using three physical sheet sizes; assert every panel is accounted for, all are placed, and consumed stock IDs are valid and unique.
+- Add a regression test proving identical physical stock rows are selected in stable ID order independent of inventory row order.
+- Update lookahead documentation without changing the simple input or results screens.
+- Increase Android versionCode to 58 and versionName to 0.16.3.
+
 ## 0.16.2 — Add three-sheet lookahead for small mixed inventories
 - Extend bounded inventory planning to a three-sheet horizon when there are up to three distinct stock sizes; keep large inventories capped at two sheets and preserve one-sheet mode.
 - Add depth-policy coverage and a real three-size stock test requiring all three physical sheets to place all three panels.

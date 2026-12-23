@@ -3439,6 +3439,19 @@ internal fun optimizeFromInventory(
 
     val batches = inventory.filter { it.enabled }
         .groupBy { StockKey(it.widthMm, it.heightMm, it.material, it.grainDirection, it.thicknessMm) }
+        .entries
+        // Stable ordering makes inventory-row order irrelevant when multiple layouts tie.
+        // Prefer larger sheet batches first, then resolve identical stock by stable IDs.
+        .sortedWith(
+            compareByDescending<Map.Entry<StockKey, List<StoredOffcut>>> {
+                it.key.width.toLong() * it.key.height
+            }
+                .thenByDescending { it.key.width }
+                .thenByDescending { it.key.height }
+                .thenBy { it.key.material }
+                .thenBy { it.key.grain }
+                .thenBy { it.key.thickness }
+        )
         .map { entry ->
             StockBatch(
                 entry.key.width,
@@ -3446,7 +3459,7 @@ internal fun optimizeFromInventory(
                 entry.key.material,
                 entry.key.grain,
                 entry.key.thickness,
-                entry.value.map { it.id }
+                entry.value.map { it.id }.sorted()
             )
         }
     var stockCounts = batches.map { it.stockIds.size }
@@ -3470,16 +3483,20 @@ internal fun optimizeFromInventory(
     onProgress?.invoke(0)
 
     while (remaining.isNotEmpty() && stockCounts.any { it > 0 }) {
-        // One-sheet requests stay greedy. Full jobs use a bounded two-sheet lookahead:
-        // every available stock type is checked for the first sheet, then the best few
-        // first-sheet choices are checked against the remaining inventory and panels.
+        // One-sheet requests stay greedy. Full jobs use bounded multi-sheet lookahead:
+        // small inventories can search three sheets ahead, while larger inventories
+        // keep a shorter horizon to bound the number of layout simulations.
         val depth = inventoryLookaheadDepth(onlyOneSheet, batches.size, stockCounts.sum())
         val beamWidth = when {
             batches.size <= 4 -> batches.size.coerceAtLeast(1)
             batches.size <= 12 -> 4
             else -> 2
         }
-        val maximumSearchNodes = (depth * beamWidth).coerceAtLeast(1)
+        val maximumSearchNodes = (0 until depth).sumOf { level ->
+            var nodesAtLevel = 1L
+            repeat(level) { nodesAtLevel *= beamWidth.toLong() }
+            nodesAtLevel
+        }.coerceAtLeast(1L).toDouble()
         var expandedSearchNodes = 0
 
         val initial = InventorySearchNode(

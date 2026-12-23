@@ -734,6 +734,65 @@ class CuttingEngineTest {
   )
  }
 
+ 
+ @Test fun benchmarkOneHundredUniquePanelsAcrossThreeStockSizes() {
+  val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
+   "Missing shared 100-panel benchmark CSV."
+  }.bufferedReader().use { it.readText() }
+  val rows = CsvExchange.decode(csv)
+  assertEquals(101, rows.size)
+  val parts = rows.drop(1).mapIndexed { index, row ->
+   Part(index + 1L, "P%03d".format(index + 1), row[0].toInt(), row[1].toInt(), row[2].toInt(), canRotate = true)
+  }
+  assertEquals(100, parts.sumOf { it.quantity })
+
+  val inventory = buildList {
+   repeat(10) { index ->
+    add(StoredOffcut(id = "large-%02d".format(index), widthMm = 2800, heightMm = 2070))
+   }
+   repeat(10) { index ->
+    add(StoredOffcut(id = "medium-%02d".format(index), widthMm = 1830, heightMm = 1220))
+   }
+   repeat(10) { index ->
+    add(StoredOffcut(id = "small-%02d".format(index), widthMm = 1220, heightMm = 1220))
+   }
+  }
+
+  val startedAt = System.nanoTime()
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 3,
+   onlyOneSheet = false,
+   optimizationPriority = 0
+  )
+  val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+  val placed = result.sheets.sumOf { it.placements.size }
+  val unplaced = result.unplaced.sumOf { it.quantity }
+  assertEquals("Every reference panel must be accounted for.", 100, placed + unplaced)
+  assertEquals("The three-size inventory must place all 100 panels.", 0, unplaced)
+  assertTrue("The optimizer cannot consume more sheets than the inventory contains.", result.sheets.size <= inventory.size)
+
+  val inventoryIds = inventory.map { it.id }.toSet()
+  val consumedIds = result.sheets.mapNotNull { it.sourceStockId }
+  assertEquals("Each selected physical stock sheet must be unique.", result.sheets.size, consumedIds.toSet().size)
+  assertTrue("Every output sheet must point to a real inventory item.", consumedIds.all { it in inventoryIds })
+  result.sheets.forEach { sheet -> validate(CuttingResult(listOf(sheet), emptyList(), 3)) }
+
+  val stockMix = result.sheets.groupingBy { "\${it.sheetWidth}x\${it.sheetHeight}" }.eachCount()
+  val cutLengthMm = result.sheets.sumOf { sheet ->
+   sheet.cutSteps.sumOf { step ->
+    kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
+   }
+  }
+  println(
+   "MDFCUT_MIXED_STOCK_100 sheets=\${result.sheets.size} placed=$placed unplaced=$unplaced" +
+    " stockMix=$stockMix panelArea=\${result.usedArea} stockArea=\${result.totalArea}" +
+    " offcutArea=\${result.reusableOffcutArea} wasteArea=\${result.wasteArea}" +
+    " cutLengthMm=\${"%.0f".format(java.util.Locale.US, cutLengthMm)} elapsedMs=$elapsedMs"
+  )
+ }
+
  @Test fun optimizerReportsMonotonicProgressAndFinishesAtOneHundredPercent() {
   val progress = mutableListOf<Int>()
   val parts = listOf(

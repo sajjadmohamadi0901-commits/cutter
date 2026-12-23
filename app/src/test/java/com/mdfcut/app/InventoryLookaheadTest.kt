@@ -223,4 +223,19 @@ class InventoryLookaheadTest {
         assertEquals(0, chosen.remaining)
         assertEquals("B>B2>B3", chosen.path)
     }
+
+    @Test
+    fun identicalStockRowsAreConsumedInStableIdOrderRegardlessOfInputOrder() {
+        val parts = listOf(Part(901, "Panel", 200, 50, 1, false))
+        val stock = listOf(
+            StoredOffcut(id = "stock-z", widthMm = 300, heightMm = 100),
+            StoredOffcut(id = "stock-a", widthMm = 300, heightMm = 100)
+        )
+
+        val originalOrder = optimizeFromInventory(stock, parts, kerfMm = 3, onlyOneSheet = true)
+        val reversedOrder = optimizeFromInventory(stock.reversed(), parts, kerfMm = 3, onlyOneSheet = true)
+
+        assertEquals("stock-a", originalOrder.sheets.single().sourceStockId)
+        assertEquals(originalOrder.sheets.single(), reversedOrder.sheets.single())
+    }
 }
