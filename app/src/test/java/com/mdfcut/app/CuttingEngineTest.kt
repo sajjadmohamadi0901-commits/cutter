@@ -940,4 +940,93 @@ class CuttingEngineTest {
   )
  }
 
+
+ @Test fun inventoryLookaheadCanChooseAWeakerFirstSheetToCompleteTheWholeJob() {
+  fun sheet(width: Int, height: Int) = SheetResult(
+   index = 1,
+   placements = emptyList(),
+   sheetWidth = width,
+   sheetHeight = height,
+   usedArea = 0L,
+   cutSteps = emptyList(),
+   offcuts = emptyList()
+  )
+  val greedyFirst = CuttingResult(
+   sheets = listOf(sheet(1000, 1000)),
+   unplaced = listOf(Part(901, "Remaining A", 100, 100, 2)),
+   kerf = 3
+  )
+  val alternateFirst = CuttingResult(
+   sheets = listOf(sheet(500, 500)),
+   unplaced = listOf(Part(902, "Remaining B", 100, 100, 3)),
+   kerf = 3
+  )
+  val completedContinuation = CuttingResult(
+   sheets = listOf(sheet(500, 500), sheet(600, 500)),
+   unplaced = emptyList(),
+   kerf = 3
+  )
+
+  assertTrue(cuttingResultComparator(0).compare(greedyFirst, alternateFirst) < 0)
+  assertEquals(
+   0,
+   chooseInventoryFirstCandidateIndex(
+    firstCandidateResults = listOf(greedyFirst, alternateFirst),
+    continuationResults = mapOf(1 to listOf(completedContinuation)),
+    priority = 0,
+    lookaheadWidth = 1
+   )
+  )
+  assertEquals(
+   1,
+   chooseInventoryFirstCandidateIndex(
+    firstCandidateResults = listOf(greedyFirst, alternateFirst),
+    continuationResults = mapOf(1 to listOf(completedContinuation)),
+    priority = 0,
+    lookaheadWidth = 2
+   )
+  )
+ }
+
+ @Test fun inventoryOptimizerLooksAheadAcrossDifferentSheetSizesAndUsesBothSheets() {
+  val inventory = listOf(
+   StoredOffcut(id = "large-stock", widthMm = 1000, heightMm = 500),
+   StoredOffcut(id = "small-stock", widthMm = 500, heightMm = 500)
+  )
+  val parts = listOf(
+   Part(911, "Long side", 600, 400, 1, canRotate = false),
+   Part(912, "Short side", 400, 400, 1, canRotate = false)
+  )
+
+  val result = optimizeFromInventory(
+   inventory = inventory,
+   parts = parts,
+   kerfMm = 3,
+   onlyOneSheet = false,
+   optimizationPriority = 0
+  )
+
+  assertTrue("Both panels should be assigned using the two available stock sizes.", result.unplaced.isEmpty())
+  assertEquals(2, result.sheets.size)
+  assertEquals(setOf("large-stock", "small-stock"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
+  assertEquals(2, result.sheets.sumOf { it.placements.size })
+  validate(result)
+ }
+
+ @Test fun inventoryOptimizerPlacesTheThin279By8PanelWithoutScalingItsDimensions() {
+  val result = optimizeFromInventory(
+   inventory = listOf(StoredOffcut(id = "standard-stock", widthMm = 2800, heightMm = 2070)),
+   parts = listOf(Part(921, "279x8", 279, 8, 1, canRotate = true)),
+   kerfMm = 3,
+   onlyOneSheet = true,
+   optimizationPriority = 0
+  )
+
+  assertTrue(result.unplaced.isEmpty())
+  val placement = result.sheets.single().placements.single()
+  assertEquals(279 * 8, placement.width * placement.height)
+  assertEquals("standard-stock", result.sheets.single().sourceStockId)
+  validate(result)
+ }
+
 }
