@@ -334,6 +334,24 @@ internal fun placementSupplementalOrderingAndSplitFor(
  return (strategyIndex % orderingCount) to preferredSplitIndex
 }
 
+internal fun preferredPlacementSplitIndex(
+ splitResults: List<CuttingResult?>,
+ comparator: Comparator<CuttingResult>
+): Int {
+ require(splitResults.isNotEmpty()) { "At least one split result is required." }
+ return splitResults.indices.minWithOrNull { left, right ->
+  val leftResult = splitResults[left]
+  val rightResult = splitResults[right]
+  when {
+   leftResult == null && rightResult == null -> left.compareTo(right)
+   leftResult == null -> 1
+   rightResult == null -> -1
+   else -> comparator.compare(leftResult, rightResult).takeIf { it != 0 }
+    ?: left.compareTo(right)
+  }
+ } ?: 0
+}
+
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, four split strategies including the locally
@@ -504,9 +522,9 @@ object CuttingEngine {
 
   // With no preference, compare balanced, horizontal-first, vertical-first and a
   // shortest-local-saw-path split. Explicit user preferences remain unchanged.
-  // The established 224-candidate schedule is kept as an exact baseline; up to 48
-  // further candidates cover the supplemental orderings. Jobs over 500 panels retain
-  // the established 100-candidate cap.
+  // The established 224-candidate schedule first compares all split strategies; the
+  // final 48 remnant-aware candidates focus on the best split. Jobs over 500 panels
+  // retain the established 100-candidate cap.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
   val scoringModes = placementScoringModesFor(totalPieces)
@@ -528,7 +546,7 @@ object CuttingEngine {
    }
   }
   onProgress?.invoke(0)
-  // Supplemental candidate indices 224..271 distribute added orderings across all split strategies.
+  // The final 48 remnant-aware candidates refine the strongest split found in the baseline round.
   val legacyCandidateCount = minOf(scoringModes.size, 224)
   for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
    val (orderIndex, splitIndex) = if (strategyIndex < legacyCandidateCount) {
@@ -536,17 +554,7 @@ object CuttingEngine {
      strategyIndex, legacyOrderings.size, splitStrategies.size
     )
    } else if (supplementalOrderings.isNotEmpty()) {
-    val preferredSplitIndex = bestResultBySplit.indices.minWithOrNull { left, right ->
-     val leftResult = bestResultBySplit[left]
-     val rightResult = bestResultBySplit[right]
-     when {
-      leftResult == null && rightResult == null -> left.compareTo(right)
-      leftResult == null -> 1
-      rightResult == null -> -1
-      else -> comparator.compare(leftResult, rightResult).takeIf { it != 0 }
-       ?: left.compareTo(right)
-     }
-    } ?: 0
+    val preferredSplitIndex = preferredPlacementSplitIndex(bestResultBySplit.toList(), comparator)
     val (supplementalOrderIndex, supplementalSplitIndex) =
      placementSupplementalOrderingAndSplitFor(
       strategyIndex - legacyCandidateCount,
