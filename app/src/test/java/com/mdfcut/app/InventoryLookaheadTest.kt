@@ -188,4 +188,39 @@ class InventoryLookaheadTest {
         }.toSet())
         assertEquals(3, result.sheets.sumOf { it.placements.size })
     }
+
+    @Test
+    fun threeSheetLookaheadFindsACompletionBeyondTheBestTwoSheetPrefix() {
+        val initial = ToyPlan(remaining = 3, sheetsUsed = 0, firstChoice = "", path = "")
+        val chosen = boundedInventoryLookahead(
+            initial = initial,
+            maxDepth = 3,
+            beamWidth = 2,
+            comparator = compareBy<ToyPlan> { it.remaining }.thenBy { it.sheetsUsed },
+            fingerprint = { it.path },
+            expand = { plan ->
+                when (plan.path) {
+                    "" -> listOf(
+                        ToyPlan(remaining = 2, sheetsUsed = 1, firstChoice = "A", path = "A"),
+                        ToyPlan(remaining = 2, sheetsUsed = 1, firstChoice = "B", path = "B")
+                    )
+                    "A" -> listOf(
+                        ToyPlan(remaining = 1, sheetsUsed = 2, firstChoice = "A", path = "A>A2")
+                    )
+                    "B" -> listOf(
+                        ToyPlan(remaining = 1, sheetsUsed = 2, firstChoice = "B", path = "B>B2")
+                    )
+                    "A>A2" -> emptyList()
+                    "B>B2" -> listOf(
+                        ToyPlan(remaining = 0, sheetsUsed = 3, firstChoice = "B", path = "B>B2>B3")
+                    )
+                    else -> emptyList()
+                }
+            }
+        )
+
+        assertEquals("B", chosen.firstChoice)
+        assertEquals(0, chosen.remaining)
+        assertEquals("B>B2>B3", chosen.path)
+    }
 }
