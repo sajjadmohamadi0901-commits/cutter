@@ -526,9 +526,10 @@ class CuttingEngineTest {
   assertEquals(0 to 10, placementScoreFeaturePair(110))
   assertEquals(10 to 10, placementScoreFeaturePair(120))
   assertEquals(11 to 0, placementScoreFeaturePair(121))
-  assertEquals(12 to 13, placementScoreFeaturePair(160))
+  assertEquals(0 to 12, placementScoreFeaturePair(160))
   assertEquals(0 to 11, placementScoreFeaturePair(134))
-  assertEquals(13 to 12, placementScoreFeaturePair(174))
+  assertEquals(12 to 12, placementScoreFeaturePair(172))
+  assertThrows(IllegalArgumentException::class.java) { placementScoreFeaturePair(173) }
  }
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
@@ -538,8 +539,8 @@ class CuttingEngineTest {
    when (index % 4) {
     0 -> 121 + ((round * 7) % 13)
     1 -> 134 + ((round * 7) % 13)
-    2 -> 147 + ((round * 9) % 14)
-    else -> 161 + ((round * 9) % 14)
+    2 -> 147 + ((round * 9) % 13)
+    else -> 160 + ((round * 9) % 13)
    }
   }
   assertEquals(272, smallJobModes.size)
