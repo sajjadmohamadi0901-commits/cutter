@@ -567,6 +567,10 @@ class CuttingEngineTest {
   assertEquals(11 to 0, placementScoreFeaturePair(121))
   assertEquals(0 to 12, placementScoreFeaturePair(160))
   assertEquals(0 to 11, placementScoreFeaturePair(134))
+  assertEquals(11 to 10, placementScoreFeaturePair(131))
+  assertEquals(12 to 10, placementScoreFeaturePair(157))
+  assertEquals(10 to 11, placementScoreFeaturePair(144))
+  assertEquals(10 to 12, placementScoreFeaturePair(170))
   assertEquals(12 to 12, placementScoreFeaturePair(172))
   assertThrows(IllegalArgumentException::class.java) { placementScoreFeaturePair(173) }
  }
