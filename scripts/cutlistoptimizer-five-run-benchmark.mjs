@@ -202,12 +202,19 @@ try {
   await browser.close();
 }
 
-const successful = results.filter(result => result.calculated && !result.error).length;
+const hasVisibleSummary = result =>
+  result.httpStatus === 200 &&
+  Boolean(result.summary?.sheetsUsed) &&
+  Boolean(result.summary?.panels);
+const successful = results.filter(result => hasVisibleSummary(result) && !result.error).length;
+const completedCalculations = results.filter(result => result.calculated && !result.error).length;
 const finalReport = {
   reference: "CutList Optimizer public web UI",
   runsRequested: 5,
   runsCompleted: results.length,
   successfulRuns: successful,
+  completedCalculations,
+  usableVisibleSummaries: successful,
   allUseSame100Panels: true,
   onlyInputOrderChanges: true,
   fixedStock: { lengthMm: 2800, widthMm: 2100, quantity: 3 },
@@ -219,4 +226,4 @@ const finalReport = {
 };
 fs.writeFileSync(path.join(outputDir, "five-run-summary.json"), JSON.stringify(finalReport, null, 2));
 console.log("CUTLISTOPTIMIZER_FIVE_RUN_SUMMARY", JSON.stringify(finalReport));
-if (successful !== 5) process.exitCode = 1;
+if (results.length !== 5 || successful !== 5) process.exitCode = 1;
