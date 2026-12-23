@@ -3600,8 +3600,8 @@ internal fun optimizeFromInventory(
             .count()
 
     fun stateReusableOffcutQuality(state: SearchState): ReusableOffcutQuality {
-        val largest = state.path.asSequence()
-            .flatMap { it.sheet.offcuts.asSequence() }
+        val finalSheetOffcuts = state.path.lastOrNull()?.sheet?.offcuts.orEmpty()
+        val largest = finalSheetOffcuts.asSequence()
             .maxWithOrNull(
                 compareBy<Offcut> { it.width.toLong() * it.height }
                     .thenBy { minOf(it.width, it.height) }
@@ -3656,8 +3656,8 @@ internal fun optimizeFromInventory(
         comparison = a.path.size.compareTo(b.path.size)
         if (comparison != 0) return comparison
 
-        // When all selected objectives tie, prefer the route with the largest
-        // reusable rectangular remnant; input inventory order must not decide this.
+        // When all cumulative objectives tie, prefer the route whose final sheet
+        // leaves the largest reusable rectangular remnant; ignore input stock order.
         comparison = stateReusableOffcutQuality(b).compareTo(stateReusableOffcutQuality(a))
         if (comparison != 0) return comparison
 
