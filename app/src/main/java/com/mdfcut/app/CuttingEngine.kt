@@ -194,85 +194,94 @@ internal fun inventorySheetSelectionComparator(priority: Int): Comparator<SheetR
    .thenBy { it.sheetArea }
 }
 
-/** One physical inventory sheet retaining its exact identity during sequence simulation. */
-internal data class SequentialStockSheet(
- val stockId: String,
+/** Stock-area samples used by the bounded second-sheet lookahead. */
+internal data class InventoryLookaheadBatchCandidate(
  val batchIndex: Int,
- val sheetAreaMm2: Long,
- val longestSideMm: Int
+ val sheetAreaMm2: Long
 )
 
 /**
- * Generate a bounded set of deterministic physical-sheet orders rather than
- * trying every permutation: entered order, largest-first, smallest-first and
- * longest-side-first.
+ * Return deterministic samples spanning the available stock-size range.
+ * The first and last samples are always the smallest and largest areas.
  */
-internal fun sequentialStockSheetOrders(
- sheets: List<SequentialStockSheet>
-): List<List<SequentialStockSheet>> {
- val orders = listOf(
-  sheets,
-  sheets.sortedWith(compareByDescending<SequentialStockSheet> { it.sheetAreaMm2 }.thenBy { it.stockId }),
-  sheets.sortedWith(compareBy<SequentialStockSheet> { it.sheetAreaMm2 }.thenBy { it.stockId }),
-  sheets.sortedWith(
-   compareByDescending<SequentialStockSheet> { it.longestSideMm }
-    .thenByDescending { it.sheetAreaMm2 }
-    .thenBy { it.stockId }
-  )
- )
- return orders.distinctBy { order -> order.joinToString("|") { it.stockId } }
+internal fun sampleInventoryLookaheadBatchIndices(
+ candidates: List<InventoryLookaheadBatchCandidate>,
+ maximumCandidates: Int = 4
+): List<Int> {
+ require(maximumCandidates > 0) { "Lookahead candidate limit must be positive." }
+ val sorted = candidates
+  .distinctBy { it.batchIndex }
+  .sortedWith(compareBy<InventoryLookaheadBatchCandidate> { it.sheetAreaMm2 }.thenBy { it.batchIndex })
+ if (sorted.size <= maximumCandidates) return sorted.map { it.batchIndex }
+ if (maximumCandidates == 1) return listOf(sorted[sorted.size / 2].batchIndex)
+ val selected = linkedSetOf<Int>()
+ for (slot in 0 until maximumCandidates) {
+  val index = slot * (sorted.size - 1) / (maximumCandidates - 1)
+  selected += sorted[index].batchIndex
+ }
+ return selected.toList()
 }
 
-/** On the final sheet, keep the largest reusable rectangular remainder possible. */
-internal fun finalInventorySheetComparator(): Comparator<SheetResult> =
- compareByDescending<SheetResult> { it.offcutArea }
-  .thenByDescending { reusableOffcutQuality(it) }
-  .thenBy { it.sheetArea }
-  .thenBy { it.wasteArea }
-  .thenBy { totalCutLengthMm(it) }
-  .thenBy { totalCutCount(it) }
+private fun sequencePlacedPanelCount(sheets: List<SheetResult>): Int =
+ sheets.sumOf { it.placements.size }
 
-private fun sequentialPrefixUnusedArea(result: CuttingResult): Long =
- result.sheets.dropLast(1).sumOf { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+private fun sequenceDistinctPartRows(sheets: List<SheetResult>): Int =
+ sheets.asSequence().flatMap { it.placements.asSequence() }.map { it.part.id }.distinct().count()
 
-private fun sequentialFinalOffcutArea(result: CuttingResult): Long =
- result.sheets.lastOrNull()?.offcutArea ?: 0L
+private fun sequencePlacedArea(sheets: List<SheetResult>): Long =
+ sheets.sumOf { sheet -> sheet.placements.sumOf { it.width.toLong() * it.height } }
 
-private fun sequentialFirstSheetPanelCount(result: CuttingResult): Int =
- result.sheets.firstOrNull()?.placements?.size ?: 0
+private fun sequenceUnusedStockArea(sheets: List<SheetResult>): Long =
+ sheets.sumOf { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
 
-/** Compare completed sequential plans: fill early sheets, then preserve useful final-sheet offcut. */
-internal fun sequentialInventoryResultComparator(priority: Int): Comparator<CuttingResult> {
- val base = compareBy<CuttingResult> { it.unplaced.sumOf(Part::quantity) }
- val finalSheetQuality = compareByDescending<CuttingResult> { sequentialFinalOffcutArea(it) }
-  .thenByDescending { result -> result.sheets.lastOrNull()?.let { reusableOffcutQuality(it) } ?: ReusableOffcutQuality(0L, 0) }
-  .thenBy { it.sheets.lastOrNull()?.sheetArea ?: 0L }
+private fun sequenceCutLengthMm(sheets: List<SheetResult>): Double =
+ sheets.sumOf { totalCutLengthMm(it) }
+
+private fun sequenceCutCount(sheets: List<SheetResult>): Int =
+ sheets.sumOf { totalCutCount(it) }
+
+private fun sequenceWasteArea(sheets: List<SheetResult>): Long =
+ sheets.sumOf { it.wasteArea }
+
+private fun sequenceOffcutArea(sheets: List<SheetResult>): Long =
+ sheets.sumOf { it.offcutArea }
+
+private fun reusableOffcutQuality(sheets: List<SheetResult>): ReusableOffcutQuality =
+ reusableOffcutQuality(sheets.asSequence().flatMap { it.offcuts.asSequence() })
+
+/** Compare short inventory sequences by the selected optimization priority. */
+internal fun inventorySequenceComparator(priority: Int): Comparator<List<SheetResult>> {
+ val placedFirst = compareByDescending<List<SheetResult>> { sequencePlacedPanelCount(it) }
  return when (priority) {
-  1 -> base
-   .thenBy { totalCutCount(it) }
-   .thenBy { it.sheets.size }
-   .thenByDescending { sequentialFirstSheetPanelCount(it) }
-   .thenBy { sequentialPrefixUnusedArea(it) }
-   .then(finalSheetQuality)
-   .thenBy { it.wasteArea }
-  2 -> base
-   .thenBy { it.sheets.sumOf { sheet -> sheet.sheetArea } }
-   .thenBy { it.sheets.size }
-   .thenByDescending { sequentialFirstSheetPanelCount(it) }
-   .thenBy { sequentialPrefixUnusedArea(it) }
-   .then(finalSheetQuality)
-   .thenBy { totalCutCount(it) }
-  3 -> fitAllPartsComparator()
-   .thenByDescending { sequentialFirstSheetPanelCount(it) }
-   .then(finalSheetQuality)
-  else -> base
-   .thenBy { it.sheets.size }
-   .thenByDescending { sequentialFirstSheetPanelCount(it) }
-   .thenBy { sequentialPrefixUnusedArea(it) }
-   .then(finalSheetQuality)
-   .thenBy { totalCutLengthMm(it) }
-   .thenBy { totalCutCount(it) }
-   .thenBy { it.wasteArea }
+  1 -> placedFirst
+   .thenBy { sequenceCutCount(it) }
+   .thenBy { sequenceUnusedStockArea(it) }
+   .thenBy { sequenceWasteArea(it) }
+   .thenByDescending { reusableOffcutQuality(it) }
+   .thenBy { it.sumOf { sheet -> sheet.sheetArea } }
+   .thenBy { it.size }
+  2 -> placedFirst
+   .thenBy { it.sumOf { sheet -> sheet.sheetArea } }
+   .thenBy { sequenceUnusedStockArea(it) }
+   .thenBy { sequenceWasteArea(it) }
+   .thenBy { sequenceCutCount(it) }
+   .thenBy { it.size }
+  3 -> placedFirst
+   .thenByDescending { sequenceDistinctPartRows(it) }
+   .thenByDescending { sequencePlacedArea(it) }
+   .thenByDescending { reusableOffcutQuality(it) }
+   .thenByDescending { sequenceOffcutArea(it) }
+   .thenBy { sequenceWasteArea(it) }
+   .thenBy { sequenceCutCount(it) }
+   .thenBy { sequenceUnusedStockArea(it) }
+   .thenBy { it.size }
+  else -> placedFirst
+   .thenBy { it.size }
+   .thenBy { sequenceUnusedStockArea(it) }
+   .thenBy { sequenceCutLengthMm(it) }
+   .thenBy { sequenceCutCount(it) }
+   .thenBy { sequenceWasteArea(it) }
+   .thenByDescending { reusableOffcutQuality(it) }
  }
 }
 

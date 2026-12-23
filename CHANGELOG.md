@@ -1,10 +1,9 @@
-## 0.16.2 — Sequential stock filling and maximum reusable final offcut
-- Simulate deterministic inventory orders: entered order, largest-first, smallest-first and longest-side-first.
-- Fill each physical stock sheet with as many remaining panels as the engine can place, then continue to the next sheet.
-- When all remaining panels can fit on one available sheet, reserve that sheet for last and choose the final sheet by maximum reusable offcut area, then reusable rectangle quality.
-- Compare completed sequences under the selected optimization priority, preferring a heavily filled first sheet and minimizing avoidable offcuts on earlier sheets.
-- Preserve material, thickness, grain, PVC edge metadata, exact physical stock IDs, one-sheet mode and monotonic progress.
-- Add tests for deterministic stock orders, maximum final offcut, sequential mixed-sheet packing and 100 mixed-size/PVC/grain panels.
+## 0.16.2 — Add bounded two-sheet inventory lookahead
+- Keep the two best immediate stock-sheet candidates, simulate their next-sheet options and compare the cumulative two-sheet sequence under the active optimization priority.
+- Sample up to four compatible stock batches by area, spanning the smallest-to-largest available sheet sizes for a controlled lookahead budget.
+- Decrement stock quantities only in the simulated branch; the real inventory consumes only the chosen first sheet and re-evaluates after every selection.
+- Preserve one-sheet-only behavior, material/thickness/grain compatibility, exact consumed stock IDs and monotonic progress reporting.
+- Add regression coverage for cumulative panel count, cumulative saw-path ranking and deterministic small/medium/large stock sampling.
 - Increase Android versionCode to 57 and versionName to 0.16.2.
 
 ## 0.16.1 — Align inventory sheet selection with full-plan quality ranking

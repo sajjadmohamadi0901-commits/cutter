@@ -3582,8 +3582,12 @@ internal fun optimizeFromInventory(
     }
 
     if (onlyOneSheet) {
-        val candidates = stockSheets.distinctBy { it.batchIndex }.mapNotNull { stock ->
-            evaluateOneSheet(activeParts, stock)
+        val oneSheetOptions = stockSheets.distinctBy { it.batchIndex }
+        val candidates = oneSheetOptions.mapIndexedNotNull { index, stock ->
+            evaluateOneSheet(activeParts, stock) { innerProgress ->
+                val fraction = (index + innerProgress / 100.0) / oneSheetOptions.size.toDouble()
+                reportProgress(fraction)
+            }
         }
         val best = candidates.minWithOrNull(Comparator { first, second ->
             val countOrder = second.placedCount.compareTo(first.placedCount)

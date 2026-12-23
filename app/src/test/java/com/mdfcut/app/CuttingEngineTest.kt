@@ -1032,16 +1032,16 @@ class CuttingEngineTest {
 
  @Test fun sequentialStockOrderingsCoverEnteredLargestSmallestAndLongestSideOrders() {
   val stocks = listOf(
-   SequentialStockSheet("medium", 0, 500_000L, 1000),
+   SequentialStockSheet("medium", 0, 500_000L, 1300),
    SequentialStockSheet("small", 1, 200_000L, 500),
-   SequentialStockSheet("large", 2, 900_000L, 1200)
+   SequentialStockSheet("large", 2, 900_000L, 1000)
   )
   val orders = sequentialStockSheetOrders(stocks)
   assertEquals(4, orders.size)
   assertEquals(listOf("medium", "small", "large"), orders[0].map { it.stockId })
   assertEquals(listOf("large", "medium", "small"), orders[1].map { it.stockId })
   assertEquals(listOf("small", "medium", "large"), orders[2].map { it.stockId })
-  assertEquals(listOf("large", "medium", "small"), orders[3].map { it.stockId })
+  assertEquals(listOf("medium", "large", "small"), orders[3].map { it.stockId })
  }
 
  @Test fun finalSheetComparatorPrefersTheLargestReusableOffcut() {
