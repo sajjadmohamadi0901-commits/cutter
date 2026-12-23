@@ -191,43 +191,98 @@ internal fun localSawPathLengthMm(
  }
 }
 
-/** Retain the established 100 score pairs and append 21 pairs that include saw-path cost. */
+/**
+ * Local quality of the largest reusable remnant produced by one guillotine placement.
+ * This mirrors the final reusable-offcut comparator, but is available while choosing
+ * a location so a greedy placement can preserve a useful remainder for later panels.
+ */
+internal data class PlacementRemnantQuality(
+ val largestAreaMm2: Long,
+ val largestShortSideMm: Int
+)
+
+internal fun placementRemnantQuality(
+ rectWidth: Int,
+ rectHeight: Int,
+ placedWidth: Int,
+ placedHeight: Int,
+ kerf: Int,
+ verticalFirst: Boolean
+): PlacementRemnantQuality {
+ val gapW = (rectWidth - placedWidth).coerceAtLeast(0)
+ val gapH = (rectHeight - placedHeight).coerceAtLeast(0)
+ val remainingW = (gapW - kerf).coerceAtLeast(0)
+ val remainingH = (gapH - kerf).coerceAtLeast(0)
+ val remnants = when {
+  gapW > 0 && gapH > 0 -> if (verticalFirst) {
+   listOf(remainingW to rectHeight, placedWidth to remainingH)
+  } else {
+   listOf(rectWidth to remainingH, remainingW to placedHeight)
+  }
+  gapW > 0 -> listOf(remainingW to rectHeight)
+  gapH > 0 -> listOf(rectWidth to remainingH)
+  else -> emptyList()
+ }
+ val largest = remnants.asSequence()
+  .filter { it.first > 0 && it.second > 0 }
+  .maxWithOrNull(
+   compareBy<Pair<Int, Int>> { it.first.toLong() * it.second }
+    .thenBy { minOf(it.first, it.second) }
+  )
+ return PlacementRemnantQuality(
+  largestAreaMm2 = largest?.let { it.first.toLong() * it.second } ?: 0L,
+  largestShortSideMm = largest?.let { minOf(it.first, it.second) } ?: 0
+ )
+}
+
+/**
+ * 0..120 preserve every established score pair. The appended ranges rank the
+ * largest reusable remnant by area and then by its short side.
+ */
 internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
- require(mode in 0..120) { "Placement score mode is outside the supported range." }
+ require(mode in 0..174) { "Placement score mode is outside the supported range." }
  if (mode < 100) return (mode / 10) to (mode % 10)
  return when (mode) {
   in 100..109 -> 10 to (mode - 100)
   in 110..119 -> (mode - 110) to 10
-  else -> 10 to 10
+  120 -> 10 to 10
+  in 121..133 -> 11 to (mode - 121)
+  in 134..146 -> (mode - 134) to 11
+  in 147..160 -> 12 to (mode - 147)
+  else -> (mode - 161) to 12
  }
 }
 
-private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
-
 /**
- * Search 272 score candidates for up to 500 panels and 100 for larger jobs.
- * The small-job pool preserves the original 224 candidates and adds up to 48 constrained-order candidates.
+ * Adaptive, bounded score schedule:
+ * - Up to 500 panels: keep the established 224 evaluations and replace the
+ *   former supplemental scores with 48 remnant-quality scores.
+ * - Larger jobs: keep 100 evaluations, sampling 60 legacy, 20 saw-path and
+ *   20 remnant-aware score pairs.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
  if (totalPieces > 500L) {
-  // Keep the large-job budget at 100 candidates while reserving one fifth for
-  // saw-path-aware scoring. A coprime stride samples the legacy 10×10 feature
-  // grid evenly: all primary and secondary features remain represented.
-  val legacyCandidates = List(80) { index -> (index * 13) % 100 }
-  val sawPathCandidates = List(20) { index ->
-   if (index < 10) 100 + index else 110 + (index - 10)
+  val legacyCandidates = List(60) { index -> (index * 13) % 100 }
+  val sawPathCandidates = List(10) { 100 + it } + List(10) { 110 + it }
+  val remnantCandidates = List(20) { index ->
+   if (index % 2 == 0) 121 + index / 2 else 147 + index / 2
   }
-  return legacyCandidates + sawPathCandidates
+  return legacyCandidates + sawPathCandidates + remnantCandidates
  }
- // Preserve the established 224-candidate schedule, then append 48 candidates
- // for three supplemental ordering families across all four split strategies.
- // Large jobs remain capped at 100 candidates above.
+ // Preserve the first 224 candidate scores exactly so the known search baseline
+ // remains represented; the additional 48 candidates focus on reusable remnants.
  val legacyCandidates = List(168) { index -> index % 100 }
  val sawPathCandidates = List(56) { index -> 100 + (index % 21) }
- val supplementalCandidates = List(48) { index ->
-  if (index % 2 == 0) 100 + (index % 21) else (index * 13) % 100
+ val remnantCandidates = List(48) { index ->
+  val round = index / 4
+  when (index % 4) {
+   0 -> 121 + ((round * 7) % 13)
+   1 -> 134 + ((round * 7) % 13)
+   2 -> 147 + ((round * 9) % 14)
+   else -> 161 + ((round * 9) % 14)
+  }
  }
- return legacyCandidates + sawPathCandidates + supplementalCandidates
+ return legacyCandidates + sawPathCandidates + remnantCandidates
 }
 
 /* Start with 13, then choose the next coprime stride for the current search-space size. */
@@ -502,7 +557,7 @@ object CuttingEngine {
   maxSheets: Int?,
   onPartProgress: ((Double) -> Unit)? = null
  ): CuttingResult {
-  require(placementScoringMode in 0..120) { "روش امتیازدهی چیدمان معتبر نیست." }
+  require(placementScoringMode in 0..174) { "روش امتیازدهی چیدمان معتبر نیست." }
   require(stockW > 0 && stockH > 0) { "ابعاد ورق باید مثبت باشند." }
   require(kerf >= 0) { "ضخامت تیغ نمی‌تواند منفی باشد." }
   require(options.minimumTrimDimensionMm >= 0) { "حداقل اندازه دورریز نمی‌تواند منفی باشد." }
@@ -679,6 +734,9 @@ object CuttingEngine {
    else -> defaultVerticalFirst
   }
   val localSawPath = localSawPathLengthMm(rect.w, rect.h, width, height, verticalFirst)
+  val remnantQuality = placementRemnantQuality(
+   rect.w, rect.h, width, height, kerf, verticalFirst
+  )
   val features = longArrayOf(
    normalized(shortSide.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(longSide.toLong(), maxOf(usableW, usableH).toLong()),
@@ -690,7 +748,9 @@ object CuttingEngine {
    normalized(gapW.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(shapeMismatch, rectArea * 2L),
-   normalized(localSawPath, (usableW.toLong() + usableH).coerceAtLeast(1L))
+   normalized(localSawPath, (usableW.toLong() + usableH).coerceAtLeast(1L)),
+   1_000_000L - normalized(remnantQuality.largestAreaMm2, sheetArea),
+   1_000_000L - normalized(remnantQuality.largestShortSideMm.toLong(), maxOf(usableW, usableH).toLong())
   )
   val (primaryFeature, secondaryFeature) = placementScoreFeaturePair(mode)
   val primary = features[primaryFeature]
