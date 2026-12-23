@@ -940,4 +940,93 @@ class CuttingEngineTest {
   )
  }
 
+
+ @Test fun leastWasteInventorySelectionRanksActualSawTravelBeforeCutCount() {
+  val panel = Part(1201, "Panel", 500, 1000, 1, canRotate = false)
+  fun sheet(pathLengthMm: Double) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, 500, 1000, false)),
+   sheetWidth = 1000,
+   sheetHeight = 1000,
+   usedArea = 500_000L,
+   cutSteps = listOf(
+    CutStep(1, CutAxis.VERTICAL, 500.0, 0.0, 500.0, pathLengthMm, "Panel")
+   ),
+   offcuts = listOf(Offcut(500, 0, 500, 1000))
+  )
+
+  val shorterPath = sheet(900.0)
+  val longerPath = sheet(1000.0)
+  assertEquals(900.0, totalCutLengthMm(shorterPath), 0.0)
+  assertEquals(1000.0, totalCutLengthMm(longerPath), 0.0)
+  assertTrue(inventorySheetSelectionComparator(0).compare(shorterPath, longerPath) < 0)
+ }
+
+ @Test fun leastWasteInventorySelectionPrefersSquarerReusableOffcutAfterAreaTie() {
+  val panel = Part(1202, "Panel", 850, 1000, 1, canRotate = false)
+  fun sheet(offcut: Offcut) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, 850, 1000, false)),
+   sheetWidth = 1000,
+   sheetHeight = 1000,
+   usedArea = 850_000L,
+   cutSteps = emptyList(),
+   offcuts = listOf(offcut)
+  )
+
+  val squareRemnant = sheet(Offcut(700, 0, 300, 500))
+  val narrowRemnant = sheet(Offcut(850, 0, 150, 1000))
+  assertEquals(squareRemnant.offcutArea, narrowRemnant.offcutArea)
+  assertEquals(150_000L, squareRemnant.offcutArea)
+  assertTrue(reusableOffcutQuality(squareRemnant) > reusableOffcutQuality(narrowRemnant))
+  assertTrue(inventorySheetSelectionComparator(0).compare(squareRemnant, narrowRemnant) < 0)
+ }
+
+ @Test fun fitAllInventorySelectionPrefersMoreDistinctPartRowsBeforeRemnantTieBreaks() {
+  val first = Part(1203, "First row", 250, 500, 2, canRotate = false)
+  val second = Part(1204, "Second row", 250, 500, 1, canRotate = false)
+  fun sheet(placements: List<Placement>) = SheetResult(
+   index = 1,
+   placements = placements,
+   sheetWidth = 1000,
+   sheetHeight = 1000,
+   usedArea = 250_000L,
+   cutSteps = emptyList(),
+   offcuts = emptyList()
+  )
+
+  val coversTwoRows = sheet(
+   listOf(
+    Placement(first, 0, 0, 250, 500, false),
+    Placement(second, 250, 0, 250, 500, false)
+   )
+  )
+  val coversOneRow = sheet(
+   listOf(
+    Placement(first, 0, 0, 250, 500, false),
+    Placement(first, 250, 0, 250, 500, false)
+   )
+  )
+  assertEquals(coversTwoRows.placements.size, coversOneRow.placements.size)
+  assertEquals(coversTwoRows.usedArea, coversOneRow.usedArea)
+  assertTrue(inventorySheetSelectionComparator(3).compare(coversTwoRows, coversOneRow) < 0)
+ }
+
+ @Test fun smallerStockPriorityStillChoosesSmallerSheetBeforeOffcutShape() {
+  val panel = Part(1205, "Panel", 500, 500, 1, canRotate = false)
+  fun sheet(width: Int, height: Int, offcut: Offcut) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, 500, 500, false)),
+   sheetWidth = width,
+   sheetHeight = height,
+   usedArea = 250_000L,
+   cutSteps = emptyList(),
+   offcuts = listOf(offcut)
+  )
+
+  val smaller = sheet(800, 800, Offcut(500, 0, 300, 500))
+  val larger = sheet(1000, 1000, Offcut(500, 0, 500, 500))
+  assertTrue(inventorySheetSelectionComparator(2).compare(smaller, larger) < 0)
+ }
+
 }

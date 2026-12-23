@@ -3518,39 +3518,12 @@ internal fun optimizeFromInventory(
             }
         }
 
-        val best = when (priority) {
-            1 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { it.sheet.cutSteps.size }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.sheetArea }
-            )
-            2 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { it.sheet.sheetArea }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-            )
-            3 -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenByDescending { candidate ->
-                        candidate.sheet.placements.map { it.part.id }.distinct().size
-                    }
-                    .thenByDescending { it.sheet.usedArea }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-            )
-            else -> candidates.minWithOrNull(
-                compareByDescending<Candidate> { it.placedCount }
-                    .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.cutSteps.size }
-                    .thenBy { it.sheet.sheetArea }
-            )
-        } ?: break
+        val sheetComparator = inventorySheetSelectionComparator(priority)
+        val best = candidates.minWithOrNull(Comparator { first, second ->
+            val placedCountOrder = second.placedCount.compareTo(first.placedCount)
+            if (placedCountOrder != 0) placedCountOrder
+            else sheetComparator.compare(first.sheet, second.sheet)
+        }) ?: break
 
         val selectedBatch = batches[best.batchIndex]
         val consumedStockId = selectedBatch.stockIds.removeAt(0)

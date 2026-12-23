@@ -1,3 +1,11 @@
+## 0.16.1 — Align inventory sheet selection with full-plan quality ranking
+- Compare every compatible remaining stock batch again after each selected sheet, using the current remaining panel set.
+- Under least-waste priority, rank equal-placement sheet candidates by unused stock area, actual saw-path length, cut count, unrecoverable scrap and reusable-offcut shape.
+- Make fit-all inventory selection preserve the distinct-part-row and placed-area priorities before remnant tie-breakers.
+- Preserve smaller-stock priority and exact physical stock IDs; do not alter the panel-entry or results UI.
+- Add regression tests for saw-path ranking, squarer reusable offcuts, fit-all row coverage and smaller-sheet priority.
+- Increase Android versionCode to 56 and versionName to 0.16.1.
+
 # Changelog
 ## 0.16.0 — Add saw-aware placement scoring while retaining the verified search
 - Preserve the exact 144-candidate schedule that produced the stable 164,462 mm five-order benchmark.

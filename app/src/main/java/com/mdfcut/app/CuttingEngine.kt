@@ -76,13 +76,17 @@ internal data class ReusableOffcutQuality(
  }
 }
 
-internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality {
- val largest = result.sheets.asSequence()
-  .flatMap { it.offcuts.asSequence() }
-  .maxWithOrNull(
-   compareBy<Offcut> { it.width.toLong() * it.height }
-    .thenBy { minOf(it.width, it.height) }
-  )
+internal fun reusableOffcutQuality(sheet: SheetResult): ReusableOffcutQuality =
+ reusableOffcutQuality(sheet.offcuts.asSequence())
+
+internal fun reusableOffcutQuality(result: CuttingResult): ReusableOffcutQuality =
+ reusableOffcutQuality(result.sheets.asSequence().flatMap { it.offcuts.asSequence() })
+
+private fun reusableOffcutQuality(offcuts: Sequence<Offcut>): ReusableOffcutQuality {
+ val largest = offcuts.maxWithOrNull(
+  compareBy<Offcut> { it.width.toLong() * it.height }
+   .thenBy { minOf(it.width, it.height) }
+ )
  return ReusableOffcutQuality(
   largestAreaMm2 = largest?.let { it.width.toLong() * it.height } ?: 0L,
   largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
@@ -100,12 +104,13 @@ internal fun totalCutCount(result: CuttingResult): Int =
  result.sheets.sumOf { it.cutSteps.size }
 
 /** Sum the actual lengths of all generated saw paths, retaining half-millimetre kerf centres. */
-internal fun totalCutLengthMm(result: CuttingResult): Double =
- result.sheets.sumOf { sheet ->
-  sheet.cutSteps.sumOf { step ->
-   kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
-  }
+internal fun totalCutLengthMm(sheet: SheetResult): Double =
+ sheet.cutSteps.sumOf { step ->
+  kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
  }
+
+internal fun totalCutLengthMm(result: CuttingResult): Double =
+ result.sheets.sumOf { totalCutLengthMm(it) }
 
 /** Least-unused-stock-area objective after accounting for every source panel. Cut count precedes MDFCut's internal scrap classification. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
@@ -151,6 +156,40 @@ internal fun cuttingResultComparator(priority: Int): Comparator<CuttingResult> =
    .thenBy { totalCutCount(it) }
   3 -> fitAllPartsComparator()
   else -> materialEfficiencyComparator()
+}
+
+/**
+ * Select the next physical stock sheet using the same objectives as the full-plan
+ * comparator. Inventory optimization evaluates one sheet at a time, so these
+ * metrics must be compared at the same per-sheet level before the next round.
+ */
+internal fun inventorySheetSelectionComparator(priority: Int): Comparator<SheetResult> = when (priority) {
+  1 -> compareByDescending<SheetResult> { it.placements.size }
+   .thenBy { totalCutCount(it) }
+   .thenBy { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+   .thenBy { it.wasteArea }
+   .thenByDescending { reusableOffcutQuality(it) }
+   .thenBy { it.sheetArea }
+  2 -> compareByDescending<SheetResult> { it.placements.size }
+   .thenBy { it.sheetArea }
+   .thenBy { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+   .thenBy { it.wasteArea }
+   .thenBy { totalCutCount(it) }
+  3 -> compareByDescending<SheetResult> { it.placements.size }
+   .thenByDescending { sheet -> sheet.placements.map { it.part.id }.distinct().size }
+   .thenByDescending { it.usedArea }
+   .thenByDescending { reusableOffcutQuality(it) }
+   .thenByDescending { it.offcutArea }
+   .thenBy { it.wasteArea }
+   .thenBy { totalCutCount(it) }
+   .thenBy { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+  else -> compareByDescending<SheetResult> { it.placements.size }
+   .thenBy { (it.sheetArea - it.usedArea).coerceAtLeast(0L) }
+   .thenBy { totalCutLengthMm(it) }
+   .thenBy { totalCutCount(it) }
+   .thenBy { it.wasteArea }
+   .thenByDescending { reusableOffcutQuality(it) }
+   .thenBy { it.sheetArea }
 }
 
 /** Return the shorter local guillotine split, or null when both cut orders tie. */
