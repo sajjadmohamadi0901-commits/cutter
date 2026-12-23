@@ -779,17 +779,22 @@ class CuttingEngineTest {
   assertTrue("Every output sheet must point to a real inventory item.", consumedIds.all { it in inventoryIds })
   result.sheets.forEach { sheet -> validate(CuttingResult(listOf(sheet), emptyList(), 3)) }
 
-  val stockMix = result.sheets.groupingBy { "\${it.sheetWidth}x\${it.sheetHeight}" }.eachCount()
+  val stockMix = result.sheets.groupingBy {
+   it.sheetWidth.toString() + "x" + it.sheetHeight
+  }.eachCount()
   val cutLengthMm = result.sheets.sumOf { sheet ->
    sheet.cutSteps.sumOf { step ->
     kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
    }
   }
+  val cutLengthFormatted = "%.0f".format(java.util.Locale.US, cutLengthMm)
   println(
-   "MDFCUT_MIXED_STOCK_100 sheets=\${result.sheets.size} placed=$placed unplaced=$unplaced" +
-    " stockMix=$stockMix panelArea=\${result.usedArea} stockArea=\${result.totalArea}" +
-    " offcutArea=\${result.reusableOffcutArea} wasteArea=\${result.wasteArea}" +
-    " cutLengthMm=\${"%.0f".format(java.util.Locale.US, cutLengthMm)} elapsedMs=$elapsedMs"
+   "MDFCUT_MIXED_STOCK_100 sheets=" + result.sheets.size +
+    " placed=" + placed + " unplaced=" + unplaced +
+    " stockMix=" + stockMix +
+    " panelArea=" + result.usedArea + " stockArea=" + result.totalArea +
+    " offcutArea=" + result.reusableOffcutArea + " wasteArea=" + result.wasteArea +
+    " cutLengthMm=" + cutLengthFormatted + " elapsedMs=" + elapsedMs
   )
  }
 
