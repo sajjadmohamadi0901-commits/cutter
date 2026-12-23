@@ -3522,6 +3522,7 @@ internal fun optimizeFromInventory(
             1 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { totalCutLengthMm(it.sheet) }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
@@ -3532,6 +3533,7 @@ internal fun optimizeFromInventory(
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { totalCutLengthMm(it.sheet) }
             )
             3 -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
@@ -3542,12 +3544,14 @@ internal fun optimizeFromInventory(
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { totalCutLengthMm(it.sheet) }
             )
             else -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
-                    .thenBy { it.sheet.wasteArea }
+                    .thenBy { totalCutLengthMm(it.sheet) }
                     .thenBy { it.sheet.cutSteps.size }
+                    .thenBy { it.sheet.wasteArea }
                     .thenBy { it.sheet.sheetArea }
             )
         } ?: break
