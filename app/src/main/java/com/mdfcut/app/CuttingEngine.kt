@@ -265,7 +265,7 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
  if (totalPieces > 500L) {
-  val legacyCandidates = List(60) { index -> (index * 13) % 100 }
+  val legacyCandidates = List(59) { index -> (index * 13) % 100 } + 6
   val sawPathCandidates = List(10) { 100 + it } + List(10) { 110 + it }
   val remnantCandidates = List(20) { index ->
    if (index % 2 == 0) 121 + index / 2 else 147 + index / 2
