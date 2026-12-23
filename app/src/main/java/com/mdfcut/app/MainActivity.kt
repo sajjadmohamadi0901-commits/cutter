@@ -4458,8 +4458,6 @@ internal fun SheetPreview(
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     }
-                    val horizontalDimensionName = if (displayWidth >= displayHeight) "طول" else "عرض"
-                    val verticalDimensionName = if (displayHeight >= displayWidth) "طول" else "عرض"
                     val horizontalValue = MeasurementUnits.fromMillimetres(
                         displayWidth,
                         unitSystem,
