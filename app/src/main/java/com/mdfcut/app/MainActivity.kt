@@ -3599,6 +3599,19 @@ internal fun optimizeFromInventory(
             .distinct()
             .count()
 
+    fun stateReusableOffcutQuality(state: SearchState): ReusableOffcutQuality {
+        val largest = state.path.asSequence()
+            .flatMap { it.sheet.offcuts.asSequence() }
+            .maxWithOrNull(
+                compareBy<Offcut> { it.width.toLong() * it.height }
+                    .thenBy { minOf(it.width, it.height) }
+            )
+        return ReusableOffcutQuality(
+            largestAreaMm2 = largest?.let { it.width.toLong() * it.height } ?: 0L,
+            largestShortSideMm = largest?.let { minOf(it.width, it.height) } ?: 0
+        )
+    }
+
     fun compareStates(a: SearchState, b: SearchState): Int {
         var comparison = remainingCount(a).compareTo(remainingCount(b))
         if (comparison != 0) return comparison
@@ -3641,6 +3654,11 @@ internal fun optimizeFromInventory(
         comparison = totalSheetArea(a).compareTo(totalSheetArea(b))
         if (comparison != 0) return comparison
         comparison = a.path.size.compareTo(b.path.size)
+        if (comparison != 0) return comparison
+
+        // When all selected objectives tie, prefer the route with the largest
+        // reusable rectangular remnant; input inventory order must not decide this.
+        comparison = stateReusableOffcutQuality(b).compareTo(stateReusableOffcutQuality(a))
         if (comparison != 0) return comparison
 
         // Stable tie-break: when complete sequences have equal aggregate quality,
