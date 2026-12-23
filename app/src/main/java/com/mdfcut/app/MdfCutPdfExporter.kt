@@ -28,6 +28,7 @@ import java.io.FileOutputStream
 import java.io.FileInputStream
 import java.util.Locale
 import kotlin.math.min
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Creates printable, shareable PDF reports and part labels without a network connection. */
