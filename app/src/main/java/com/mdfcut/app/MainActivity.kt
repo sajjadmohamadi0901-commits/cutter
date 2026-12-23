@@ -4075,6 +4075,7 @@ internal fun SheetPreview(
             Canvas(
                 Modifier
                     .fillMaxSize()
+                    .testTag("mdfcut-sheet-canvas")
                     .pointerInput(panZoomEnabled) {
                         detectTransformGestures { _, pan, gestureZoom, _ ->
                             if (panZoomEnabled) {
@@ -4148,7 +4149,7 @@ internal fun SheetPreview(
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
                 val hatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.argb(24, 118, 132, 140)
+                    color = android.graphics.Color.argb(34, 118, 132, 140)
                     strokeWidth = 0.8.dp.toPx()
                 }
                 sheet.offcuts.forEach { offcut ->
@@ -4411,20 +4412,22 @@ internal fun SheetPreview(
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create("sans-serif-bold", Typeface.NORMAL)
                 }
-                if (cutOrderVisible || highlightedCutNumber != null) {
-                    sheet.cutSteps.forEachIndexed { index, cut ->
-                        val start = mappedPoint(cut.x1Mm, cut.y1Mm)
-                        val end = mappedPoint(cut.x2Mm, cut.y2Mm)
-                        val isHighlighted = highlightedCutNumber == index + 1
-                        val cutColor = if (isHighlighted) Color(0xFFFF8F00)
-                        else if (cut.axis == CutAxis.VERTICAL) Color(0xFFD45151)
-                        else Color(0xFF426C9A)
-                        drawLine(
-                            cutColor,
-                            start,
-                            end,
-                            strokeWidth = if (isHighlighted) 3.dp.toPx() else 1.4.dp.toPx()
-                        )
+                // Saw paths are always visible in the cutting map. The toolbar toggle
+                // controls only their sequence numbers, matching CutList Optimizer.
+                sheet.cutSteps.forEachIndexed { index, cut ->
+                    val start = mappedPoint(cut.x1Mm, cut.y1Mm)
+                    val end = mappedPoint(cut.x2Mm, cut.y2Mm)
+                    val isHighlighted = highlightedCutNumber == index + 1
+                    val cutColor = if (isHighlighted) Color(0xFFFF8F00)
+                    else if (cut.axis == CutAxis.VERTICAL) Color(0xFFD45151)
+                    else Color(0xFF426C9A)
+                    drawLine(
+                        cutColor,
+                        start,
+                        end,
+                        strokeWidth = if (isHighlighted) 3.dp.toPx() else 1.35.dp.toPx()
+                    )
+                    if (cutOrderVisible || isHighlighted) {
                         cutPaint.color = if (isHighlighted) android.graphics.Color.rgb(230, 126, 0)
                         else if (cut.axis == CutAxis.VERTICAL) android.graphics.Color.rgb(190, 65, 65)
                         else android.graphics.Color.rgb(55, 96, 145)
@@ -4481,7 +4484,7 @@ internal fun SheetPreview(
                     native.drawLine(ox, bottomEdge + 2.dp.toPx(), ox, bottomDimensionY, dimensionPaint)
                     native.drawLine(rightEdge, bottomEdge + 2.dp.toPx(), rightEdge, bottomDimensionY, dimensionPaint)
                     native.drawText(
-                        horizontalDimensionName + ": " + horizontalValue,
+                        horizontalValue,
                         (ox + rightEdge) / 2f,
                         bottomDimensionY + dimensionPaint.textSize + 4.dp.toPx(),
                         dimensionPaint
@@ -4497,7 +4500,7 @@ internal fun SheetPreview(
                     native.save()
                     native.rotate(-90f, verticalTextX, (oy + bottomEdge) / 2f)
                     native.drawText(
-                        verticalDimensionName + ": " + verticalValue,
+                        verticalValue,
                         verticalTextX,
                         (oy + bottomEdge) / 2f,
                         dimensionPaint

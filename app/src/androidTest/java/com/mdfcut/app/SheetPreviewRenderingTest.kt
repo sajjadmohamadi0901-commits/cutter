@@ -1,6 +1,7 @@
 package com.mdfcut.app
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -373,6 +374,101 @@ class SheetPreviewRenderingTest {
         composeRule.onNodeWithText("ترتیب برش").assertIsDisplayed()
     }
 
+
+    @Test
+    fun sawPathsRemainVisibleWhenCutOrderNumbersAreDisabled() {
+        val sheet = SheetResult(
+            index = 1,
+            placements = listOf(
+                Placement(Part(901L, "Panel A", 500, 300, 1, false), 0, 0, 500, 300, false),
+                Placement(Part(902L, "Panel B", 500, 300, 1, false), 500, 0, 500, 300, false)
+            ),
+            sheetWidth = 1000,
+            sheetHeight = 600,
+            usedArea = 300_000L,
+            cutSteps = listOf(
+                CutStep(1, CutAxis.VERTICAL, 500.0, 0.0, 500.0, 600.0, "Panel A"),
+                CutStep(2, CutAxis.HORIZONTAL, 0.0, 300.0, 1000.0, 300.0, "Panel A")
+            ),
+            offcuts = emptyList()
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                SheetPreview(
+                    sheet = sheet,
+                    modifier = Modifier.fillMaxSize(),
+                    showDimensions = false,
+                    filledPanels = false,
+                    showCutOrder = false
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val bitmap = composeRule.onNodeWithTag("mdfcut-sheet-canvas")
+            .assertIsDisplayed()
+            .captureToImage()
+            .asAndroidBitmap()
+        var redPixels = 0
+        var bluePixels = 0
+        for (y in 0 until bitmap.height) {
+            for (x in 0 until bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                val red = android.graphics.Color.red(pixel)
+                val green = android.graphics.Color.green(pixel)
+                val blue = android.graphics.Color.blue(pixel)
+                if (red > 135 && red > green * 1.35 && red > blue * 1.2) redPixels++
+                if (blue > 95 && blue > red * 1.2 && blue > green * 1.05) bluePixels++
+            }
+        }
+        assertTrue("Vertical saw paths should stay visible without sequence numbers.", redPixels > 20)
+        assertTrue("Horizontal saw paths should stay visible without sequence numbers.", bluePixels > 20)
+    }
+
+    @Test
+    fun sharedCuttingImageIncludesTheDiagramStatisticsAndCutTable() {
+        val sheet = SheetResult(
+            index = 2,
+            placements = listOf(
+                Placement(Part(911L, "Door", 600, 400, 1, false, label = "درب"), 0, 0, 600, 400, false),
+                Placement(Part(912L, "Side", 400, 400, 1, false, label = "پهلو"), 600, 0, 400, 400, false)
+            ),
+            sheetWidth = 1000,
+            sheetHeight = 800,
+            usedArea = 400_000L,
+            cutSteps = listOf(
+                CutStep(1, CutAxis.VERTICAL, 600.0, 0.0, 600.0, 800.0, "Door"),
+                CutStep(2, CutAxis.HORIZONTAL, 0.0, 400.0, 600.0, 400.0, "Door")
+            ),
+            offcuts = listOf(Offcut(600, 400, 400, 400))
+        )
+        val bitmap = MdfCutPdfExporter.renderSheetImage(
+            sheet, "Visual regression", MeasurementUnits.MM, 0, 16
+        )
+        try {
+            assertEquals(1190, bitmap.width)
+            assertTrue(
+                "The shareable image should contain the drawing, statistics and cut table below it.",
+                bitmap.height > 1700
+            )
+            var redPixels = 0
+            var bluePixels = 0
+            for (y in 0 until bitmap.height) {
+                for (x in 0 until bitmap.width) {
+                    val pixel = bitmap.getPixel(x, y)
+                    val red = android.graphics.Color.red(pixel)
+                    val green = android.graphics.Color.green(pixel)
+                    val blue = android.graphics.Color.blue(pixel)
+                    if (red > 135 && red > green * 1.35 && red > blue * 1.2) redPixels++
+                    if (blue > 95 && blue > red * 1.2 && blue > green * 1.05) bluePixels++
+                }
+            }
+            assertTrue("Exported image should show red vertical cut paths.", redPixels > 20)
+            assertTrue("Exported image should show blue horizontal cut paths.", bluePixels > 20)
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     @Test
     fun savedStockQuantityCellIsEasyToTapAndOpensItsEditor() {

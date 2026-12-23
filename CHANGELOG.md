@@ -1,4 +1,13 @@
 # Changelog
+## 0.16.4 — Match the cutting map and PNG report to CutList-style output
+- Keep the saw paths visible on the sheet map at all times; the cut-order option now toggles only the sequence numbers, not the actual cut guide lines.
+- Use distinct red vertical and blue horizontal cut lines in the on-screen map, printed sheet and PNG export.
+- Align exported panel colours with the part-ID palette used in the on-screen preview; keep offcut hatching and dimensions visually subtle.
+- Remove redundant “length/width” words from the outside stock dimension callouts so the map shows clean numeric dimensions like the reference.
+- Redesign the shared PNG as a complete sheet result: large cutting diagram first, followed by sheet-use statistics and a cut-operation table. Keep the table compact and cap the PNG preview at 24 cuts while preserving the full cut list in the PDF report.
+- Add emulator regression checks for always-visible red/blue saw paths, the rendered PNG layout and its matching cut-line colours; upload the real emulator screenshot as a CI artifact.
+- Increase Android versionCode to 59 and versionName to 0.16.4.
+
 ## 0.16.3 — Add bounded multi-sheet beam search and preserve partial-inventory behavior
 - Replace the one-step inventory choice with a bounded three-sheet beam search that simulates alternative stock sequences before consuming the next physical sheet.
 - Rank complete routes ahead of partial routes, then aggregate the selected optimization priority across the simulated sheets: unused stock area and saw travel, fewer cuts, smaller total stock area, or fit-all coverage.
