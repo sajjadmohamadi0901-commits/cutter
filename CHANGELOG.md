@@ -1,3 +1,11 @@
+## 0.16.2 — Add bounded two-sheet inventory lookahead
+- Keep the two best immediate stock-sheet candidates, simulate their next-sheet options and compare the cumulative two-sheet sequence under the active optimization priority.
+- Sample up to four compatible stock batches by area, spanning the smallest-to-largest available sheet sizes for a controlled lookahead budget.
+- Decrement stock quantities only in the simulated branch; the real inventory consumes only the chosen first sheet and re-evaluates after every selection.
+- Preserve one-sheet-only behavior, material/thickness/grain compatibility, exact consumed stock IDs and monotonic progress reporting.
+- Add regression coverage for cumulative panel count, cumulative saw-path ranking and deterministic small/medium/large stock sampling.
+- Increase Android versionCode to 57 and versionName to 0.16.2.
+
 ## 0.16.1 — Align inventory sheet selection with full-plan quality ranking
 - Compare every compatible remaining stock batch again after each selected sheet, using the current remaining panel set.
 - Under least-waste priority, rank equal-placement sheet candidates by unused stock area, actual saw-path length, cut count, unrecoverable scrap and reusable-offcut shape.

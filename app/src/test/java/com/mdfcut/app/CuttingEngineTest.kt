@@ -1029,4 +1029,73 @@ class CuttingEngineTest {
   assertTrue(inventorySheetSelectionComparator(2).compare(smaller, larger) < 0)
  }
 
+
+ @Test fun inventoryLookaheadComparatorPrefersMorePanelsAcrossTwoSheets() {
+  val first = Part(1301, "First", 500, 500, 1, canRotate = false)
+  val second = Part(1302, "Second", 400, 400, 1, canRotate = false)
+  fun sheet(panel: Part, stock: Int) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, panel.width, panel.height, false)),
+   sheetWidth = stock,
+   sheetHeight = stock,
+   usedArea = panel.width.toLong() * panel.height,
+   cutSteps = emptyList(),
+   offcuts = emptyList()
+  )
+  val oneSheet = listOf(sheet(first, 1000))
+  val twoSheets = listOf(sheet(first, 1000), sheet(second, 800))
+  assertTrue(inventorySequenceComparator(0).compare(twoSheets, oneSheet) < 0)
+ }
+
+ @Test fun inventoryLookaheadLeastWasteComparatorUsesCumulativeSawPath() {
+  val panel = Part(1303, "Panel", 500, 500, 1, canRotate = false)
+  fun sheet(path: Double) = SheetResult(
+   index = 1,
+   placements = listOf(Placement(panel, 0, 0, 500, 500, false)),
+   sheetWidth = 1000,
+   sheetHeight = 1000,
+   usedArea = 250_000L,
+   cutSteps = listOf(CutStep(1, CutAxis.VERTICAL, 500.0, 0.0, 500.0, path, "Panel")),
+   offcuts = listOf(Offcut(500, 0, 500, 1000))
+  )
+  val shorterPlan = listOf(sheet(700.0), sheet(800.0))
+  val longerPlan = listOf(sheet(800.0), sheet(900.0))
+  assertTrue(inventorySequenceComparator(0).compare(shorterPlan, longerPlan) < 0)
+ }
+
+ @Test fun inventoryLookaheadSamplesSmallMediumAndLargeStockAreasDeterministically() {
+  val choices = listOf(
+   InventoryLookaheadBatchCandidate(9, 9_000L),
+   InventoryLookaheadBatchCandidate(4, 4_000L),
+   InventoryLookaheadBatchCandidate(8, 8_000L),
+   InventoryLookaheadBatchCandidate(1, 1_000L),
+   InventoryLookaheadBatchCandidate(6, 6_000L),
+   InventoryLookaheadBatchCandidate(2, 2_000L)
+  )
+  assertEquals(
+   listOf(1, 4, 8, 9),
+   sampleInventoryLookaheadBatchIndices(choices, maximumCandidates = 4)
+  )
+  assertEquals(
+   listOf(1, 9),
+   sampleInventoryLookaheadBatchIndices(choices, maximumCandidates = 2)
+  )
+  assertEquals(
+   listOf(6),
+   sampleInventoryLookaheadBatchIndices(choices, maximumCandidates = 1)
+  )
+ }
+
+ @Test fun inventoryLookaheadSamplingDeduplicatesBatchIdsAndValidatesLimit() {
+  val choices = listOf(
+   InventoryLookaheadBatchCandidate(2, 2_000L),
+   InventoryLookaheadBatchCandidate(2, 1_500L),
+   InventoryLookaheadBatchCandidate(3, 3_000L)
+  )
+  assertEquals(listOf(2, 3), sampleInventoryLookaheadBatchIndices(choices, maximumCandidates = 4))
+  assertThrows(IllegalArgumentException::class.java) {
+   sampleInventoryLookaheadBatchIndices(choices, maximumCandidates = 0)
+  }
+ }
+
 }
