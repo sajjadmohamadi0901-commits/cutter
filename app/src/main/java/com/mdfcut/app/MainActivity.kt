@@ -3468,6 +3468,73 @@ internal fun optimizeFromInventory(
             onProgress?.invoke(percent)
         }
     }
+
+    /*
+     * Inventory look-ahead: do not consume a sheet if doing so leaves any remaining
+     * panel without a compatible physical sheet. Area-based capacity is an optimistic
+     * upper bound, so it can reject impossible states without rejecting a valid layout.
+     */
+    fun remainingPanelsCanStillFit(
+        remainingParts: List<Part>,
+        consumedBatchIndex: Int
+    ): Boolean {
+        if (remainingParts.isEmpty()) return true
+        val available = batches.mapIndexedNotNull { index, batch ->
+            val count = batch.quantity - if (index == consumedBatchIndex) 1 else 0
+            if (count > 0) batch to count else null
+        }
+        if (available.isEmpty()) return false
+
+        fun compatible(part: Part, batch: StockBatch): Boolean {
+            val materialMatches = !considerMaterials || part.material.equals(batch.material, ignoreCase = true)
+            val grainMatches = !considerGrainDirection || part.grainDirection == "NONE" ||
+                batch.grain == "UNKNOWN" || part.grainDirection == batch.grain
+            val thicknessMatches = !considerThickness || part.thicknessMm == batch.thickness
+            return materialMatches && grainMatches && thicknessMatches
+        }
+
+        fun usableSize(batch: StockBatch): Pair<Int, Int> =
+            (batch.width - cuttingOptions.edgeTrim.left - cuttingOptions.edgeTrim.right) to
+                (batch.height - cuttingOptions.edgeTrim.top - cuttingOptions.edgeTrim.bottom)
+
+        fun canFit(part: Part, batch: StockBatch): Boolean {
+            val (usableW, usableH) = usableSize(batch)
+            if (usableW <= 0 || usableH <= 0) return false
+            fun validGap(gap: Int): Boolean =
+                gap == 0 || (gap >= kerfMm && gap - kerfMm >= cuttingOptions.minimumTrimDimensionMm)
+            fun fits(width: Int, height: Int): Boolean =
+                width <= usableW && height <= usableH &&
+                    validGap(usableW - width) && validGap(usableH - height)
+
+            if (fits(part.width, part.height)) return true
+            val rotationAllowed = part.canRotate &&
+                !(considerGrainDirection && part.grainDirection != "NONE")
+            return rotationAllowed && fits(part.height, part.width)
+        }
+
+        val requiredArea = remainingParts.sumOf { part ->
+            part.width.toLong() * part.height * part.quantity
+        }
+        val availableArea = available.sumOf { (batch, count) ->
+            val (usableW, usableH) = usableSize(batch)
+            usableW.coerceAtLeast(0).toLong() * usableH.coerceAtLeast(0) * count
+        }
+        if (requiredArea > availableArea) return false
+
+        for (part in remainingParts) {
+            var optimisticCapacity = 0L
+            for ((batch, count) in available) {
+                if (!compatible(part, batch) || !canFit(part, batch)) continue
+                val (usableW, usableH) = usableSize(batch)
+                val panelArea = part.width.toLong() * part.height
+                val perSheetUpperBound = (usableW.toLong() * usableH / panelArea).coerceAtLeast(0L)
+                optimisticCapacity += perSheetUpperBound * count
+            }
+            if (optimisticCapacity < part.quantity.toLong()) return false
+        }
+        return true
+    }
+
     onProgress?.invoke(0)
 
     while (remaining.isNotEmpty()) {
@@ -3512,6 +3579,9 @@ internal fun optimizeFromInventory(
             val beforeCount = remaining.sumOf { it.quantity }
             val afterCount = after.sumOf { it.quantity }
             if (afterCount >= beforeCount) return@mapIndexedNotNull null
+            if (!onlyOneSheet && !remainingPanelsCanStillFit(after, index)) {
+                return@mapIndexedNotNull null
+            }
             Candidate(index, firstSheet, after, beforeCount - afterCount)
             } finally {
                 reportCandidateProgress(100)
@@ -3548,11 +3618,13 @@ internal fun optimizeFromInventory(
             )
             else -> candidates.minWithOrNull(
                 compareByDescending<Candidate> { it.placedCount }
+                    // Use the smaller physical sheet when equal panel counts fit and the
+                    // remaining inventory stays feasible; preserve larger sheets for later.
+                    .thenBy { it.sheet.sheetArea }
                     .thenBy { (it.sheet.sheetArea - it.sheet.usedArea).coerceAtLeast(0L) }
                     .thenBy { totalCutLengthMm(it.sheet) }
                     .thenBy { it.sheet.cutSteps.size }
                     .thenBy { it.sheet.wasteArea }
-                    .thenBy { it.sheet.sheetArea }
             )
         } ?: break
 

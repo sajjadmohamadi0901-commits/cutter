@@ -1,4 +1,12 @@
 # Changelog
+## 0.16.2 — Look ahead across remaining stock before selecting each sheet
+- Before consuming a candidate inventory sheet, verify that every remaining panel still has at least one compatible physical sheet after material, thickness, grain, rotation, kerf and edge-trim rules.
+- Reject choices whose remaining total panel area exceeds the remaining usable stock area, or whose individual panel-row optimistic stock capacity is insufficient.
+- Under the default least-waste priority, prefer the smaller physical sheet when candidates place the same number of panels and the remaining inventory stays feasible; preserve larger sheets for panels that need them.
+- Add regression coverage for using two full 2800×2070 sheets followed by a smaller 1500×2070 sheet, and for preserving a large sheet when smaller stock cannot take a remaining large panel.
+- Keep the existing 188-candidate per-sheet optimizer and all previous rotation, kerf, trim, grain, material and thickness constraints.
+- Increase Android versionCode to 57 and versionName to 0.16.2.
+
 ## 0.16.1 — Verify multi-sheet inventory fill and compare saw travel across stock batches
 - Extend inventory candidate ranking to use measured saw-path length as a tie-breaker: after cut count for the fewer-cuts priority, after the primary stock/area criteria for other priorities, and immediately after unused area for least-waste.
 - Preserve the existing 188-candidate sheet optimizer, physical stock identity, kerf handling, rotation rules and the selected priority's main objective.
