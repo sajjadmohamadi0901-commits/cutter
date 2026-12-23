@@ -2,7 +2,7 @@
 
 MDFCut is an independent, offline-first Android application for rectangular sheet cutting on a panel saw (دورکن / پنل‌بر). The interface supports Persian, English, Arabic and Turkish; dimensions are stored internally in millimetres.
 
-## Current version — 0.16.0
+## Current version — 0.16.1
 
 ### Part and stock tables
 - Enter parts and available stock directly in compact editable tables.
@@ -23,7 +23,7 @@ MDFCut is an independent, offline-first Android application for rectangular shee
 - When layouts otherwise tie, the optimizer prefers larger, squarer reusable offcuts, making future stock reuse easier.
 - Candidate layouts are evaluated incrementally: only the current best layout is retained, and physical panel quantities are expanded once per part ordering and reused across its search modes to reduce allocation and peak memory.
 - The calculation control reports monotonic live progress while each candidate ordering and physical panel is evaluated; inventory-search progress reaches 100% when the search finishes.
-- Inventory sheet selection evaluates the next single-sheet layout for each stock batch, compares placed quantity, unused area, cut count or stock size according to the selected priority, then repeats with the remaining panels.
+- Inventory sheet selection ranks first-sheet candidates, then performs a bounded two-sheet lookahead for the two strongest choices on jobs of up to 500 panels and at most eight stock batches. It chooses the first sheet by the best two-sheet continuation, consumes only that physical stock ID, and recalculates after each sheet. Single-sheet mode remains unchanged.
 - Every selected cutting plan is checked for panel/offcut overlap, trim-boundary violations, panel-rotation consistency, used-area consistency, trim-area consistency and cut-line geometry. Rectangle overlap checks use a sweep line with compressed Y intervals.
 - Unplaced panels show a reason: stock compatibility mismatch, size/trim/kerf restriction, single-sheet mode or insufficient compatible inventory.
 - The part-entry grid displays at least five vertically stacked editable rows, automatically adds a blank row when the last row is completed, and keeps dimensions, quantity, banding, label, optional material and grain controls inside the screen width in right-to-left column order, matching CutList Optimizer; empty input cells show no leftover placeholder words; numeric values are right-aligned while digit strings retain normal numeric order; quantity starts blank and keyboard Next moves between input fields.
@@ -85,7 +85,7 @@ For local signed builds, set `ANDROID_KEYSTORE_FILE` to the `.p12` file path, `A
 - Cloud project synchronization is not implemented yet; existing local projects remain usable and can be transferred through the JSON backup/restore workflow.
 - The original app's server-side calculation option is intentionally omitted because MDFCut is designed to run offline.
 - Optimization evaluates multiple deterministic part-ordering and split-direction strategies, with optional rotation minimization and three stock-selection objectives; it remains a heuristic, not a globally optimal search.
-- The stock selector first maximizes the number of parts placed on a sheet, then applies the selected waste, cut-count or smaller-stock priority.
+- Inventory stock selection uses bounded one-sheet lookahead: among the two strongest first-sheet candidates, it compares the best next-sheet continuation. The final result remains heuristic, not a proof of global optimality.
 - Input validation limits a calculation to 5,000 physical panels and rejects unsafe dimension, kerf and quantity values before the optimizer expands parts.
 - Panel-saw cut sequence is theoretical; fences, clamps, support rules and machine-specific safety constraints are not fully modelled. Verify plans with the actual operator and machine before production.
 - The default edge-band preset applies a common band type when no per-edge choice is defined; per-edge overrides are supported.
