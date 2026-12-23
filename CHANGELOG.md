@@ -1,4 +1,12 @@
 # Changelog
+## 0.16.3 — Add bounded multi-sheet beam search and preserve partial-inventory behavior
+- Replace the one-step inventory choice with a bounded three-sheet beam search that simulates alternative stock sequences before consuming the next physical sheet.
+- Rank complete routes ahead of partial routes, then aggregate the selected optimization priority across the simulated sheets: unused stock area and saw travel, fewer cuts, smaller total stock area, or fit-all coverage.
+- Preserve larger sheets for panels that need them and use a stable larger-first tie-break when equally efficient sequences leave a smaller final sheet.
+- Fix the 0.16.2 feasibility filter so it does not reject all progress when the inventory cannot satisfy the full order; in that case, retain the best partial plan, including grain-mismatch and limited-quantity scenarios.
+- Add regression tests for full-sequence stock use, partial-order fallback and legacy grain/quantity behavior.
+- Increase Android versionCode to 58 and versionName to 0.16.3.
+
 ## 0.16.2 — Look ahead across remaining stock before selecting each sheet
 - Before consuming a candidate inventory sheet, verify that every remaining panel still has at least one compatible physical sheet after material, thickness, grain, rotation, kerf and edge-trim rules.
 - Reject choices whose remaining total panel area exceeds the remaining usable stock area, or whose individual panel-row optimistic stock capacity is insufficient.
