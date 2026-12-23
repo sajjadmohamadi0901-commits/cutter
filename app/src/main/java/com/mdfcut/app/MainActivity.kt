@@ -3578,17 +3578,26 @@ internal fun optimizeFromInventory(
             }
         )
 
-        val firstChosenSheet = bestPlan.sheets.firstOrNull() ?: break
-        val consumedStockId = firstChosenSheet.sourceStockId ?: break
-        val selectedBatchIndex = batches.indexOfFirst { consumedStockId in it.stockIds }
-        if (selectedBatchIndex < 0 || stockCounts[selectedBatchIndex] <= 0) break
+        if (bestPlan.sheets.isEmpty()) break
+        var committedAnySheet = false
+        // The winning lookahead path already contains valid sequential layouts. Commit
+        // that short path as a unit instead of recalculating the same next sheet again.
+        for (plannedSheet in bestPlan.sheets) {
+            if (remaining.isEmpty() || stockCounts.none { it > 0 }) break
+            val consumedStockId = plannedSheet.sourceStockId ?: break
+            val selectedBatchIndex = batches.indexOfFirst { consumedStockId in it.stockIds }
+            if (selectedBatchIndex < 0 || stockCounts[selectedBatchIndex] <= 0) break
 
-        stockCounts = stockCounts.toMutableList().also { it[selectedBatchIndex]-- }
-        chosenSheets += firstChosenSheet.copy(index = chosenSheets.size + 1)
-        remaining = subtractPlacedParts(remaining, listOf(firstChosenSheet))
-        completedRounds++
+            stockCounts = stockCounts.toMutableList().also { it[selectedBatchIndex]-- }
+            chosenSheets += plannedSheet.copy(index = chosenSheets.size + 1)
+            remaining = subtractPlacedParts(remaining, listOf(plannedSheet))
+            completedRounds++
+            committedAnySheet = true
 
-        reportProgress(completedRounds / maximumRounds.toDouble())
+            reportProgress(completedRounds / maximumRounds.toDouble())
+            if (onlyOneSheet) break
+        }
+        if (!committedAnySheet) break
         if (onlyOneSheet) break
     }
 
