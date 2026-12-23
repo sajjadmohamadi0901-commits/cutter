@@ -3769,7 +3769,11 @@ internal fun optimizeFromInventory(
             }
             if (expanded.isEmpty()) break
 
-            val unique = expanded.distinctBy(::stateSignature)
+            // Several paths can reach the same remaining parts and stock counts,
+            // yet leave different reusable offcuts. Rank those equivalent states
+            // before deduplication so input inventory order cannot discard the better path.
+            val unique = expanded.groupBy(::stateSignature).values
+                .mapNotNull { equivalentStates -> equivalentStates.minWithOrNull(::compareStates) }
                 .sortedWith(::compareStates)
             terminalStates += unique.filter { it.remaining.isEmpty() }
             frontier = unique.filter { it.remaining.isNotEmpty() }.take(beamWidth)
