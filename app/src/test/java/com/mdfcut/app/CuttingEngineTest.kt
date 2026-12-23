@@ -511,12 +511,51 @@ class CuttingEngineTest {
   )
  }
 
- @Test fun supplementalFortyEightSearchRunsCoverThreeAdditionalOrderingsAndFourSplits() {
-  val pairs = (0 until 48).map { placementOrderingAndSplitFor(it, 3, 4) }
-  assertEquals((0 until 3).toSet(), pairs.map { it.first }.toSet())
-  assertEquals((0 until 4).toSet(), pairs.map { it.second }.toSet())
-  assertEquals(12, pairs.toSet().size)
-  assertTrue(pairs.groupingBy { it }.eachCount().values.all { it == 4 })
+ @Test fun supplementalFortyEightSearchRunsRefineTheWinningSplitAcrossThreeOrderings() {
+  for (preferredSplit in 0..3) {
+   val pairs = (0 until 48).map {
+    placementSupplementalOrderingAndSplitFor(it, 3, preferredSplit)
+   }
+   assertEquals((0 until 3).toSet(), pairs.map { it.first }.toSet())
+   assertEquals(setOf(preferredSplit), pairs.map { it.second }.toSet())
+   assertEquals(3, pairs.toSet().size)
+   assertTrue(pairs.groupingBy { it }.eachCount().values.all { it == 16 })
+  }
+ }
+
+ @Test fun remnantAwareRefinementChoosesTheBestBaselineSplitDeterministically() {
+  fun candidate(sheetCount: Int): CuttingResult {
+   val sheets = (1..sheetCount).map { index ->
+    SheetResult(
+     index = index,
+     placements = emptyList(),
+     sheetWidth = 1000,
+     sheetHeight = 1000,
+     usedArea = 0L,
+     cutSteps = emptyList(),
+     offcuts = emptyList()
+    )
+   }
+   return CuttingResult(sheets, emptyList(), kerf = 3)
+  }
+
+  assertEquals(
+   1,
+   preferredPlacementSplitIndex(
+    listOf(candidate(3), candidate(1), candidate(2)),
+    materialEfficiencyComparator()
+   )
+  )
+  assertEquals(
+   0,
+   preferredPlacementSplitIndex(
+    listOf(candidate(2), candidate(2)),
+    materialEfficiencyComparator()
+   )
+  )
+  assertThrows(IllegalArgumentException::class.java) {
+   preferredPlacementSplitIndex(emptyList(), materialEfficiencyComparator())
+  }
  }
 
  @Test fun remnantAwareScoreModesPreserveLegacyPairsAndAddOffcutPairs() {
