@@ -1154,7 +1154,8 @@ class CuttingEngineTest {
   val placed = result.sheets.flatMap { it.placements }
   val unplaced = result.unplaced.sumOf { it.quantity }
   assertEquals("All 100 physical panels must be accounted for.", 100, placed.size + unplaced)
-  assertTrue("The mixed inventory must place a substantial majority of the workload.", placed.size >= 90)
+  assertEquals("All 100 mixed panels should fit within the compatible stock inventory.", 0, unplaced)
+  assertEquals(100, placed.size)
   assertEquals(placed.size, placed.map { it.part.id }.toSet().size)
   assertTrue(result.sheets.mapNotNull { it.sourceStockId }.toSet().size == result.sheets.size)
   assertTrue(result.sheets.all { it.sourceStockId in inventory.map { stock -> stock.id } })
@@ -1166,6 +1167,8 @@ class CuttingEngineTest {
    assertEquals(source.edgeLeft, placement.part.edgeLeft)
    assertEquals(source.edgeBottom, placement.part.edgeBottom)
    assertEquals(source.edgeRight, placement.part.edgeRight)
+   assertEquals(source.grainDirection, placement.part.grainDirection)
+   if (source.grainDirection != "NONE") assertFalse("Defined grain direction must prevent 90-degree rotation.", placement.rotated)
   }
   assertTrue(placed.any { it.part.edgeTop == "PVC" || it.part.edgeLeft == "PVC" ||
    it.part.edgeBottom == "PVC" || it.part.edgeRight == "PVC" })
