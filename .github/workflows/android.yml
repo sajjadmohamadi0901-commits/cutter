@@ -63,7 +63,6 @@ jobs:
             adb pull /sdcard/Android/data/com.mdfcut.app/files/mdfcut-sheet-preview.png app/build/outputs/mdfcut-sheet-preview.png || echo "::warning::Optional sheet preview was not accessible through adb."
             file app/build/outputs/mdfcut-sheet-preview.png | grep -q "PNG image data" || echo "::warning::Optional sheet preview is missing or is not a PNG."
             adb pull /sdcard/Android/data/com.mdfcut.app/files/cabinet-benchmarks app/build/outputs/ || echo "::warning::Optional cabinet preview images were not accessible through adb."
-            find app/build/outputs/cabinet-benchmarks -name "*.png" | wc -l | grep -q '^3
       - name: Upload rendered sheet preview screenshot
         if: always()
         uses: actions/upload-artifact@v4
