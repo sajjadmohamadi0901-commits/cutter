@@ -3492,11 +3492,7 @@ internal fun optimizeFromInventory(
             batches.size <= 12 -> 4
             else -> 2
         }
-        val maximumSearchNodes = (0 until depth).sumOf { level ->
-            var nodesAtLevel = 1L
-            repeat(level) { nodesAtLevel *= beamWidth.toLong() }
-            nodesAtLevel
-        }.coerceAtLeast(1L).toDouble()
+        val maximumSearchNodes = inventoryLookaheadNodeBudget(depth, beamWidth).toDouble()
         var expandedSearchNodes = 0
 
         val initial = InventorySearchNode(

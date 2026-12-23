@@ -1,7 +1,7 @@
 # Changelog
 ## 0.16.3 — Stabilize inventory order and benchmark 100 panels across mixed stock
 - Canonicalize stock-batch order by sheet area, dimensions and stock metadata; sort physical stock IDs so shuffled inventory rows cannot alter tied choices.
-- Correct inventory-search progress accounting for the full bounded beam tree rather than a depth × width estimate.
+- Correct inventory-search progress accounting using the exact upper bound on expanded frontier states.
 - Add a 100-unique-panel benchmark using three physical sheet sizes; assert every panel is accounted for, all are placed, and consumed stock IDs are valid and unique.
 - Add a regression test proving identical physical stock rows are selected in stable ID order independent of inventory row order.
 - Update lookahead documentation without changing the simple input or results screens.

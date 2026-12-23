@@ -238,4 +238,12 @@ class InventoryLookaheadTest {
         assertEquals("stock-a", originalOrder.sheets.single().sourceStockId)
         assertEquals(originalOrder.sheets.single(), reversedOrder.sheets.single())
     }
+
+    @Test
+    fun inventorySearchProgressBudgetMatchesExpandedBeamFrontier() {
+        assertEquals(1, inventoryLookaheadNodeBudget(1, 3))
+        assertEquals(4, inventoryLookaheadNodeBudget(2, 3))
+        assertEquals(7, inventoryLookaheadNodeBudget(3, 3))
+        assertEquals(9, inventoryLookaheadNodeBudget(3, 4))
+    }
 }

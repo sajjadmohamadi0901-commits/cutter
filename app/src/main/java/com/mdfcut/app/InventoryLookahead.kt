@@ -147,3 +147,12 @@ internal fun inventoryLookaheadDepth(
     val plannedDepth = if (distinctStockTypes in 1..3) 3 else 2
     return minOf(plannedDepth, availableSheetCount)
 }
+
+
+/** Upper bound on the number of frontier states expanded by the bounded beam search. */
+internal fun inventoryLookaheadNodeBudget(maxDepth: Int, beamWidth: Int): Int {
+    require(maxDepth > 0) { "Lookahead depth must be positive." }
+    require(beamWidth > 0) { "Lookahead beam width must be positive." }
+    // The root expands once; each later level expands at most beamWidth retained states.
+    return 1 + (maxDepth - 1) * beamWidth
+}
