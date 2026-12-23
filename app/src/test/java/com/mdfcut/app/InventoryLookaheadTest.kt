@@ -151,4 +151,41 @@ class InventoryLookaheadTest {
         assertEquals(1L, planned.sheets[0].placements.single().part.id)
         assertEquals(2L, planned.sheets[1].placements.single().part.id)
     }
+
+    @Test
+    fun inventoryLookaheadUsesThreeSheetsForSmallMixedInventories() {
+        assertEquals(3, inventoryLookaheadDepth(false, 3, 10))
+        assertEquals(3, inventoryLookaheadDepth(false, 6, 3))
+        assertEquals(2, inventoryLookaheadDepth(false, 7, 10))
+        assertEquals(2, inventoryLookaheadDepth(false, 12, 2))
+        assertEquals(1, inventoryLookaheadDepth(false, 3, 1))
+        assertEquals(1, inventoryLookaheadDepth(true, 3, 10))
+        assertEquals(1, inventoryLookaheadDepth(false, 0, 0))
+    }
+
+    @Test
+    fun optimizerUsesThreeDistinctStockSheetsToPlaceAllThreePanels() {
+        val result = optimizeFromInventory(
+            inventory = listOf(
+                StoredOffcut(id = "stock-a", widthMm = 283, heightMm = 90),
+                StoredOffcut(id = "stock-b", widthMm = 310, heightMm = 120),
+                StoredOffcut(id = "stock-c", widthMm = 230, heightMm = 210)
+            ),
+            parts = listOf(
+                Part(11, "Panel A", 279, 80, 1, false),
+                Part(12, "Panel B", 300, 110, 1, false),
+                Part(13, "Panel C", 220, 200, 1, false)
+            ),
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+
+        assertTrue(result.unplaced.isEmpty())
+        assertEquals(3, result.sheets.size)
+        assertEquals(setOf("stock-a", "stock-b", "stock-c"), result.sheets.mapNotNull { it.sourceStockId }.toSet())
+        assertEquals(setOf(11L, 12L, 13L), result.sheets.flatMap { sheet ->
+            sheet.placements.map { it.part.id }
+        }.toSet())
+        assertEquals(3, result.sheets.sumOf { it.placements.size })
+    }
 }

@@ -130,3 +130,20 @@ internal fun inventorySearchComparator(priority: Int): Comparator<InventorySearc
         }
         0
     }
+
+
+/**
+ * One-sheet analysis never performs lookahead. Small mixed inventories can afford a
+ * three-sheet horizon; large inventories retain a two-sheet horizon to bound work.
+ */
+internal fun inventoryLookaheadDepth(
+    onlyOneSheet: Boolean,
+    distinctStockTypes: Int,
+    availableSheetCount: Int
+): Int {
+    require(distinctStockTypes >= 0) { "Stock type count cannot be negative." }
+    require(availableSheetCount >= 0) { "Available stock count cannot be negative." }
+    if (onlyOneSheet || availableSheetCount == 0) return 1
+    val plannedDepth = if (distinctStockTypes in 1..6) 3 else 2
+    return minOf(plannedDepth, availableSheetCount)
+}

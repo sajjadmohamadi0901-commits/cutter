@@ -3473,7 +3473,7 @@ internal fun optimizeFromInventory(
         // One-sheet requests stay greedy. Full jobs use a bounded two-sheet lookahead:
         // every available stock type is checked for the first sheet, then the best few
         // first-sheet choices are checked against the remaining inventory and panels.
-        val depth = if (onlyOneSheet) 1 else minOf(2, stockCounts.sum())
+        val depth = inventoryLookaheadDepth(onlyOneSheet, batches.size, stockCounts.sum())
         val beamWidth = when {
             batches.size <= 4 -> batches.size.coerceAtLeast(1)
             batches.size <= 12 -> 4

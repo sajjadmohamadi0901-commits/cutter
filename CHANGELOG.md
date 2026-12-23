@@ -1,4 +1,10 @@
 # Changelog
+## 0.16.2 — Add three-sheet lookahead for small mixed inventories
+- Extend bounded inventory planning to a three-sheet horizon when there are up to six distinct stock sizes; keep large inventories capped at two sheets and preserve one-sheet mode.
+- Add depth-policy coverage and a real three-size stock test requiring all three physical sheets to place all three panels.
+- Keep the prior two-sheet reservation tests, 279×8 mm kerf-clearance test, existing geometry search, UI and exports unchanged.
+- Increase Android versionCode to 57 and versionName to 0.16.2.
+
 ## 0.16.1 — Add bounded multi-sheet inventory lookahead
 - Replace purely greedy stock selection with a deterministic two-sheet beam lookahead; evaluate every available stock batch for the first sheet, then test the strongest few choices against the remaining pieces and stock.
 - Prefer complete placement and fewer consumed sheets first, then front-load panel placement on earlier sheets; retain the selected optimization priority for waste, cut count, smaller stock, or fit-all ranking.
