@@ -1,4 +1,11 @@
 # Changelog
+## 0.16.1 — Verify multi-sheet inventory fill and compare saw travel across stock batches
+- Extend inventory candidate ranking to use measured saw-path length as a tie-breaker: after cut count for the fewer-cuts priority, after the primary stock/area criteria for other priorities, and immediately after unused area for least-waste.
+- Preserve the existing 188-candidate sheet optimizer, physical stock identity, kerf handling, rotation rules and the selected priority's main objective.
+- Add a three-sheet inventory regression using three 2800×2070 boards and five 1397×2070 panels with a 3 mm kerf: the first two sheets must each hold two panels, and the third must leave a reusable 1400×2070 half-sheet.
+- Verify all five panels are placed, exactly three stock IDs are consumed, and the third-sheet remnant is reported with its exact area.
+- Increase Android versionCode to 56 and versionName to 0.16.1.
+
 ## 0.16.0 — Add saw-aware placement scoring while retaining the verified search
 - Preserve the exact 144-candidate schedule that produced the stable 164,462 mm five-order benchmark.
 - Add 44 deterministic objectives that score the actual local cut count and saw-path length for the split direction selected by each candidate.
