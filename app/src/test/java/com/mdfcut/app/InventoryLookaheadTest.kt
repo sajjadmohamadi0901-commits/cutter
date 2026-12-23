@@ -103,7 +103,7 @@ class InventoryLookaheadTest {
         val result = optimizeFromInventory(
             inventory = listOf(
                 StoredOffcut(id = "too-small", widthMm = 100, heightMm = 100),
-                StoredOffcut(id = "correct-sheet", widthMm = 280, heightMm = 210)
+                StoredOffcut(id = "correct-sheet", widthMm = 283, heightMm = 210)
             ),
             parts = listOf(Part(279, "Thin panel", 279, 8, 1, true)),
             kerfMm = 3,
