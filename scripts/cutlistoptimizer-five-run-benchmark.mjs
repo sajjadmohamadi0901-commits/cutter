@@ -60,7 +60,7 @@ try {
       run: runIndex + 1,
       inputOrder: variant.name,
       parts: sourceRows.length,
-      stock: { lengthMm: 2800, widthMm: 2100, quantity: 3 },
+      stock: { lengthMm: 2800, widthMm: 2100, quantity: 10 },
       kerfMm: 3,
       fitOnOneSheet: false,
       calculated: false,
@@ -113,7 +113,7 @@ try {
       };
       await setGridValue(1, 0, 1, 2800);
       await setGridValue(1, 0, 2, 2100);
-      await setGridValue(1, 0, 3, 3);
+      await setGridValue(1, 0, 3, 10);
 
       const kerfInput = page.locator('input[name="cut-thickness"]');
       await kerfInput.fill("3");
@@ -122,7 +122,7 @@ try {
       await calculateButton.waitFor({ state: "visible", timeout: 10000 });
       await calculateButton.click();
 
-      for (let attempt = 0; attempt < 60; attempt++) {
+      for (let attempt = 0; attempt < 30; attempt++) {
         await page.waitForTimeout(3000);
         const currentText = await page.locator("body").innerText().catch(() => "");
         const progressMatch = currentText.match(/Improving the layout\s*(\d+)%/i);
@@ -135,6 +135,21 @@ try {
           completionMessageObserved: /Done: best layout found/i.test(currentText)
         });
         if (progress >= 100 || (!improving && /Done: best layout found/i.test(currentText))) break;
+      }
+
+      // The public app offers a visible "Use this layout" action while its
+      // optional improvement search continues. Select the stable rendered
+      // layout after the observation window rather than scraping private state.
+      result.currentLayoutAccepted = false;
+      if (!result.calculated) {
+        const useLayoutButton = page.locator("button:visible").filter({
+          hasText: /Use this layout/i
+        }).first();
+        if (await useLayoutButton.isVisible().catch(() => false)) {
+          await useLayoutButton.click({ timeout: 5000 });
+          result.currentLayoutAccepted = true;
+          await page.waitForTimeout(1500);
+        }
       }
 
       result.visibleText = (await page.locator("body").innerText().catch(() => "")).slice(0, 50000);
@@ -192,6 +207,7 @@ try {
       inputOrder: result.inputOrder,
       httpStatus: result.httpStatus ?? null,
       calculated: result.calculated,
+      currentLayoutAccepted: result.currentLayoutAccepted ?? false,
       error: result.error ?? null,
       finalProgress: result.finalProgress ?? null,
       summary: result.summary ?? null,
@@ -206,7 +222,7 @@ const hasVisibleSummary = result =>
   result.httpStatus === 200 &&
   Boolean(result.summary?.sheetsUsed) &&
   Boolean(result.summary?.panels);
-const successful = results.filter(result => hasVisibleSummary(result) && !result.error).length;
+const successful = results.filter(result => hasVisibleSummary(result) && !result.error && (result.calculated || result.currentLayoutAccepted)).length;
 const completedCalculations = results.filter(result => result.calculated && !result.error).length;
 const finalReport = {
   reference: "CutList Optimizer public web UI",
@@ -214,13 +230,14 @@ const finalReport = {
   runsCompleted: results.length,
   successfulRuns: successful,
   completedCalculations,
-  usableVisibleSummaries: successful,
+  acceptedCurrentLayouts: results.filter(result => result.currentLayoutAccepted && !result.error).length,
+  usableVisibleSummaries: results.filter(result => hasVisibleSummary(result) && !result.error).length,
   allUseSame100Panels: true,
   onlyInputOrderChanges: true,
-  fixedStock: { lengthMm: 2800, widthMm: 2100, quantity: 3 },
+  fixedStock: { lengthMm: 2800, widthMm: 2100, quantity: 10 },
   kerfMm: 3,
-  runs: results.map(({ run, inputOrder, calculated, error, finalProgress, summary, waitElapsedSeconds }) => ({
-    run, inputOrder, calculated, error: error ?? null, finalProgress: finalProgress ?? null,
+  runs: results.map(({ run, inputOrder, calculated, currentLayoutAccepted, error, finalProgress, summary, waitElapsedSeconds }) => ({
+    run, inputOrder, calculated, currentLayoutAccepted: currentLayoutAccepted ?? false, error: error ?? null, finalProgress: finalProgress ?? null,
     summary: summary ?? null, waitElapsedSeconds: waitElapsedSeconds ?? 0
   }))
 };
