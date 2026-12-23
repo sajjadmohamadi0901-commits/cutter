@@ -144,6 +144,6 @@ internal fun inventoryLookaheadDepth(
     require(distinctStockTypes >= 0) { "Stock type count cannot be negative." }
     require(availableSheetCount >= 0) { "Available stock count cannot be negative." }
     if (onlyOneSheet || availableSheetCount == 0) return 1
-    val plannedDepth = if (distinctStockTypes in 1..6) 3 else 2
+    val plannedDepth = if (distinctStockTypes in 1..3) 3 else 2
     return minOf(plannedDepth, availableSheetCount)
 }

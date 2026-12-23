@@ -155,8 +155,8 @@ class InventoryLookaheadTest {
     @Test
     fun inventoryLookaheadUsesThreeSheetsForSmallMixedInventories() {
         assertEquals(3, inventoryLookaheadDepth(false, 3, 10))
-        assertEquals(3, inventoryLookaheadDepth(false, 6, 3))
-        assertEquals(2, inventoryLookaheadDepth(false, 7, 10))
+        assertEquals(2, inventoryLookaheadDepth(false, 4, 10))
+        assertEquals(2, inventoryLookaheadDepth(false, 6, 3))
         assertEquals(2, inventoryLookaheadDepth(false, 12, 2))
         assertEquals(1, inventoryLookaheadDepth(false, 3, 1))
         assertEquals(1, inventoryLookaheadDepth(true, 3, 10))
