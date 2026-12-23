@@ -3496,8 +3496,8 @@ internal fun optimizeFromInventory(
             fingerprint = { node ->
                 val partKey = node.remainingParts
                     .sortedBy { it.id }
-                    .joinToString(",") { "\${it.id}:\${it.quantity}" }
-                "$partKey#\${node.remainingStockCounts.joinToString(",")}"
+                    .joinToString(",") { it.id.toString() + ":" + it.quantity }
+                partKey + "#" + node.remainingStockCounts.joinToString(",")
             },
             expand = { node ->
                 if (node.remainingParts.isEmpty()) {
