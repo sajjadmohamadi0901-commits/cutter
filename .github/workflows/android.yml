@@ -58,16 +58,10 @@ jobs:
           emulator-boot-timeout: 600
           script: |
             gradle connectedDebugAndroidTest
-      - name: Copy rendered sheet preview screenshot from emulator
-        if: always()
-        run: |
-          mkdir -p app/build/outputs
-          if adb exec-out run-as com.mdfcut.app cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png 2>/dev/null && test -s app/build/outputs/mdfcut-sheet-preview.png; then
-            echo "Saved emulator sheet preview screenshot."
-          else
-            rm -f app/build/outputs/mdfcut-sheet-preview.png
-            echo "::warning::The emulator did not produce the sheet preview screenshot."
-          fi
+            mkdir -p app/build/outputs
+            adb exec-out run-as com.mdfcut.app cat files/mdfcut-sheet-preview.png > app/build/outputs/mdfcut-sheet-preview.png
+            test -s app/build/outputs/mdfcut-sheet-preview.png
+            echo "Saved emulator sheet preview screenshot while the emulator is running."
       - name: Upload rendered sheet preview screenshot
         if: always()
         uses: actions/upload-artifact@v4
