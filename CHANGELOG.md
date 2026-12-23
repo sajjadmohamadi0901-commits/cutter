@@ -1,4 +1,14 @@
 # Changelog
+## 2.01 — Reusable-offcut-aware placement scoring
+- Add two placement-score features that estimate the largest reusable remnant left by each candidate split: remnant area and its short side.
+- Preserve the established first 224 candidate scores and replace the supplemental 48 scoring modes with remnant-aware pairs for jobs up to 500 panels.
+- Keep the 100-candidate cap for larger jobs, sampled as 60 legacy, 20 saw-path and 20 remnant-aware scoring candidates.
+- Keep all prior cut geometry, kerf, trim, rotation, grain, inventory-axis, stock identity, and layout-validation rules.
+- Add deterministic unit tests for horizontal-first versus vertical-first remnant geometry, legacy score compatibility, new feature coverage, and the large-job budget.
+- Extend benchmark output coverage through the existing 100 seeded random workshop datasets, three-sheet/100-panel fixture, 279 × 8 cm inventory regression, and three 10-metre cabinetry jobs.
+- Keep the simple table-based UI unchanged. This is a development candidate pending CI and benchmark verification, not a published store release.
+- Set Android versionName to 2.01 and versionCode to 201.
+
 ## 2.00 — Adaptive optimizer candidate
 - Preserve the verified 224-candidate search schedule and add up to 48 deterministic candidates across constrained-orientation and repeated-row quantity orderings for jobs up to 500 panels.
 - Keep the bounded 100-candidate search for larger orders.
