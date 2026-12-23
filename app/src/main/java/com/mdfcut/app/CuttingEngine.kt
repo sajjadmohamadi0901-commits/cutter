@@ -322,6 +322,18 @@ internal fun placementOrderingAndSplitFor(
  return (pairIndex / splitCount) to (pairIndex % splitCount)
 }
 
+/** Distribute remnant-aware refinement across every supplemental ordering on a winning split. */
+internal fun placementSupplementalOrderingAndSplitFor(
+ strategyIndex: Int,
+ orderingCount: Int,
+ preferredSplitIndex: Int
+): Pair<Int, Int> {
+ require(strategyIndex >= 0) { "Strategy index cannot be negative." }
+ require(orderingCount > 0) { "Ordering count must be positive." }
+ require(preferredSplitIndex >= 0) { "Preferred split index cannot be negative." }
+ return (strategyIndex % orderingCount) to preferredSplitIndex
+}
+
 /**
  * Deterministic guillotine optimizer. It evaluates several part orderings and, when the
  * operator has no cut-direction preference, four split strategies including the locally
@@ -503,6 +515,7 @@ object CuttingEngine {
    ordered.flatMap { part -> List(part.quantity) { part.copy(quantity = 1) } }
   }
   var bestResult: CuttingResult? = null
+  val bestResultBySplit = arrayOfNulls<CuttingResult>(splitStrategies.size)
   val totalCandidates = scoringModes.size.coerceAtLeast(1)
   var completedCandidates = 0
   var lastReportedProgress = 0
@@ -523,9 +536,23 @@ object CuttingEngine {
      strategyIndex, legacyOrderings.size, splitStrategies.size
     )
    } else if (supplementalOrderings.isNotEmpty()) {
-    val (supplementalOrderIndex, supplementalSplitIndex) = placementOrderingAndSplitFor(
-     strategyIndex - legacyCandidateCount, supplementalOrderings.size, splitStrategies.size
-    )
+    val preferredSplitIndex = bestResultBySplit.indices.minWithOrNull { left, right ->
+     val leftResult = bestResultBySplit[left]
+     val rightResult = bestResultBySplit[right]
+     when {
+      leftResult == null && rightResult == null -> left.compareTo(right)
+      leftResult == null -> 1
+      rightResult == null -> -1
+      else -> comparator.compare(leftResult, rightResult).takeIf { it != 0 }
+       ?: left.compareTo(right)
+     }
+    } ?: 0
+    val (supplementalOrderIndex, supplementalSplitIndex) =
+     placementSupplementalOrderingAndSplitFor(
+      strategyIndex - legacyCandidateCount,
+      supplementalOrderings.size,
+      preferredSplitIndex
+     )
     (legacyOrderings.size + supplementalOrderIndex) to supplementalSplitIndex
    } else {
     placementOrderingAndSplitFor(
@@ -544,6 +571,10 @@ object CuttingEngine {
    ) { partFraction -> reportProgress(partFraction) }
    completedCandidates++
    reportProgress(1.0)
+   val currentBestForSplit = bestResultBySplit[splitIndex]
+   if (currentBestForSplit == null || comparator.compare(candidate, currentBestForSplit) < 0) {
+    bestResultBySplit[splitIndex] = candidate
+   }
    val currentBest = bestResult
    if (currentBest == null || comparator.compare(candidate, currentBest) < 0) {
     bestResult = candidate
