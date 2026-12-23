@@ -1,4 +1,13 @@
 # Changelog
+## 2.02 — Adaptive best-split refinement
+- Keep the 224-candidate baseline round across the established part orderings and every enabled split strategy.
+- Rank split strategies using the active optimization priority, then concentrate the final 48 remnant-aware candidates on the best baseline split while still covering all three supplemental orderings.
+- Keep the total 272-candidate budget for jobs up to 500 panels and the strict 100-candidate budget for larger jobs; explicit user cut-direction preferences remain unchanged.
+- Add deterministic tests for best-split selection, tie-breaking, supplemental ordering coverage and unchanged baseline split coverage.
+- Correct the public CutList browser benchmark to use 10 sheets for the 100-panel dataset, and accept the displayed current layout after the observation window when the reference app continues its optional improvement search.
+- Preserve the compact table UI and all existing cutting geometry, inventory, kerf, trim, rotation, grain and export behavior.
+- Set Android versionName to 2.02 and versionCode to 202.
+
 ## 2.01 — Reusable-offcut-aware placement scoring
 - Add two placement-score features that estimate the largest reusable remnant left by each candidate split: remnant area and its short side.
 - Preserve the established first 224 candidate scores and replace the supplemental 48 scoring modes with remnant-aware pairs for jobs up to 500 panels.
