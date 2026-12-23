@@ -96,6 +96,121 @@ class ThreeSheetHundredPartBenchmarkTest {
         )
     }
 
+    @Test
+    fun oneHundredPanelsAreComparedAgainstTenSheetsLikeThePublicReference() {
+        val parts = referenceParts()
+        assertEquals("The public reference fixture must contain 100 physical panels.", 100,
+            parts.sumOf { it.quantity })
+
+        val inventory = referenceInventory(quantity = 10)
+        val startedAt = System.nanoTime()
+        val result = optimizeFromInventory(
+            inventory = inventory,
+            parts = parts,
+            kerfMm = 3,
+            onlyOneSheet = false,
+            optimizationPriority = 0,
+            cuttingOptions = CuttingOptions(
+                cutOrientationPreference = 0,
+                optimizationPriority = 0
+            ),
+            considerMaterials = false,
+            considerGrainDirection = false,
+            considerThickness = false
+        )
+        val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000L
+        val placed = result.sheets.sumOf { it.placements.size }
+        val unplaced = result.unplaced.sumOf { it.quantity }
+
+        assertEquals("All 100 reference panels must be placed with ten 2800 x 2100 mm sheets.",
+            100, placed)
+        assertEquals(0, unplaced)
+        assertTrue("No more than ten physical stock sheets may be consumed.", result.sheets.size <= 10)
+        assertEquals(result.sheets.size,
+            result.sheets.mapNotNull { it.sourceStockId }.distinct().size)
+        assertTrue(result.sheets.all { it.sheetWidth == 2800 && it.sheetHeight == 2100 })
+        validateGeometry(result)
+
+        // The public app's five-run probe changes only input row order. MDFCut must
+        // keep its physical result independent of that ordering for the same panels.
+        val reversed = optimizeFromInventory(
+            inventory = referenceInventory(quantity = 10),
+            parts = parts.reversed(),
+            kerfMm = 3,
+            onlyOneSheet = false,
+            optimizationPriority = 0,
+            cuttingOptions = CuttingOptions(
+                cutOrientationPreference = 0,
+                optimizationPriority = 0
+            ),
+            considerMaterials = false,
+            considerGrainDirection = false,
+            considerThickness = false
+        )
+        assertEquals("The same physical panels must produce the same layout when rows are reversed.",
+            layoutSignature(result), layoutSignature(reversed))
+        assertEquals(totalCutCount(result), totalCutCount(reversed))
+        assertEquals(totalCutLengthMm(result), totalCutLengthMm(reversed), 0.0)
+
+        println(
+            "MDFCUT_100_PART_10_SHEET_REFERENCE_BENCHMARK panels=100 placed=" + placed +
+                " unplaced=" + unplaced + " sheets=" + result.sheets.size +
+                " stock=2800x2100mm quantity=10 kerf=3mm" +
+                " cuts=" + totalCutCount(result) +
+                " cutLengthMm=" + "%.0f".format(java.util.Locale.US, totalCutLengthMm(result)) +
+                " unusedStockAreaMm2=" + totalUnusedStockArea(result) +
+                " wasteAreaMm2=" + result.wasteArea +
+                " reusableOffcutAreaMm2=" + result.reusableOffcutArea +
+                " elapsedMs=" + elapsedMillis
+        )
+    }
+
+    private fun referenceParts(): List<Part> {
+        val csv = requireNotNull(javaClass.getResourceAsStream("/benchmark100parts.csv")) {
+            "Missing 100-panel public-reference CSV."
+        }.bufferedReader().use { it.readText() }
+        return CsvExchange.decode(csv).drop(1).map { row ->
+            val length = row[0].toInt()
+            val width = row[1].toInt()
+            Part(
+                id = length.toLong() * 1_000L + width,
+                name = "Reference-" + length + "x" + width,
+                width = length,
+                height = width,
+                quantity = row[2].toInt(),
+                canRotate = true
+            )
+        }
+    }
+
+    private fun referenceInventory(quantity: Int): List<StoredOffcut> =
+        (1..quantity).map { index ->
+            StoredOffcut(
+                id = "public-reference-stock-" + index,
+                widthMm = 2100,
+                heightMm = 2800,
+                material = "MDF",
+                thicknessMm = 16,
+                grainDirection = "UNKNOWN",
+                enabled = true,
+                label = "280 x 210 cm public-reference sheet " + index
+            )
+        }
+
+    private fun layoutSignature(result: CuttingResult): List<String> =
+        result.sheets.map { sheet ->
+            sheet.placements.map { placement ->
+                listOf(
+                    placement.part.id.toString(),
+                    placement.x.toString(),
+                    placement.y.toString(),
+                    placement.width.toString(),
+                    placement.height.toString(),
+                    placement.rotated.toString()
+                ).joinToString(",")
+            }.sorted().joinToString(";")
+        }
+
     private fun validateGeometry(result: CuttingResult) {
         result.sheets.forEach { sheet ->
             sheet.placements.forEachIndexed { index, placement ->
