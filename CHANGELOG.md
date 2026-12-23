@@ -1,3 +1,11 @@
+## 0.16.7 — Extend search ordering diversity without changing the UI
+- Keep the previously verified 224-candidate schedule unchanged.
+- Add up to 48 search candidates across constrained-orientation-first and repeated-row quantity orderings for jobs up to 500 physical panels.
+- Preserve the 100-candidate cap for larger jobs and add regression coverage for all supplemental ordering/split pairs.
+- Extend public CutList comparison observation and retain incomplete-but-valid results instead of treating a still-running search as an application failure.
+- Make emulator screenshot extraction best-effort after successful UI tests; missing optional screenshot files no longer fail a green instrumentation run.
+- Increase Android versionCode to 62 and versionName to 0.16.7.
+
 ## 0.16.5 — 2026-12-22\n- Add an end-to-end regression test for 2790 × 80 mm panels against inventory sheets in both visible Width × Length orientations, including the allowed 90° rotation case.\n- Preserve the 0.16.4 stock-axis conversion and optimizer behavior; this release adds verification rather than changing the user interface.\n\n# Changelog
 ## 0.16.4 — Fix stock-axis conversion and long narrow panel fit
 - Correct the inventory-to-cutting coordinate mapping: the inventory table stores Width × Length, while the optimizer operates in Length × Width axes. Rectangular stock sheets are now passed to the engine in the same orientation used by the part table.

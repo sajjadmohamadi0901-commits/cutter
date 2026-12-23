@@ -153,7 +153,7 @@ class CuttingEngineTest {
  }
 
  @Test fun samplingStrideCoversAvailablePairsAndDistributesEachScoringGroup() {
-  for (orderingCount in 1..14) {
+  for (orderingCount in 1..17) {
    for (splitCount in listOf(1, 3, 4)) {
     val pairCount = orderingCount * splitCount
     val visited = (0 until pairCount).map { strategyIndex ->
@@ -492,6 +492,14 @@ class CuttingEngineTest {
   assertEquals(0L, localSawPathLengthMm(1000, 500, 1000, 500, false))
  }
 
+ @Test fun supplementalFortyEightSearchRunsCoverThreeAdditionalOrderingsAndFourSplits() {
+  val pairs = (0 until 48).map { placementOrderingAndSplitFor(it, 3, 4) }
+  assertEquals((0 until 3).toSet(), pairs.map { it.first }.toSet())
+  assertEquals((0 until 4).toSet(), pairs.map { it.second }.toSet())
+  assertEquals(12, pairs.toSet().size)
+  assertTrue(pairs.groupingBy { it }.eachCount().values.all { it == 4 })
+ }
+
  @Test fun sawPathScoreModesPreserveAllLegacyPairsAndAddNewPairs() {
   assertEquals(0 to 0, placementScoreFeaturePair(0))
   assertEquals(9 to 9, placementScoreFeaturePair(99))
@@ -502,11 +510,12 @@ class CuttingEngineTest {
 
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
-  assertEquals(224, smallJobModes.size)
+  assertEquals(272, smallJobModes.size)
   assertEquals((0 until 168).map { it % 100 }, smallJobModes.take(168))
-  assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.drop(168))
+  assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.slice(168 until 224))
+  assertEquals(48, smallJobModes.drop(224).size)
   assertEquals(121, smallJobModes.toSet().size)
-  assertEquals(224, placementScoringModesFor(500).size)
+  assertEquals(272, placementScoringModesFor(500).size)
   val largeJobModes = placementScoringModesFor(501)
   assertEquals(100, largeJobModes.size)
   assertEquals(100, largeJobModes.toSet().size)

@@ -205,8 +205,8 @@ internal fun placementScoreFeaturePair(mode: Int): Pair<Int, Int> {
 private data class FreeRect(val x: Int, val y: Int, val w: Int, val h: Int)
 
 /**
- * Search 224 score candidates for up to 500 panels and 100 for larger jobs.
- * The small-job pool covers four passes across 14 orderings and four split directions.
+ * Search 272 score candidates for up to 500 panels and 100 for larger jobs.
+ * The small-job pool preserves the original 224 candidates and adds up to 48 constrained-order candidates.
  */
 internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
  if (totalPieces > 500L) {
@@ -219,11 +219,15 @@ internal fun placementScoringModesFor(totalPieces: Long): List<Int> {
   }
   return legacyCandidates + sawPathCandidates
  }
- // Four full passes across 14 part-ordering families × 4 split strategies.
- // Legacy feature pairs remain present; the final pass is saw-path-aware.
+ // Preserve the established 224-candidate schedule, then append 48 candidates
+ // for three supplemental ordering families across all four split strategies.
+ // Large jobs remain capped at 100 candidates above.
  val legacyCandidates = List(168) { index -> index % 100 }
  val sawPathCandidates = List(56) { index -> 100 + (index % 21) }
- return legacyCandidates + sawPathCandidates
+ val supplementalCandidates = List(48) { index ->
+  if (index % 2 == 0) 100 + (index % 21) else (index * 13) % 100
+ }
+ return legacyCandidates + sawPathCandidates + supplementalCandidates
 }
 
 /* Start with 13, then choose the next coprime stride for the current search-space size. */
@@ -358,7 +362,21 @@ object CuttingEngine {
    part.id to minOf(direct, rotated)
   }
 
-  val orderings = listOf(
+  fun fitsWholeStock(width: Int, height: Int): Boolean {
+   val gapW = usableStockW - width
+   val gapH = usableStockH - height
+   return width <= usableStockW && height <= usableStockH &&
+    (gapW == 0 || (gapW >= kerf && gapW - kerf >= options.minimumTrimDimensionMm)) &&
+    (gapH == 0 || (gapH >= kerf && gapH - kerf >= options.minimumTrimDimensionMm))
+  }
+  val feasibleOrientationCountById = canonicalInput.associate { part ->
+   val directFits = fitsWholeStock(part.width, part.height)
+   val rotatedFits = part.canRotate && part.width != part.height &&
+    fitsWholeStock(part.height, part.width)
+   part.id to ((if (directFits) 1 else 0) + (if (rotatedFits) 1 else 0))
+  }
+
+  val legacyOrderings = listOf(
    canonicalInput.sortedWith(byArea),
    canonicalInput.sortedWith(compareByDescending<Part> { longest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
    canonicalInput.sortedWith(compareByDescending<Part> { shortest(it) }.thenByDescending { area(it) }.thenBy { canonicalRank(it) }),
@@ -381,11 +399,39 @@ object CuttingEngine {
     .thenByDescending { area(it) }.thenBy { canonicalRank(it) })
   ).distinctBy { ordered -> ordered.joinToString("|") { it.id.toString() } }
 
+  fun orderingKey(ordered: List<Part>) =
+   ordered.joinToString("|") { it.id.toString() }
+  val legacyOrderingKeys = legacyOrderings.map(::orderingKey).toSet()
+
+  // Supplemental sortings: prefer the most constrained panel orientations first,
+  // then test both descending and ascending repeated-row quantities. For identical
+  // panels, quantity order changes the first-sheet packing opportunities.
+  val supplementalOrderings = listOf(
+   canonicalInput.sortedWith(
+    compareBy<Part> { feasibleOrientationCountById.getValue(it.id) }
+     .thenBy { stockFitSlackById.getValue(it.id) }
+     .thenByDescending { area(it) }
+     .thenBy { canonicalRank(it) }
+   ),
+   canonicalInput.sortedWith(
+    compareByDescending<Part> { it.quantity }
+     .thenByDescending { area(it) }
+     .thenBy { canonicalRank(it) }
+   ),
+   canonicalInput.sortedWith(
+    compareBy<Part> { it.quantity }
+     .thenByDescending { area(it) }
+     .thenBy { canonicalRank(it) }
+   )
+  ).distinctBy(::orderingKey)
+   .filterNot { ordered -> orderingKey(ordered) in legacyOrderingKeys }
+  val orderings = legacyOrderings + supplementalOrderings
+
   // With no preference, compare balanced, horizontal-first, vertical-first and a
   // shortest-local-saw-path split. Explicit user preferences remain unchanged.
-  // The 224-candidate budget covers four passes over 14 orderings × 4 split strategies
-  // The final pass is saw-path-aware; larger jobs keep
-  // the 100-candidate latency cap.
+  // The established 224-candidate schedule is kept as an exact baseline; up to 48
+  // further candidates cover the supplemental orderings. Jobs over 500 panels retain
+  // the established 100-candidate cap.
   val splitStrategies = if (options.cutOrientationPreference == 0) listOf(0, 1, 2, 3)
    else listOf(options.cutOrientationPreference)
   val scoringModes = placementScoringModesFor(totalPieces)
@@ -406,10 +452,22 @@ object CuttingEngine {
    }
   }
   onProgress?.invoke(0)
+  val legacyCandidateCount = minOf(scoringModes.size, 224)
   for ((strategyIndex, scoringMode) in scoringModes.withIndex()) {
-   val (orderIndex, splitIndex) = placementOrderingAndSplitFor(
-    strategyIndex, orderings.size, splitStrategies.size
-   )
+   val (orderIndex, splitIndex) = if (strategyIndex < legacyCandidateCount) {
+    placementOrderingAndSplitFor(
+     strategyIndex, legacyOrderings.size, splitStrategies.size
+    )
+   } else if (supplementalOrderings.isNotEmpty()) {
+    val (supplementalOrderIndex, supplementalSplitIndex) = placementOrderingAndSplitFor(
+     strategyIndex - legacyCandidateCount, supplementalOrderings.size, splitStrategies.size
+    )
+    (legacyOrderings.size + supplementalOrderIndex) to supplementalSplitIndex
+   } else {
+    placementOrderingAndSplitFor(
+     strategyIndex, legacyOrderings.size, splitStrategies.size
+    )
+   }
    val strategyOptions = options.copy(cutOrientationPreference = splitStrategies[splitIndex])
    val candidate = optimizeSingleOrder(
     stockW,

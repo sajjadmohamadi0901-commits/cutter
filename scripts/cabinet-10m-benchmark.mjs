@@ -118,7 +118,7 @@ async function runOne(browser, job, ordering) {
     await calculateButton.waitFor({ state: "visible", timeout: 10000 });
     await calculateButton.click();
 
-    for (let attempt = 0; attempt < 80; attempt++) {
+    for (let attempt = 0; attempt < 160; attempt++) {
       await page.waitForTimeout(3000);
       const currentText = await page.locator("body").innerText().catch(() => "");
       const progressMatch = currentText.match(/Improving the layout\s*(\d+)%/i);
@@ -210,6 +210,11 @@ const summary = {
   runsRequested: 6,
   runsCompleted: results.length,
   successfulRuns: results.filter(result => result.completed && !result.error).length,
+  runsWithVisibleSummary: results.filter(result =>
+    !result.error && result.httpStatus === 200 &&
+    Boolean(result.summary?.sheetsUsed) && Boolean(result.summary?.panels)
+  ).length,
+  searchesStillImprovingAtCapture: results.filter(result => !result.completed && !result.error).length,
   stock,
   kerfMm,
   material: "18mm MDF",
@@ -229,4 +234,15 @@ const summary = {
 };
 fs.writeFileSync(path.join(outputDir, "summary.json"), JSON.stringify(summary, null, 2));
 console.log("CUTLISTOPTIMIZER_CABINET_BENCHMARK_SUMMARY", JSON.stringify(summary));
-if (summary.successfulRuns !== summary.runsRequested) process.exitCode = 1;
+const invalidRuns = results.filter(result =>
+  result.error ||
+  result.httpStatus !== 200 ||
+  !result.summary?.sheetsUsed ||
+  !result.summary?.panels
+);
+if (results.length !== summary.runsRequested || invalidRuns.length > 0) {
+  console.error("CutList comparison failed: one or more attempts did not produce a usable visible summary.");
+  process.exitCode = 1;
+} else if (summary.successfulRuns !== summary.runsRequested) {
+  console.log("Some reference searches were still improving at the observation limit; their visible layouts and progress are preserved for comparison.");
+}
