@@ -100,8 +100,10 @@ internal fun totalPlacedPanelArea(result: CuttingResult): Long =
 internal fun totalUnusedStockArea(result: CuttingResult): Long =
  result.sheets.sumOf { sheet -> (sheet.sheetArea - sheet.usedArea).coerceAtLeast(0L) }
 
+internal fun totalCutCount(sheet: SheetResult): Int = sheet.cutSteps.size
+
 internal fun totalCutCount(result: CuttingResult): Int =
- result.sheets.sumOf { it.cutSteps.size }
+ result.sheets.sumOf { totalCutCount(it) }
 
 /** Sum the actual lengths of all generated saw paths, retaining half-millimetre kerf centres. */
 internal fun totalCutLengthMm(sheet: SheetResult): Double =
