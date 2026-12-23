@@ -215,26 +215,31 @@ internal fun placementRemnantQuality(
  val gapH = (rectHeight - placedHeight).coerceAtLeast(0)
  val remainingW = (gapW - kerf).coerceAtLeast(0)
  val remainingH = (gapH - kerf).coerceAtLeast(0)
- val remnants = when {
-  gapW > 0 && gapH > 0 -> if (verticalFirst) {
-   listOf(remainingW to rectHeight, placedWidth to remainingH)
-  } else {
-   listOf(rectWidth to remainingH, remainingW to placedHeight)
+
+ var largestArea = 0L
+ var largestShortSide = 0
+ fun consider(width: Int, height: Int) {
+  if (width <= 0 || height <= 0) return
+  val area = width.toLong() * height
+  val shortSide = minOf(width, height)
+  if (area > largestArea || (area == largestArea && shortSide > largestShortSide)) {
+   largestArea = area
+   largestShortSide = shortSide
   }
-  gapW > 0 -> listOf(remainingW to rectHeight)
-  gapH > 0 -> listOf(rectWidth to remainingH)
-  else -> emptyList()
  }
- val largest = remnants.asSequence()
-  .filter { it.first > 0 && it.second > 0 }
-  .maxWithOrNull(
-   compareBy<Pair<Int, Int>> { it.first.toLong() * it.second }
-    .thenBy { minOf(it.first, it.second) }
-  )
- return PlacementRemnantQuality(
-  largestAreaMm2 = largest?.let { it.first.toLong() * it.second } ?: 0L,
-  largestShortSideMm = largest?.let { minOf(it.first, it.second) } ?: 0
- )
+
+ when {
+  gapW > 0 && gapH > 0 -> if (verticalFirst) {
+   consider(remainingW, rectHeight)
+   consider(placedWidth, remainingH)
+  } else {
+   consider(rectWidth, remainingH)
+   consider(remainingW, placedHeight)
+  }
+  gapW > 0 -> consider(remainingW, rectHeight)
+  gapH > 0 -> consider(rectWidth, remainingH)
+ }
+ return PlacementRemnantQuality(largestArea, largestShortSide)
 }
 
 /**
@@ -737,9 +742,12 @@ object CuttingEngine {
    else -> defaultVerticalFirst
   }
   val localSawPath = localSawPathLengthMm(rect.w, rect.h, width, height, verticalFirst)
-  val remnantQuality = placementRemnantQuality(
-   rect.w, rect.h, width, height, kerf, verticalFirst
-  )
+  val (primaryFeature, secondaryFeature) = placementScoreFeaturePair(mode)
+  val remnantQuality = if (primaryFeature >= 11 || secondaryFeature >= 11) {
+   placementRemnantQuality(rect.w, rect.h, width, height, kerf, verticalFirst)
+  } else {
+   null
+  }
   val features = longArrayOf(
    normalized(shortSide.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(longSide.toLong(), maxOf(usableW, usableH).toLong()),
@@ -752,10 +760,9 @@ object CuttingEngine {
    normalized(gapH.toLong(), maxOf(usableW, usableH).toLong()),
    normalized(shapeMismatch, rectArea * 2L),
    normalized(localSawPath, (usableW.toLong() + usableH).coerceAtLeast(1L)),
-   1_000_000L - normalized(remnantQuality.largestAreaMm2, sheetArea),
-   1_000_000L - normalized(remnantQuality.largestShortSideMm.toLong(), maxOf(usableW, usableH).toLong())
+   1_000_000L - normalized(remnantQuality?.largestAreaMm2 ?: 0L, sheetArea),
+   1_000_000L - normalized((remnantQuality?.largestShortSideMm ?: 0).toLong(), maxOf(usableW, usableH).toLong())
   )
-  val (primaryFeature, secondaryFeature) = placementScoreFeaturePair(mode)
   val primary = features[primaryFeature]
   val secondary = features[secondaryFeature]
   return primary * 1_000_001L + secondary
