@@ -97,4 +97,23 @@ class InventoryLookaheadTest {
 
         assertTrue(inventorySearchComparator(0).compare(frontLoaded, evenlyLoaded) < 0)
     }
+
+    @Test
+    fun thin279By8PanelIsFoundInTheCorrectMixedInventorySheet() {
+        val result = optimizeFromInventory(
+            inventory = listOf(
+                StoredOffcut(id = "too-small", widthMm = 100, heightMm = 100),
+                StoredOffcut(id = "correct-sheet", widthMm = 280, heightMm = 210)
+            ),
+            parts = listOf(Part(279, "Thin panel", 279, 8, 1, true)),
+            kerfMm = 3,
+            onlyOneSheet = false
+        )
+
+        assertTrue(result.unplaced.isEmpty())
+        assertEquals(1, result.sheets.size)
+        assertEquals("correct-sheet", result.sheets.single().sourceStockId)
+        assertEquals(279, result.sheets.single().placements.single().width)
+        assertEquals(8, result.sheets.single().placements.single().height)
+    }
 }
