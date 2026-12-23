@@ -558,7 +558,7 @@ class CuttingEngineTest {
   }
  }
 
- @Test fun remnantAwareScoreModesPreserveLegacyPairsAndAddOffcutPairs() {
+ @Test fun sawPathAndRemnantScoreModesPreserveLegacyPairsAndRefineOffcutPairs() {
   assertEquals(0 to 0, placementScoreFeaturePair(0))
   assertEquals(9 to 9, placementScoreFeaturePair(99))
   assertEquals(10 to 0, placementScoreFeaturePair(100))
@@ -574,19 +574,19 @@ class CuttingEngineTest {
  @Test fun placementSearchExpandsSmallJobsAndCapsLargeJobRuntime() {
   val smallJobModes = placementScoringModesFor(100)
   val expectedRemnantModes = List(48) { index ->
-   val round = index / 4
-   when (index % 4) {
-    0 -> 121 + ((round * 7) % 13)
-    1 -> 134 + ((round * 7) % 13)
-    2 -> 147 + ((round * 9) % 13)
-    else -> 160 + ((round * 9) % 13)
+   val offset = index % 12
+   when (index / 12) {
+    0 -> if (offset < 10) 100 + offset else if (offset == 10) 120 else 170
+    1 -> 121 + offset
+    2 -> 147 + offset
+    else -> 134 + offset
    }
   }
   assertEquals(272, smallJobModes.size)
   assertEquals((0 until 168).map { it % 100 }, smallJobModes.take(168))
   assertEquals((0 until 56).map { 100 + (it % 21) }, smallJobModes.slice(168 until 224))
   assertEquals(expectedRemnantModes, smallJobModes.drop(224))
-  assertEquals(169, smallJobModes.toSet().size)
+  assertEquals(158, smallJobModes.toSet().size)
   assertEquals(272, placementScoringModesFor(500).size)
 
   val largeJobModes = placementScoringModesFor(501)
