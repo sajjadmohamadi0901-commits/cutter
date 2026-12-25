@@ -1,4 +1,14 @@
 # Changelog
+## 2.05 — Integrate adaptive placement search with multi-sheet inventory planning
+- Continue from the 2.04 expanded-ordering engine: preserve the 272-candidate search for jobs up to 500 panels and the bounded 100-candidate large-job path.
+- Integrate deterministic, bounded inventory lookahead: three sheets for inventories with up to three distinct stock types, two sheets for larger inventories, and one-sheet mode without lookahead.
+- Preserve the stock-axis adapter so visible Width × Length inventory rows are converted to cutting Length × Width exactly once; retain the 279 × 8 mm fit regression.
+- Protect constrained panels with optimistic material, thickness, grain, kerf, trim and remaining-capacity checks; if stock cannot complete the order, return the best valid partial plan rather than an empty result.
+- Fill earlier sheets first when plan quality ties, retain exact physical stock IDs, and prefer the largest reusable remnant on the final selected sheet.
+- Add bounded-search progress accounting and regressions for mixed-size stock reservation, three-sheet completion, partial inventory, stable stock IDs, front-loaded sheet use and final-remnant quality.
+- Keep the compact table UI, results screen, diagram styling and exports unchanged.
+- Set Android versionName to 2.05 and versionCode to 205.
+
 ## 2.03 — Saw-path and reusable-remnant refinement
 - Keep the first 224 placement candidates and the adaptive best-split selection introduced in 2.02.
 - Rebalance the final 48 candidates to test both saw-path-first/remnant-second and remnant-first/saw-path-second feature pairs on the best baseline split.

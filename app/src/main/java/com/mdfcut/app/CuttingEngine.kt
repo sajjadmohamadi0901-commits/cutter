@@ -99,13 +99,15 @@ internal fun totalUnusedStockArea(result: CuttingResult): Long =
 internal fun totalCutCount(result: CuttingResult): Int =
  result.sheets.sumOf { it.cutSteps.size }
 
+/** Sum the actual lengths of a single sheet's generated saw paths. */
+internal fun totalCutLengthMm(sheet: SheetResult): Double =
+    sheet.cutSteps.sumOf { step ->
+        kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
+    }
+
 /** Sum the actual lengths of all generated saw paths, retaining half-millimetre kerf centres. */
 internal fun totalCutLengthMm(result: CuttingResult): Double =
- result.sheets.sumOf { sheet ->
-  sheet.cutSteps.sumOf { step ->
-   kotlin.math.abs(step.x2Mm - step.x1Mm) + kotlin.math.abs(step.y2Mm - step.y1Mm)
-  }
- }
+    result.sheets.sumOf { sheet -> totalCutLengthMm(sheet) }
 
 /** Least-unused-stock-area objective; shorter saw travel precedes cut count when stock use ties. */
 internal fun materialEfficiencyComparator(): Comparator<CuttingResult> =
